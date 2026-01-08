@@ -29,13 +29,26 @@ export async function listNotes(
   },
   token: string
 ): Promise<NotesListResponse> {
-  const usp = new URLSearchParams();
-  if (params.box) usp.set("box", params.box);
-  if (params.tag) usp.set("tag", params.tag);
-  usp.set("page", String(params.page ?? 1));
-  usp.set("page_size", String(params.page_size ?? 50));
+  const page = params.page ?? 1;
+  const pageSize = params.page_size ?? 50;
+  const offset = Math.max(0, (page - 1) * pageSize);
 
-  return http<NotesListResponse>(`/api/notes?${usp.toString()}`, {}, token);
+  if (params.tag) {
+    const data = await http<any>(
+      `/api/boxes/tag/${encodeURIComponent(params.tag)}?limit=${pageSize}&offset=${offset}`,
+      {},
+      token
+    );
+    return { items: data.items, total: data.total, page, page_size: pageSize };
+  }
+
+  const box = params.box ?? "inbox";
+  const data = await http<any>(
+    `/api/boxes/${encodeURIComponent(box)}?limit=${pageSize}&offset=${offset}`,
+    {},
+    token
+  );
+  return { items: data.items, total: data.total, page, page_size: pageSize };
 }
 
 export async function patchNote(
@@ -43,14 +56,8 @@ export async function patchNote(
   payload: { tags?: string[] },
   token: string
 ): Promise<NoteItem> {
-  return http<NoteItem>(
-    `/api/notes/${noteId}`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    token
+  throw new Error(
+    `PATCH /api/notes/${noteId} is not supported by the backend. Tried payload: ${JSON.stringify(payload)}`
   );
 }
 
@@ -61,9 +68,12 @@ export async function patchNote(
  * интерфейсы и импорты по проекту останутся стабильными.
  */
 
-export async function togglePin(token: string, noteId: number): Promise<NoteItem> {
-  return http<NoteItem>(
-    `/api/notes/${noteId}/toggle_pin`,
+export async function togglePin(
+  token: string,
+  noteId: number
+): Promise<{ is_pinned: boolean }> {
+  return http<{ is_pinned: boolean }>(
+    `/api/notes/${noteId}/pin/toggle`,
     { method: "POST" },
     token
   );
@@ -87,8 +97,8 @@ export async function unarchiveNote(token: string, noteId: number): Promise<void
 
 export async function deleteNote(token: string, noteId: number): Promise<void> {
   await http<void>(
-    `/api/notes/${noteId}/delete`,
-    { method: "POST" },
+    `/api/notes/${noteId}`,
+    { method: "DELETE" },
     token
   );
 }
@@ -103,7 +113,7 @@ export async function restoreNote(token: string, noteId: number): Promise<void> 
 
 export async function deleteAll(token: string): Promise<void> {
   await http<void>(
-    `/api/notes/delete_all`,
+    `/api/me/delete_all`,
     { method: "POST" },
     token
   );
@@ -113,7 +123,7 @@ export type PurgeDeletedResponse = { purged: number };
 
 export async function purgeDeleted(token: string): Promise<PurgeDeletedResponse> {
   return http<PurgeDeletedResponse>(
-    `/api/notes/purge_deleted`,
+    `/api/me/purge_deleted`,
     { method: "POST" },
     token
   );
