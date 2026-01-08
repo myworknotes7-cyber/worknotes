@@ -20,35 +20,64 @@ export type NotesListResponse = {
   page_size: number;
 };
 
-export async function listNotes(
-  params: {
-    box?: string;
-    tag?: string;
-    page?: number;
-    page_size?: number;
-  },
-  token: string
-): Promise<NotesListResponse> {
+export type ListNotesParams = {
+  // legacy grouping (video/audio/photo/etc) — backend supports both `status` and `box`.
+  box?: string;
+
+  // status is the canonical filter for list screens: inbox/archived/deleted/active
+  status?: "inbox" | "archived" | "deleted" | "active";
+
+  // search & filters
+  q?: string;
+  tag?: string; // single
+  tags?: string[]; // multi
+  domains?: string[];
+  created_from?: string; // YYYY-MM-DD
+  created_to?: string; // YYYY-MM-DD
+  pinned?: boolean;
+
+  // pagination
+  page?: number;
+  page_size?: number;
+};
+
+function toCsv(values?: string[]): string | undefined {
+  if (!values) return undefined;
+  const out = values.map(v => (v ?? "").trim()).filter(Boolean);
+  if (!out.length) return undefined;
+  // uniq, stable
+  const uniq: string[] = [];
+  for (const v of out) if (!uniq.includes(v)) uniq.push(v);
+  return uniq.join(",");
+}
+
+export async function listNotes(params: ListNotesParams, token: string): Promise<NotesListResponse> {
   const page = params.page ?? 1;
-  const pageSize = params.page_size ?? 50;
-  const offset = Math.max(0, (page - 1) * pageSize);
+  const pageSize = params.page_size ?? 20;
 
-  if (params.tag) {
-    const data = await http<any>(
-      `/api/boxes/tag/${encodeURIComponent(params.tag)}?limit=${pageSize}&offset=${offset}`,
-      {},
-      token
-    );
-    return { items: data.items, total: data.total, page, page_size: pageSize };
-  }
+  const qs = new URLSearchParams();
+  qs.set("page", String(page));
+  qs.set("page_size", String(pageSize));
 
-  const box = params.box ?? "inbox";
-  const data = await http<any>(
-    `/api/boxes/${encodeURIComponent(box)}?limit=${pageSize}&offset=${offset}`,
-    {},
-    token
-  );
-  return { items: data.items, total: data.total, page, page_size: pageSize };
+  if (params.status) qs.set("status", params.status);
+  if (params.box) qs.set("box", params.box);
+
+  if (params.q && params.q.trim()) qs.set("q", params.q.trim());
+
+  if (params.tag && params.tag.trim()) qs.set("tag", params.tag.trim());
+
+  const tagsCsv = toCsv(params.tags);
+  if (tagsCsv) qs.set("tags", tagsCsv);
+
+  const domainsCsv = toCsv(params.domains);
+  if (domainsCsv) qs.set("domains", domainsCsv);
+
+  if (params.created_from) qs.set("created_from", params.created_from);
+  if (params.created_to) qs.set("created_to", params.created_to);
+
+  if (typeof params.pinned === "boolean") qs.set("pinned", params.pinned ? "true" : "false");
+
+  return http<NotesListResponse>(`/api/notes?${qs.toString()}`, {}, token);
 }
 
 export async function patchNote(
@@ -56,8 +85,14 @@ export async function patchNote(
   payload: { tags?: string[] },
   token: string
 ): Promise<NoteItem> {
-  throw new Error(
-    `PATCH /api/notes/${noteId} is not supported by the backend. Tried payload: ${JSON.stringify(payload)}`
+  return http<NoteItem>(
+    `/api/notes/${noteId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    token
   );
 }
 
@@ -80,51 +115,27 @@ export async function togglePin(
 }
 
 export async function archiveNote(token: string, noteId: number): Promise<void> {
-  await http<void>(
-    `/api/notes/${noteId}/archive`,
-    { method: "POST" },
-    token
-  );
+  await http<void>(`/api/notes/${noteId}/archive`, { method: "POST" }, token);
 }
 
 export async function unarchiveNote(token: string, noteId: number): Promise<void> {
-  await http<void>(
-    `/api/notes/${noteId}/unarchive`,
-    { method: "POST" },
-    token
-  );
+  await http<void>(`/api/notes/${noteId}/unarchive`, { method: "POST" }, token);
 }
 
 export async function deleteNote(token: string, noteId: number): Promise<void> {
-  await http<void>(
-    `/api/notes/${noteId}`,
-    { method: "DELETE" },
-    token
-  );
+  await http<void>(`/api/notes/${noteId}/delete`, { method: "POST" }, token);
 }
 
 export async function restoreNote(token: string, noteId: number): Promise<void> {
-  await http<void>(
-    `/api/notes/${noteId}/restore`,
-    { method: "POST" },
-    token
-  );
+  await http<void>(`/api/notes/${noteId}/restore`, { method: "POST" }, token);
 }
 
-export async function deleteAll(token: string): Promise<void> {
-  await http<void>(
-    `/api/me/delete_all`,
-    { method: "POST" },
-    token
-  );
+export async function deleteAll(token: string): Promise<{ deleted: number }> {
+  return http<{ deleted: number }>(`/api/me/delete_all`, { method: "POST" }, token);
 }
 
 export type PurgeDeletedResponse = { purged: number };
 
 export async function purgeDeleted(token: string): Promise<PurgeDeletedResponse> {
-  return http<PurgeDeletedResponse>(
-    `/api/me/purge_deleted`,
-    { method: "POST" },
-    token
-  );
+  return http<PurgeDeletedResponse>(`/api/me/purge_deleted`, { method: "POST" }, token);
 }
