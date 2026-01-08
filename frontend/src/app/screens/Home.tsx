@@ -23,7 +23,9 @@ export default function Home(props: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [lastAutoMsg, setLastAutoMsg] = useState<string>("");
 
-  async function refresh() {
+  
+  const [globalQ, setGlobalQ] = useState<string>("");
+async function refresh() {
     const [s, d] = await Promise.all([getSummary(props.token), pinnedDomains(props.token)]);
     setSum(s);
     setDomains(d);
@@ -42,10 +44,31 @@ export default function Home(props: { token: string }) {
     }
   }
 
+  function goSearch() {
+    const q = globalQ.trim();
+    const qs = new URLSearchParams();
+    if (q) qs.set("q", q);
+    qs.set("status", "all");
+    nav(`/box/all?${qs.toString()}`);
+  }
+
   return (
     <AppShell title="WorkNotes" right={<button className="btn" onClick={() => nav("/settings")}>⚙</button>}>
       <div className="col">
-        <input className="input" placeholder="Поиск… (MVP+) " disabled />
+        <div className="row" style={{ gap: 10 }}>
+          <input
+            className="input"
+            placeholder="Поиск по всем заметкам…"
+            value={globalQ}
+            onChange={(e) => setGlobalQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") goSearch();
+            }}
+          />
+          <button className="btn" onClick={goSearch} disabled={!globalQ.trim()}>
+            Найти
+          </button>
+        </div>
 
         <div className="grid">
           <Tile title="Инбокс" count={sum?.inbox ?? 0} hint="Без тегов" onClick={() => nav("/box/inbox")} />
