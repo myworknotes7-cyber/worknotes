@@ -1,0 +1,31 @@
+services:
+  api:
+    build:
+      context: ./backend
+    command: ["bash", "-lc", "python -m worknotes.api_main"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      CORS_ALLOW_ORIGINS: "http://localhost:5173"
+      DEV_MODE: "1"
+    volumes:
+      - worknotes_data:/data
+    ports:
+      - "8000:8000"
+
+  bot:
+    build:
+      context: ./backend
+    command: ["python", "-m", "worknotes.bot_main"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      MINIAPP_URL: "http://localhost:5173"
+      DEV_MODE: "1"
+    volumes:
+      - worknotes_data:/data
+    depends_on:
+      - api
+
+volumes:
+  worknotes_data:

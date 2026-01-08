@@ -1,0 +1,400 @@
+from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from worknotes.core.settings import settings
+from worknotes.db.init_db import init_db
+from worknotes.core.security import verify_telegram_webapp_init_data, issue_jwt, decode_jwt
+from worknotes.schemas import (
+    AuthResponse, InboxNextResponse, InboxCountResponse,
+    TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse,
+    UserRules, AutoSortStats, BoxesSummary, NotesPage,
+    DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult
+)
+from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
+from worknotes.services.domain_service import list_rules as list_domain_rules, create_rule as create_domain_rule, update_rule as update_domain_rule, delete_rule as delete_domain_rule
+from worknotes.services.domain_service import match_rule
+from worknotes.services.billing_service import (
+    get_subscription_out, is_pro,
+    verify_tribute_signature, process_tribute_webhook
+)
+
+from worknotes.services.note_service import (
+    inbox_count, get_next_inbox_note, recent_tags, list_tags,
+    add_tag_to_note, remove_tag_from_note,
+    toggle_pin, archive_note, unarchive_note, delete_note, restore_note, purge_deleted,
+    note_to_out, delete_all_user_data,
+    auto_sort_inbox, boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag
+)
+
+import re
+URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+
+
+
+def _domain_limits(user_is_pro: bool) -> dict:
+    if user_is_pro:
+        return {"max_rules": 10_000, "allow_auto": True, "max_pinned": 10_000}
+    # Free limits (MVP):
+    return {"max_rules": 2, "allow_auto": False, "max_pinned": 1}
+
+app = FastAPI(title="WorkNotes API", version="0.4.0")
+
+
+@app.on_event("startup")
+async def _startup():
+    # For MVP we rely on create_all (SQLite-friendly). If you switch to Postgres, you can re-enable Alembic.
+    await init_db()
+
+
+origins = [o.strip() for o in (settings.cors_allow_origins or "").split(",") if o.strip()]
+if settings.dev_mode:
+    origins += ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins or (["*"] if settings.dev_mode else []),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+bearer = HTTPBearer(auto_error=False)
+
+async def current_user_id(creds: HTTPAuthorizationCredentials = Depends(bearer)) -> int:
+    if creds is None:
+        raise HTTPException(status_code=401, detail="Missing token")
+    try:
+        return decode_jwt(creds.credentials)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+@app.get("/api/health")
+async def health():
+    return {"ok": True}
+
+@app.post("/api/auth/telegram-webapp", response_model=AuthResponse)
+async def auth_telegram_webapp(payload: dict):
+    init_data = payload.get("init_data")
+    if not init_data:
+        raise HTTPException(status_code=400, detail="init_data required")
+
+    try:
+        data = verify_telegram_webapp_init_data(init_data, settings.bot_token)
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"auth failed: {e}")
+
+    user_raw = data.get("user")
+    if not user_raw:
+        raise HTTPException(status_code=400, detail="user missing in init_data")
+
+    import json
+    user_obj = json.loads(user_raw)
+    tg_user_id = int(user_obj["id"])
+    locale = user_obj.get("language_code", "ru")
+
+    u = await get_or_create_user_by_tg(tg_user_id, locale)
+    token = issue_jwt(u.id)
+    return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
+
+@app.post("/api/dev/token", response_model=AuthResponse)
+async def dev_token():
+    if not settings.dev_mode:
+        raise HTTPException(status_code=404, detail="Not found")
+    u = await get_or_create_user_by_tg(999000111, "ru")
+    token = issue_jwt(u.id)
+    return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
+
+
+
+@app.get("/api/me/subscription", response_model=SubscriptionOut)
+async def api_me_subscription(user_id: int = Depends(current_user_id)):
+    return SubscriptionOut(**(await get_subscription_out(user_id)))
+
+@app.get("/api/billing/tribute/links", response_model=CheckoutLinksOut)
+async def api_tribute_links(user_id: int = Depends(current_user_id)):
+    # digital product links. Tribute docs: t.me/tribute/app?startapp=p<ID> and web.tribute.tg/p/<ID>
+    pid = int(settings.tribute_pro_product_id or 0)
+    if pid <= 0:
+        return CheckoutLinksOut(telegram_url=None, web_url=None)
+    return CheckoutLinksOut(
+        telegram_url=f"https://t.me/tribute/app?startapp=p{pid}",
+        web_url=f"https://web.tribute.tg/p/{pid}",
+    )
+
+@app.post("/api/webhooks/tribute", response_model=OkResponse)
+async def api_tribute_webhook(request: Request):
+    raw = await request.body()
+    sig = request.headers.get("trbt-signature")
+    if not verify_tribute_signature(raw, sig):
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid webhook data")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Invalid webhook data")
+    await process_tribute_webhook(data, raw)
+    return OkResponse(ok=True)
+
+
+@app.get("/api/me/domain_rules", response_model=list[DomainRuleOut])
+async def api_list_domain_rules(user_id: int = Depends(current_user_id)):
+    rules = await list_domain_rules(user_id)
+    return [
+        DomainRuleOut(
+            id=r.id,
+            domain=r.domain,
+            mode=r.mode,  # type: ignore
+            tag_name=r.tag_name,
+            include_subdomains=bool(r.include_subdomains),
+            is_pinned=bool(r.is_pinned),
+            created_at=r.created_at.isoformat(),
+        )
+        for r in rules
+    ]
+
+@app.post("/api/me/domain_rules", response_model=DomainRuleOut)
+async def api_create_domain_rule(body: DomainRuleIn, user_id: int = Depends(current_user_id)):
+    user_is_pro = await is_pro(user_id)
+    limits = _domain_limits(user_is_pro)
+
+    # Free: ограничиваем количество правил и запрещаем auto-режим
+    existing = await list_domain_rules(user_id)
+    if len(existing) >= limits["max_rules"]:
+        raise HTTPException(status_code=402, detail="PRO_REQUIRED_MORE_DOMAIN_RULES")
+    if body.mode == "auto" and not limits["allow_auto"]:
+        raise HTTPException(status_code=402, detail="PRO_REQUIRED_DOMAIN_AUTO")
+
+    # Free: ограничиваем закрепление на Home
+    if body.is_pinned:
+        pinned_count = sum(1 for r in existing if bool(getattr(r, "is_pinned", False)))
+        if pinned_count >= limits["max_pinned"]:
+            raise HTTPException(status_code=402, detail="PRO_REQUIRED_MORE_PINNED_DOMAINS")
+
+    try:
+        r = await create_domain_rule(
+            user_id=user_id,
+            domain=body.domain,
+            mode=body.mode,
+            tag_name=body.tag_name,
+            include_subdomains=body.include_subdomains,
+            is_pinned=body.is_pinned,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return DomainRuleOut(
+        id=r.id,
+        domain=r.domain,
+        mode=r.mode,  # type: ignore
+        tag_name=r.tag_name,
+        include_subdomains=bool(r.include_subdomains),
+        is_pinned=bool(r.is_pinned),
+        created_at=r.created_at.isoformat(),
+    )
+
+
+@app.put("/api/me/domain_rules/{rule_id}", response_model=DomainRuleOut)
+async def api_update_domain_rule(rule_id: int, body: DomainRuleIn, user_id: int = Depends(current_user_id)):
+    user_is_pro = await is_pro(user_id)
+    limits = _domain_limits(user_is_pro)
+
+    # current state for pinned-limit checks
+    existing = await list_domain_rules(user_id)
+    current = next((r for r in existing if int(getattr(r, "id", 0)) == int(rule_id)), None)
+
+    if body.mode == "auto" and not limits["allow_auto"]:
+        raise HTTPException(status_code=402, detail="PRO_REQUIRED_DOMAIN_AUTO")
+
+    if body.is_pinned and (not current or not bool(getattr(current, "is_pinned", False))):
+        pinned_count = sum(1 for r in existing if bool(getattr(r, "is_pinned", False)))
+        if pinned_count >= limits["max_pinned"]:
+            raise HTTPException(status_code=402, detail="PRO_REQUIRED_MORE_PINNED_DOMAINS")
+
+    try:
+        r = await update_domain_rule(user_id, rule_id, body.model_dump())
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return DomainRuleOut(
+        id=r.id,
+        domain=r.domain,
+        mode=r.mode,  # type: ignore
+        tag_name=r.tag_name,
+        include_subdomains=bool(r.include_subdomains),
+        is_pinned=bool(r.is_pinned),
+        created_at=r.created_at.isoformat(),
+    )
+
+@app.delete("/api/me/domain_rules/{rule_id}", response_model=OkResponse)
+async def api_delete_domain_rule(rule_id: int, user_id: int = Depends(current_user_id)):
+    await delete_domain_rule(user_id, rule_id)
+    return OkResponse(ok=True)
+
+@app.get("/api/domains/pinned", response_model=list[PinnedDomainFolder])
+async def api_pinned_domains(user_id: int = Depends(current_user_id)):
+    rules = await list_domain_rules(user_id)
+    pinned = [r for r in rules if bool(r.is_pinned)]
+    # count via boxes API by tag_name
+    from sqlalchemy import select, func
+    from worknotes.db.session import SessionLocal
+    from worknotes.db.models import Note, Tag
+    out: list[PinnedDomainFolder] = []
+    async with SessionLocal() as s:
+        for r in pinned[:20]:
+            q = select(func.count()).select_from(Note).where(
+                Note.user_id==user_id,
+                Note.status=="active",
+                Note.tags.any(Tag.name == r.tag_name),
+            )
+            cnt = int((await s.execute(q)).scalar_one())
+            out.append(PinnedDomainFolder(id=r.id, domain=r.domain, tag_name=r.tag_name, count=cnt))
+    out.sort(key=lambda x: x.count, reverse=True)
+    return out
+
+@app.get("/api/me/rules", response_model=UserRules)
+async def api_get_rules(user_id: int = Depends(current_user_id)):
+    return UserRules(**(await get_user_rules(user_id)))
+
+@app.put("/api/me/rules", response_model=UserRules)
+async def api_set_rules(body: UserRules, user_id: int = Depends(current_user_id)):
+    merged = await set_user_rules(user_id, body.model_dump())
+    return UserRules(**merged)
+
+@app.get("/api/boxes/summary", response_model=BoxesSummary)
+async def api_boxes_summary(user_id: int = Depends(current_user_id)):
+    return await boxes_summary(user_id)
+
+@app.get("/api/boxes/{box_id}", response_model=NotesPage)
+async def api_box_list(box_id: str, limit: int = 20, offset: int = 0, user_id: int = Depends(current_user_id)):
+    try:
+        return await list_notes_by_box(user_id, box_id, limit=limit, offset=offset)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.get("/api/boxes/tag/{tag_name}", response_model=NotesPage)
+async def api_box_by_tag(tag_name: str, limit: int = 20, offset: int = 0, user_id: int = Depends(current_user_id)):
+    return await list_notes_by_tag(user_id, tag_name, limit=limit, offset=offset)
+
+@app.get("/api/inbox/count", response_model=InboxCountResponse)
+async def api_inbox_count(user_id: int = Depends(current_user_id)):
+    return InboxCountResponse(count=await inbox_count(user_id))
+
+@app.get("/api/inbox/next", response_model=InboxNextResponse)
+async def api_inbox_next(exclude: str | None = None, user_id: int = Depends(current_user_id)):
+    exclude_ids: list[int] = []
+    if exclude:
+        for part in exclude.split(","):
+            part = part.strip()
+            if part.isdigit():
+                exclude_ids.append(int(part))
+    note = await get_next_inbox_note(user_id, exclude_ids=exclude_ids)
+    remaining = await inbox_count(user_id)
+    if note:
+        suggested_tag = None
+        suggested_domain = None
+        # показываем предложение только в инбоксе (нет тегов) и если правило режима suggest совпало
+        url = None
+        if note.text:
+            mm = URL_RE.search(note.text)
+            url = mm.group(0) if mm else None
+        if url:
+            rule = await match_rule(user_id, url)
+            if rule and rule.mode == "suggest":
+                suggested_tag = rule.tag_name
+                suggested_domain = rule.domain
+        return InboxNextResponse(note=note_to_out(note, suggested_tag=suggested_tag, suggested_domain=suggested_domain), remaining_count=remaining)
+    return InboxNextResponse(note=None, remaining_count=remaining)
+
+@app.post("/api/inbox/auto_sort", response_model=AutoSortStats)
+async def api_inbox_auto_sort(user_id: int = Depends(current_user_id)):
+    return await auto_sort_inbox(user_id)
+
+
+
+@app.post("/api/notes/bulk", response_model=BulkActionResult)
+async def api_notes_bulk(body: BulkActionBody, user_id: int = Depends(current_user_id)):
+    user_is_pro = await is_pro(user_id)
+    if not user_is_pro:
+        raise HTTPException(status_code=402, detail="PRO_REQUIRED_BULK_ACTIONS")
+    if len(body.note_ids) > 200:
+        raise HTTPException(status_code=400, detail="TOO_MANY_NOTE_IDS")
+
+    try:
+        if body.action == "archive":
+            updated = await bulk_archive_notes(user_id, body.note_ids)
+        elif body.action == "add_tag":
+            if not body.tag_name:
+                raise HTTPException(status_code=400, detail="tag_name required")
+            updated = await bulk_add_tag(user_id, body.note_ids, body.tag_name)
+        else:
+            raise HTTPException(status_code=400, detail="unknown action")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    return BulkActionResult(ok=True, updated=updated)
+
+@app.get("/api/tags/recent", response_model=list[TagOut])
+async def api_recent_tags(limit: int = 10, user_id: int = Depends(current_user_id)):
+    tags = await recent_tags(user_id, limit=min(max(limit, 1), 30))
+    return [TagOut(id=t.id, name=t.name) for t in tags]
+
+@app.get("/api/tags", response_model=dict)
+async def api_tags(query: str | None = None, limit: int = 30, offset: int = 0, user_id: int = Depends(current_user_id)):
+    limit = min(max(limit, 1), 50)
+    offset = max(offset, 0)
+    items, total = await list_tags(user_id, query=query, limit=limit, offset=offset)
+    return {"items": [TagOut(id=t.id, name=t.name) for t in items], "total": total, "limit": limit, "offset": offset}
+
+@app.post("/api/notes/{note_id}/tags", response_model=OkResponse)
+async def api_add_tag(note_id: int, body: AddTagBody, user_id: int = Depends(current_user_id)):
+    try:
+        await add_tag_to_note(user_id, note_id, body.tag_name)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return OkResponse(ok=True)
+
+@app.post("/api/notes/{note_id}/tags/remove", response_model=OkResponse)
+async def api_remove_tag(note_id: int, body: RemoveTagBody, user_id: int = Depends(current_user_id)):
+    try:
+        await remove_tag_from_note(user_id, note_id, body.tag_name)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return OkResponse(ok=True)
+
+@app.post("/api/notes/{note_id}/pin/toggle", response_model=PinToggleResponse)
+async def api_pin_toggle(note_id: int, user_id: int = Depends(current_user_id)):
+    return PinToggleResponse(is_pinned=await toggle_pin(user_id, note_id))
+
+@app.post("/api/notes/{note_id}/archive", response_model=OkResponse)
+async def api_archive(note_id: int, user_id: int = Depends(current_user_id)):
+    await archive_note(user_id, note_id)
+    return OkResponse(ok=True)
+
+@app.post("/api/notes/{note_id}/unarchive", response_model=OkResponse)
+async def api_unarchive(note_id: int, user_id: int = Depends(current_user_id)):
+    await unarchive_note(user_id, note_id)
+    return OkResponse(ok=True)
+
+@app.delete("/api/notes/{note_id}", response_model=OkResponse)
+async def api_delete(note_id: int, user_id: int = Depends(current_user_id)):
+    await delete_note(user_id, note_id)
+    return OkResponse(ok=True)
+
+@app.post("/api/notes/{note_id}/restore", response_model=OkResponse)
+async def api_restore(note_id: int, user_id: int = Depends(current_user_id)):
+    await restore_note(user_id, note_id)
+    return OkResponse(ok=True)
+
+@app.post("/api/me/purge_deleted", response_model=dict)
+async def api_purge_deleted(user_id: int = Depends(current_user_id)):
+    cnt = await purge_deleted(user_id)
+    return {"ok": True, "purged": cnt}
+
+@app.post("/api/me/delete_all", response_model=OkResponse)
+async def api_delete_all(user_id: int = Depends(current_user_id)):
+    await delete_all_user_data(user_id)
+    return OkResponse(ok=True)
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("worknotes.api_main:app", host="0.0.0.0", port=8000, reload=False)

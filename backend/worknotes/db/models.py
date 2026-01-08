@@ -1,0 +1,109 @@
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from datetime import datetime
+
+from sqlalchemy import (
+    Table, Column,
+    String, Text, BigInteger, DateTime, Boolean, ForeignKey, func, Integer, JSON, UniqueConstraint
+)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+note_tags = Table(
+    "note_tags",
+    Base.metadata,
+    Column("note_id", ForeignKey("notes.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tg_user_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
+    locale: Mapped[str] = mapped_column(String(8), default="ru")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    rules: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    notes: Mapped[list["Note"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    tags: Mapped[list["Tag"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    domain_rules: Mapped[list["DomainRule"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class Note(Base):
+    __tablename__ = "notes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    type: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    is_pinned: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    status: Mapped[str] = mapped_column(String(16), server_default="active", index=True)  # active|archived|deleted
+
+    user: Mapped["User"] = relationship(back_populates="notes")
+    tags: Mapped[list["Tag"]] = relationship(secondary=note_tags, back_populates="notes")
+
+
+class Tag(Base):
+    __tablename__ = "tags"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped["User"] = relationship(back_populates="tags")
+    notes: Mapped[list["Note"]] = relationship(secondary=note_tags, back_populates="tags")
+
+
+class DomainRule(Base):
+    __tablename__ = "domain_rules"
+    __table_args__ = (UniqueConstraint("user_id", "domain", name="uq_domain_rules_user_domain"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    domain: Mapped[str] = mapped_column(String(255))
+    mode: Mapped[str] = mapped_column(String(16), default="manual")  # auto|suggest|manual
+    tag_name: Mapped[str] = mapped_column(String(64))
+    include_subdomains: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_pinned: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped["User"] = relationship(back_populates="domain_rules")
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_subscriptions_user_provider"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+    provider: Mapped[str] = mapped_column(String(16), default="tribute")  # tribute|stars|stripe
+    plan: Mapped[str] = mapped_column(String(16), default="free")  # free|pro
+    status: Mapped[str] = mapped_column(String(16), default="inactive")  # inactive|active|canceled|expired
+
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    external_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    raw: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    user: Mapped["User"] = relationship(back_populates="subscriptions")
+
+
+class BillingEvent(Base):
+    __tablename__ = "billing_events"
+    __table_args__ = (UniqueConstraint("provider", "event_key", name="uq_billing_events_provider_event_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    event_key: Mapped[str] = mapped_column(String(128), nullable=False)
+
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)

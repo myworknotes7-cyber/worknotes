@@ -1,0 +1,50 @@
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# --- Secrets / env ---
+.env
+.env.*
+*.env
+*.env.*
+**/.env
+**/.env.*
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# --- Node / Vite / React ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+frontend/dist/
+frontend/.vite/
+frontend/node_modules/
+
+# --- Docker ---
+*.log
+
+# --- DB / runtime artifacts ---
+*.sqlite
+*.db
+*.db-journal
+
+# --- Coverage ---
+coverage/
+*.lcov

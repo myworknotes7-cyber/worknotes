@@ -1,0 +1,27 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+import { useAuth } from "./state/authStore";
+import Home from "./screens/Home";
+import ProcessInbox from "./screens/ProcessInbox";
+import Settings from "./screens/Settings";
+import Pro from "./screens/Pro";
+import Box from "./screens/Box";
+import TagBox from "./screens/TagBox";
+
+export default function App() {
+  const { token, loading } = useAuth();
+
+  if (loading) return <div className="safe">Загрузка…</div>;
+  if (!token) return <div className="safe">Ошибка авторизации</div>;
+
+  return (
+    <Routes>
+      <Route path="/" element={<Home token={token} />} />
+      <Route path="/process" element={<ProcessInbox token={token} />} />
+      <Route path="/settings" element={<Settings token={token} />} />
+      <Route path="/pro" element={<Pro token={token} />} />
+      <Route path="/box/:id" element={<Box token={token} />} />
+      <Route path="/box/tag/:tag" element={<TagBox token={token} />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

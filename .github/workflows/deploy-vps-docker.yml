@@ -1,0 +1,68 @@
+name: deploy-vps-docker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "docker-compose.prod.yml"
+      - ".github/workflows/deploy-vps-docker.yml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy via SSH (docker compose pull & up)
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            mkdir -p /opt/worknotes
+            cd /opt/worknotes
+
+            # keep your .env on the server (do NOT overwrite secrets from CI)
+            if [ ! -f .env ]; then
+              echo "ERROR: /opt/worknotes/.env not found. Create it on the server first." >&2
+              exit 1
+            fi
+
+            cat > docker-compose.prod.yml <<'YAML'
+services:
+  api:
+    image: $${DOCKERHUB_USERNAME}/worknotes-backend:$${BACKEND_IMAGE_TAG:-latest}
+    command: ["bash", "-lc", "python -m worknotes.api_main"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DEV_MODE: "0"
+    volumes:
+      - worknotes_data:/data
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  bot:
+    image: $${DOCKERHUB_USERNAME}/worknotes-backend:$${BACKEND_IMAGE_TAG:-latest}
+    command: ["python", "-m", "worknotes.bot_main"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DEV_MODE: "0"
+    volumes:
+      - worknotes_data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  worknotes_data:
+            YAML
+
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d
+            docker image prune -f

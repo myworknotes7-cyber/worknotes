@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import AppShell from "../components/AppShell";
+import PrimaryButton from "../components/PrimaryButton";
+import { inboxAutoSort } from "../api/inbox";
+import { getSummary, BoxesSummary } from "../api/boxes";
+import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
+import { useNavigate } from "react-router-dom";
+
+function Tile(props: { title: string; count: number; hint: string; onClick: () => void }) {
+  return (
+    <button className="tile" onClick={props.onClick} style={{ textAlign: "left" }}>
+      <div className="tileTitle">{props.title}</div>
+      <div className="tileCount">{props.count}</div>
+      <div className="tileHint">{props.hint}</div>
+    </button>
+  );
+}
+
+export default function Home(props: { token: string }) {
+  const nav = useNavigate();
+  const [sum, setSum] = useState<BoxesSummary | null>(null);
+  const [domains, setDomains] = useState<PinnedDomainFolder[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [lastAutoMsg, setLastAutoMsg] = useState<string>("");
+
+  async function refresh() {
+    const [s, d] = await Promise.all([getSummary(props.token), pinnedDomains(props.token)]);
+    setSum(s);
+    setDomains(d);
+  }
+
+  useEffect(() => { refresh(); }, [props.token]);
+
+  async function runAuto() {
+    setBusy(true);
+    try {
+      const stats = await inboxAutoSort(props.token);
+      setLastAutoMsg(`Авторазбор: видео ${stats.video}, аудио ${stats.audio}, фото ${stats.photo}, док ${stats.document}, linkfile ${stats.linkfile}. Было в инбоксе: ${stats.total}.`);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AppShell title="WorkNotes" right={<button className="btn" onClick={() => nav("/settings")}>⚙</button>}>
+      <div className="col">
+        <input className="input" placeholder="Поиск… (MVP+) " disabled />
+
+        <div className="grid">
+          <Tile title="Инбокс" count={sum?.inbox ?? 0} hint="Без тегов" onClick={() => nav("/box/inbox")} />
+          <Tile title="Видео" count={sum?.video ?? 0} hint="#video" onClick={() => nav("/box/video")} />
+          <Tile title="Аудио" count={sum?.audio ?? 0} hint="#audio" onClick={() => nav("/box/audio")} />
+          <Tile title="Фото" count={sum?.photo ?? 0} hint="#photo" onClick={() => nav("/box/photo")} />
+          <Tile title="Документы" count={sum?.doc ?? 0} hint="#doc" onClick={() => nav("/box/doc")} />
+          <Tile title="LinkFiles" count={sum?.linkfile ?? 0} hint="#linkfile" onClick={() => nav("/box/linkfile")} />
+        </div>
+
+        <button className="btn" onClick={runAuto} disabled={busy}>
+          Авторазобрать сейчас
+        </button>
+        {lastAutoMsg ? <div className="small">{lastAutoMsg}</div> : null}
+
+{domains.length ? (
+  <div className="card" style={{ padding: 14 }}>
+    <div style={{ fontWeight: 800 }}>Доменные папки</div>
+    <div className="small" style={{ marginTop: 6 }}>Закреплённые правила доменов. Открытие — это фильтр по тегу.</div>
+    <div className="col" style={{ marginTop: 10 }}>
+      {domains.slice(0, 8).map(d => (
+        <button key={d.id} className="btn" onClick={() => nav(`/box/tag/${encodeURIComponent(d.tag_name)}`)} style={{ textAlign: "left" }}>
+          <b>{d.domain}</b> · {d.tag_name} <span className="muted">({d.count})</span>
+        </button>
+      ))}
+      <button className="btn" onClick={() => nav("/settings#domains")}>Управлять правилами доменов</button>
+    </div>
+  </div>
+) : null}
+        <PrimaryButton onClick={() => nav("/process")} disabled={(sum?.inbox ?? 0) === 0 || busy}>
+          Разобрать вручную
+        </PrimaryButton>
+
+        <div className="row">
+          <button className="btn" style={{ flex: 1 }} onClick={() => nav("/box/archived")}>Архив ({sum?.archived ?? 0})</button>
+          <button className="btn" style={{ flex: 1 }} onClick={() => nav("/box/deleted")}>Корзина ({sum?.deleted ?? 0})</button>
+        </div>
+
+        <div className="small">
+          Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
+        </div>
+      </div>
+    </AppShell>
+  );
+}

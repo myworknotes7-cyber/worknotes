@@ -1,0 +1,29 @@
+services:
+  api:
+    image: ${DOCKERHUB_USERNAME}/worknotes-backend:${BACKEND_IMAGE_TAG:-latest}
+    command: ["bash", "-lc", "python -m worknotes.api_main"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DEV_MODE: "0"
+    volumes:
+      - worknotes_data:/data
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  bot:
+    image: ${DOCKERHUB_USERNAME}/worknotes-backend:${BACKEND_IMAGE_TAG:-latest}
+    command: ["python", "-m", "worknotes.bot_main"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DEV_MODE: "0"
+    volumes:
+      - worknotes_data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  worknotes_data:
