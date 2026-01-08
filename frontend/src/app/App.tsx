@@ -6,6 +6,7 @@ import Settings from "./screens/Settings";
 import Pro from "./screens/Pro";
 import Box from "./screens/Box";
 import TagBox from "./screens/TagBox";
+import ManualInbox from "./screens/ManualInbox";
 
 export default function App() {
   const { token, loading } = useAuth();
@@ -17,6 +18,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home token={token} />} />
       <Route path="/process" element={<ProcessInbox token={token} />} />
+      <Route path="/inbox/manual" element={<ManualInbox token={token} />} />
       <Route path="/settings" element={<Settings token={token} />} />
       <Route path="/pro" element={<Pro token={token} />} />
       <Route path="/box/:id" element={<Box token={token} />} />
