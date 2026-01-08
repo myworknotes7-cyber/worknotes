@@ -117,3 +117,32 @@ class SubscriptionOut(BaseModel):
 class CheckoutLinksOut(BaseModel):
     telegram_url: Optional[str] = None
     web_url: Optional[str] = None
+
+
+class SeedCreated(BaseModel):
+    video: int
+    audio: int
+    photo: int
+    doc: int
+    linkfile: int
+    inbox_manual: int
+    inbox_autosort: int
+    archived: int
+    deleted: int
+    user_tags: int
+    domain_rules: int
+
+
+class SeedUpdated(BaseModel):
+    rules: bool
+
+
+class SeedTotals(BaseModel):
+    active_notes: int
+    inbox_now: int
+
+
+class SeedStats(BaseModel):
+    created: SeedCreated
+    updated: SeedUpdated
+    totals: SeedTotals

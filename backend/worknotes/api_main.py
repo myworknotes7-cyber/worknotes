@@ -9,7 +9,7 @@ from worknotes.schemas import (
     AuthResponse, InboxNextResponse, InboxCountResponse,
     TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse,
     UserRules, AutoSortStats, BoxesSummary, NotesPage,
-    DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult
+    DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
 from worknotes.services.domain_service import list_rules as list_domain_rules, create_rule as create_domain_rule, update_rule as update_domain_rule, delete_rule as delete_domain_rule
@@ -18,6 +18,7 @@ from worknotes.services.billing_service import (
     get_subscription_out, is_pro,
     verify_tribute_signature, process_tribute_webhook
 )
+from worknotes.dev.seed import seed_user
 
 from worknotes.services.note_service import (
     inbox_count, get_next_inbox_note, recent_tags, list_tags,
@@ -104,6 +105,13 @@ async def dev_token():
     u = await get_or_create_user_by_tg(999000111, "ru")
     token = issue_jwt(u.id)
     return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
+
+@app.post("/api/dev/seed", response_model=SeedStats)
+async def dev_seed(reset: bool = False, user_id: int = Depends(current_user_id)):
+    if not settings.dev_mode:
+        raise HTTPException(status_code=404, detail="Not found")
+    stats = await seed_user(user_id, reset=reset)
+    return stats
 
 
 

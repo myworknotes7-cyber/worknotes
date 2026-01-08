@@ -77,3 +77,7 @@ Backend/Bot/DB: дешёвый VPS (Docker Compose), workflow-шаблон `.git
 - Данные хранятся в SQLite файле внутри Docker volume `worknotes_data`.
 - Для деплоя собираем и пушим backend-образ в Docker Hub (workflow `dockerhub-backend.yml`).
 - На сервере используем `docker-compose.prod.yml` и `docker compose pull && up -d`.
+
+## Dev seed (DEV mode)
+- POST `/api/dev/token` -> returns dev access token
+- POST `/api/dev/seed?reset=1` (requires Authorization: Bearer <token>)
