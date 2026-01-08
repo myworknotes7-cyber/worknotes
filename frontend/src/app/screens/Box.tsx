@@ -174,7 +174,7 @@ export default function BoxScreen(props: { token: string }) {
   );
 
   return (
-    <AppShell title={titleFor(boxId)} right={right}>
+    <AppShell title={titleFor(boxId)} right={right} back backFallback="/">
       <div className="col">
         {selectMode && selectedCount > 0 ? (
           <div className="card" style={{ padding: 12 }}>

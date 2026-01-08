@@ -48,3 +48,9 @@ frontend/node_modules/
 # --- Coverage ---
 coverage/
 *.lcov
+*.zip
+playwright-report/
+test-results/
+blob-report/
+frontend/playwright-report/
+frontend/test-results/

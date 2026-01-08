@@ -102,6 +102,8 @@ export default function Settings(props: { token: string }) {
   return (
     <AppShell
       title="Настройки"
+      back
+      backFallback="/"
       right={
         <button className="btn" onClick={() => nav("/")}>
           ✕
