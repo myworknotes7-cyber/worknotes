@@ -47,13 +47,14 @@ function shouldAttachAuth(path: string): boolean {
 
 export async function http<T>(
   path: string,
-  opts: RequestInit & { auth?: boolean } = {}
+  opts: RequestInit & { auth?: boolean } = {},
+  token?: string
 ): Promise<T> {
   const p = path.startsWith("/") ? path : `/${path}`;
   const base = API_BASE.endsWith("/") ? API_BASE.slice(0, -1) : API_BASE;
   const url = base ? `${base}${p}` : p;
 
-  const token = getToken();
+  const tok = token ?? getToken();
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -61,8 +62,8 @@ export async function http<T>(
   };
 
   const authAllowed = opts.auth !== false && shouldAttachAuth(p);
-  if (authAllowed && token && !headers["Authorization"]) {
-    headers["Authorization"] = `Bearer ${token}`;
+  if (authAllowed && tok && !headers["Authorization"]) {
+    headers["Authorization"] = `Bearer ${tok}`;
   }
 
   const res = await fetch(url, { ...opts, headers });
