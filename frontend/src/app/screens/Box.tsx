@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import AppShell from "../components/AppShell";
-import { listBox } from "../api/boxes";
-import { Note } from "../api/inbox";
-import { useNavigate, useParams } from "react-router-dom";
-import { archiveNote, deleteNote, restoreNote, unarchiveNote } from "../api/notes";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { archiveNote, deleteNote, restoreNote, unarchiveNote, togglePin, listNotes, NoteItem } from "../api/notes";
 import ToastUndo from "../components/ToastUndo";
 import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
@@ -112,9 +110,6 @@ export default function Box(props: { token: string }) {
     [selected]
   );
   const selectedCount = selectedIds.length;
-
-  const [tagOpen, setTagOpen] = useState(false);
-  const [tags, setTags] = useState<Tag[]>([]);
 
   const bulkAvailable = boxId !== "archived" && boxId !== "deleted"; // MVP: bulk on active boxes only
 
@@ -247,16 +242,6 @@ export default function Box(props: { token: string }) {
       setBusy(false);
     }
   }
-async function actTogglePin(n: Note) {
-  setBusy(true);
-  try {
-    const res = await togglePin(props.token, n.id);
-    setItems(prev => prev.map(x => (x.id === n.id ? { ...x, is_pinned: res.is_pinned } : x)));
-  } finally {
-    setBusy(false);
-  }
-}
-
 
   async function actUnarchive(n: NoteItem) {
     setBusy(true);
@@ -435,7 +420,7 @@ async function actTogglePin(n: Note) {
           </div>
         ) : null}
 
-        {items.map(n => {
+        {viewItems.map((n) => {
           const checked = !!selected[n.id];
           const rowStyle: any = { alignItems: "center" };
           return (
@@ -456,7 +441,10 @@ async function actTogglePin(n: Note) {
                   />
                 ) : null}
                 <div className="small" style={{ marginLeft: selectMode ? 10 : 0 }}>
-                  {n.type.toUpperCase()} · {new Date(n.created_at).toLocaleString()}
+                  {new Date(n.created_at).toLocaleString()}
+                </div>
+                <div style={{ marginLeft: "auto" }} className="small muted">
+                  {n.status}
                 </div>
               </div>
 
@@ -478,6 +466,18 @@ async function actTogglePin(n: Note) {
 
               {!selectMode ? (
                 <div className="row" style={{ marginTop: 10 }}>
+                  {boxId !== "archived" && boxId !== "deleted" ? (
+                    <button
+                      className="btn"
+                      style={{ width: 44 }}
+                      title={n.is_pinned ? "Открепить" : "Закрепить"}
+                      onClick={() => actTogglePin(n)}
+                      disabled={busy}
+                    >
+                      {n.is_pinned ? "📌" : "📍"}
+                    </button>
+                  ) : null}
+
                   {boxId === "archived" ? (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actUnarchive(n)} disabled={busy}>
                       Вернуть
