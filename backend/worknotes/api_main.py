@@ -334,7 +334,7 @@ async def api_notes_list(
     q: str | None = None,
     tags: str | None = None,        # CSV: dev,work (can be with or without '#')
     domains: str | None = None,     # CSV: youtube.com,github.com (substring match in url/text)
-    status: str | None = None,      # inbox|active|archived|deleted (status has priority over box)
+    status: str | None = None,      # inbox|active|archived|deleted|all (status has priority over box)
     created_from: date | None = None,
     created_to: date | None = None,
     pinned: bool | None = None,

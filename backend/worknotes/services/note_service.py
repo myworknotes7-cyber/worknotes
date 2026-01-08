@@ -464,7 +464,7 @@ async def list_notes_filtered(
     - box=... behaves like list_notes_by_box
     - tag=... behaves like list_notes_by_tag
     New:
-    - status (inbox|active|archived|deleted) has priority over box
+    - status (inbox|active|archived|deleted|all) has priority over box
     - q: substring search in Note.text (case-insensitive)
     - tags: CSV, matches ANY of provided tags
     - domains: CSV, substring match in text
@@ -499,7 +499,11 @@ async def list_notes_filtered(
 
         # status mapping (priority)
         if status_l:
-            if status_l == "inbox":
+            if status_l in ("all",):
+                # Global scope: do not constrain by Note.status and do not apply "inbox" rules.
+                # Still allow other filters (q/tags/domains/dates/pinned).
+                pass
+            elif status_l == "inbox":
                 base = base.where(Note.status == "active", ~Note.tags.any())
             elif status_l in ("active", "archived", "deleted"):
                 base = base.where(Note.status == status_l)
