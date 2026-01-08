@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     miniapp_url: str = ""
 
     # DB
-    database_url: str = "sqlite+aiosqlite:////data/worknotes.db"
+    database_url: str = "sqlite+aiosqlite:///./data/worknotes.db"
 
     # Auth
     jwt_secret: str = "change-me"

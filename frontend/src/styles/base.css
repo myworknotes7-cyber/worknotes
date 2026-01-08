@@ -72,6 +72,24 @@ a{ color: inherit; text-decoration: none; }
   margin-bottom: 12px;
 }
 
+/* 3-column header: left (back), centered title, right actions */
+.topbar3{
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+}
+.topbarLeft, .topbarRight{
+  display:flex;
+  align-items:center;
+  gap: 10px;
+}
+.topbarTitle{
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .input{
   width: 100%;
   padding: 12px 14px;

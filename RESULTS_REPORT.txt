@@ -1,0 +1,106 @@
+Work Notes - Seed Automation Report
+Date: 2026-01-08
+
+Scope
+- DEV seed module + endpoint + script
+- Frontend DEV seed button
+- Playwright E2E seed+autosort smoke
+- .gitignore cleanup
+
+Commands (PowerShell)
+1) Backend
+   cd backend
+   .\.venv\Scripts\Activate.ps1
+   uvicorn worknotes.api_main:app --reload
+
+2) Seed (DEV)
+   cd backend
+   .\scripts\seed.ps1
+
+3) Frontend
+   cd frontend
+   npm ci
+   npm run dev
+
+4) E2E
+   cd frontend
+   npm run test:e2e
+
+Seed endpoint example
+POST http://127.0.0.1:8000/api/dev/seed?reset=1
+Authorization: Bearer <token>
+Response example:
+{
+  "created": {
+    "video": 6,
+    "audio": 4,
+    "photo": 8,
+    "doc": 7,
+    "linkfile": 5,
+    "inbox_manual": 12,
+    "inbox_autosort": 10,
+    "archived": 6,
+    "deleted": 3,
+    "user_tags": 5,
+    "domain_rules": 2
+  },
+  "updated": { "rules": true },
+  "totals": { "active_notes": 52, "inbox_now": 22 }
+}
+
+UI checklist (Home, before autosort)
+- Инбокс ~= 22 (12 manual + 10 autosort)
+- Видео >= 6
+- Фото >= 8
+- Документы >= 7
+- Архив >= 6
+- Корзина >= 3
+- LinkFiles >= 5
+
+If values differ:
+- Manual inbox = 12 (text/other/link without file extensions)
+- Autosort inbox = 10 (video/audio/photo/doc/linkfile)
+- Active total = 52
+
+Autosort verification
+- Click "Авторазобрать сейчас"
+- Expected inbox decrease >= 8 (target -10)
+- Expected at least one growth in boxes: Видео/Аудио/Фото/Документы/LinkFiles
+
+Example /api/boxes/summary before autosort
+{
+  "inbox": 22,
+  "video": 6,
+  "audio": 4,
+  "photo": 8,
+  "doc": 7,
+  "linkfile": 5,
+  "archived": 6,
+  "deleted": 3
+}
+
+Example /api/boxes/summary after autosort
+{
+  "inbox": 12,
+  "video": 8,
+  "audio": 6,
+  "photo": 10,
+  "doc": 9,
+  "linkfile": 7,
+  "archived": 6,
+  "deleted": 3
+}
+
+Pinned domains example
+GET /api/domains/pinned
+[
+  { "id": 1, "domain": "youtube.com", "tag_name": "#video", "count": 6 },
+  { "id": 2, "domain": "docs.google.com", "tag_name": "#doc", "count": 7 }
+]
+
+Playwright E2E
+- back-navigation.spec.ts
+- seed-and-autosort.spec.ts
+
+Notes
+- DEV seed is available only when settings.dev_mode == true.

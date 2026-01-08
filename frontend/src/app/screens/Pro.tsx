@@ -46,7 +46,12 @@ export default function ProScreen(props: { token: string }) {
   };
 
   return (
-    <AppShell title="WorkNotes Pro" right={<button className="btn" onClick={() => nav(-1)}>✕</button>}>
+    <AppShell
+      title="WorkNotes Pro"
+      back
+      backFallback="/"
+      right={<button className="btn" onClick={() => nav("/")} aria-label="Close">✕</button>}
+    >
       <div className="col">
         <div className="card" style={{ padding: 14 }}>
           <div style={{ fontWeight: 900, fontSize: 18 }}>Pro</div>

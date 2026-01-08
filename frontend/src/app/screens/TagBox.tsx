@@ -142,7 +142,7 @@ export default function TagBox(props: { token: string }) {
   );
 
   return (
-    <AppShell title={tagName} right={right}>
+    <AppShell title={tagName} right={right} back backFallback="/">
       <div className="col">
         {selectMode && selectedCount > 0 ? (
           <div className="card" style={{ padding: 12 }}>

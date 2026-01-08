@@ -131,7 +131,7 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   return (
-    <AppShell title="Разобрать вручную" right={<button className="btn" onClick={() => nav("/")}>✕</button>}>
+    <AppShell title="Разобрать вручную" right={<button className="btn" onClick={() => nav("/")}>✕</button>} back backFallback="/">
       <div className="col">
         <ProgressPill remaining={remaining} />
 

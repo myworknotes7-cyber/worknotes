@@ -1,12 +1,77 @@
-import React from "react";
+import React, { useCallback, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 
-export default function AppShell(props: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+type Props = {
+  title: string;
+  right?: React.ReactNode;
+  children: React.ReactNode;
+  /** Show a visual "Back" button and enable Telegram WebApp BackButton for this screen. */
+  back?: boolean;
+  /** Where to go if there is no history entry to go back to (e.g., direct open). */
+  backFallback?: string;
+  /** Optional override for back action (e.g., close modal). */
+  onBack?: () => void;
+};
+
+export default function AppShell(props: Props) {
+  const nav = useNavigate();
+
+  const goBack = useCallback(() => {
+    if (props.onBack) return props.onBack();
+
+    // React Router (incl. HashRouter) typically stores navigation index in history.state.idx.
+    const idx = (window.history.state as any)?.idx;
+    const canGoBack = typeof idx === "number" ? idx > 0 : window.history.length > 1;
+
+    if (canGoBack) nav(-1);
+    else nav(props.backFallback ?? "/", { replace: true });
+  }, [nav, props.onBack, props.backFallback]);
+
+  // Telegram WebApp native BackButton (2nd-level back).
+  useEffect(() => {
+    const tg = (window as any)?.Telegram?.WebApp;
+    const bb = tg?.BackButton;
+    if (!bb) return;
+
+    if (!props.back) {
+      try { bb.hide(); } catch { /* no-op */ }
+      return;
+    }
+
+    const handler = () => goBack();
+    try {
+      bb.show();
+      bb.onClick(handler);
+    } catch {
+      // no-op
+    }
+
+    return () => {
+      try {
+        bb.offClick(handler);
+        bb.hide();
+      } catch {
+        // no-op
+      }
+    };
+  }, [props.back, goBack]);
+
   return (
     <div className="safe">
-      <div className="topbar">
-        <h1 className="h1">{props.title}</h1>
-        {props.right}
+      <div className="topbar topbar3">
+        <div className="topbarLeft">
+          {props.back ? (
+            <button className="btn" onClick={goBack} aria-label="Back">
+              ←
+            </button>
+          ) : null}
+        </div>
+
+        <h1 className="h1 topbarTitle">{props.title}</h1>
+
+        <div className="topbarRight">{props.right}</div>
       </div>
+
       {props.children}
     </div>
   );

@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import ConfirmSheet from "../components/ConfirmSheet";
 import Toggle from "../components/Toggle";
 import { HttpError } from "../api/http";
+import { devSeed } from "../api/dev";
 
 export default function Settings(props: { token: string }) {
   const nav = useNavigate();
@@ -41,6 +42,8 @@ export default function Settings(props: { token: string }) {
   const [sub, setSub] = useState<Subscription | null>(null);
   const [links, setLinks] = useState<TributeLinks | null>(null);
   const [subMsg, setSubMsg] = useState("");
+  const [devMsg, setDevMsg] = useState("");
+  const [devBusy, setDevBusy] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -102,6 +105,8 @@ export default function Settings(props: { token: string }) {
   return (
     <AppShell
       title="Настройки"
+      back
+      backFallback="/"
       right={
         <button className="btn" onClick={() => nav("/")}>
           ✕
@@ -443,6 +448,44 @@ export default function Settings(props: { token: string }) {
             чтобы вы могли разбирать инбокс.
           </div>
         </div>
+
+        {import.meta.env.DEV ? (
+          <div className="card" style={{ padding: 14 }}>
+            <div style={{ fontWeight: 800 }}>DEV</div>
+            <div className="small" style={{ marginTop: 6 }}>
+              Заполнение тестовыми данными для разработки.
+            </div>
+            <button
+              className="btn btnPrimary"
+              disabled={devBusy}
+              onClick={async () => {
+                setDevBusy(true);
+                setDevMsg("");
+                try {
+                  await devSeed(props.token, true);
+                  setDevMsg("Готово. Перезагружаю...");
+                  nav("/");
+                  setTimeout(() => window.location.reload(), 100);
+                } catch (e: any) {
+                  const msg =
+                    e instanceof HttpError
+                      ? e.detail || e.message
+                      : "Seed failed";
+                  setDevMsg(msg);
+                } finally {
+                  setDevBusy(false);
+                }
+              }}
+            >
+              DEV: заполнить тестовыми данными (reset)
+            </button>
+            {devMsg ? (
+              <div className="small" style={{ marginTop: 8 }}>
+                {devMsg}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <button className="btn" onClick={() => setConfirm(true)}>
           Удалить все данные

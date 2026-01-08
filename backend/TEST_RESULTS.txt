@@ -1,0 +1,51 @@
+Test run status: PASSED
+
+Date: 2026-01-08
+Working directory: backend
+Command: F:\Work Notes\backend\.venv\Scripts\python.exe -m pytest -q
+
+Summary:
+- 12 passed in 1.69s
+- 4 warnings
+
+Warnings observed:
+1) pytest-asyncio:
+   PytestDeprecationWarning: "asyncio_default_fixture_loop_scope" is unset.
+   This will change defaults in future versions of pytest-asyncio.
+
+2) FastAPI:
+   DeprecationWarning: on_event is deprecated, use lifespan event handlers instead.
+   Source: worknotes/api_main.py
+
+How to run tests locally:
+1) Ensure Python 3.11+ is installed and available as `python` (or `py` on Windows).
+2) From the repo root:
+   cd backend
+   python -m pip install -r requirements.txt -r requirements-dev.txt
+   pytest -q
+
+How to interpret results:
+- All tests pass:
+  pytest exits with code 0 and prints a short summary like:
+  "XX passed in Ys"
+- Failures:
+  pytest exits with a non-zero code and prints:
+  * which test failed (file::test_name)
+  * assertion errors / tracebacks
+  Fix the failing behavior or adjust the test if the expected behavior changed.
+- Errors during setup:
+  Look for errors in fixtures (e.g., DB URL, app initialization).
+  These appear as ERRORs before any tests run.
+
+----------------------------------------
+Frontend E2E (Playwright)
+
+Test run status: PASSED
+
+Date: 2026-01-08
+Working directory: frontend
+
+Commands and outcomes:
+1) npm run dev (already running on http://localhost:5173)
+2) npm run test:e2e
+   PASSED: 3 passed in 2.5s
