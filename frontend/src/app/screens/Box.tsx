@@ -3,7 +3,7 @@ import AppShell from "../components/AppShell";
 import { listBox } from "../api/boxes";
 import { Note } from "../api/inbox";
 import { useNavigate, useParams } from "react-router-dom";
-import { archiveNote, deleteNote, restoreNote, unarchiveNote } from "../api/notes";
+import { archiveNote, deleteNote, restoreNote, unarchiveNote, togglePin } from "../api/notes";
 import ToastUndo from "../components/ToastUndo";
 import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
@@ -43,6 +43,17 @@ export default function BoxScreen(props: { token: string }) {
   const [selected, setSelected] = useState<Record<number, true>>({});
   const selectedIds = useMemo(() => Object.keys(selected).map(x => parseInt(x, 10)).filter(n => Number.isFinite(n)), [selected]);
   const selectedCount = selectedIds.length;
+// pinned-first stable view (do not mutate original order inside groups)
+const viewItems = useMemo(() => {
+  return items
+    .map((n, idx) => ({ n, idx }))
+    .sort((a, b) => {
+      const p = Number(!!b.n.is_pinned) - Number(!!a.n.is_pinned);
+      return p !== 0 ? p : a.idx - b.idx;
+    })
+    .map(x => x.n);
+}, [items]);
+
 
   const [tagOpen, setTagOpen] = useState(false);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -85,6 +96,16 @@ export default function BoxScreen(props: { token: string }) {
     setToastOpen(true);
     await load(true);
   }
+async function actTogglePin(n: Note) {
+  setBusy(true);
+  try {
+    const res = await togglePin(props.token, n.id);
+    setItems(prev => prev.map(x => (x.id === n.id ? { ...x, is_pinned: res.is_pinned } : x)));
+  } finally {
+    setBusy(false);
+  }
+}
+
 
   async function actUnarchive(n: Note) {
     await unarchiveNote(props.token, n.id);
@@ -190,7 +211,7 @@ export default function BoxScreen(props: { token: string }) {
           </div>
         ) : null}
 
-        {items.map(n => {
+        {viewItems.map(n => {
           const checked = !!selected[n.id];
           return (
             <div key={n.id} className="card" style={{ padding: 14 }}>
@@ -207,7 +228,7 @@ export default function BoxScreen(props: { token: string }) {
                   />
                 ) : null}
                 <div className="small" style={{ marginLeft: selectMode ? 10 : 0 }}>
-                  {n.type.toUpperCase()} · {new Date(n.created_at).toLocaleString()}
+                  {n.type.toUpperCase()} · {new Date(n.created_at).toLocaleString()}{n.is_pinned ? " · 📌" : ""}
                 </div>
               </div>
 
@@ -216,6 +237,18 @@ export default function BoxScreen(props: { token: string }) {
 
               {!selectMode ? (
                 <div className="row" style={{ marginTop: 10 }}>
+{boxId !== "archived" && boxId !== "deleted" ? (
+  <button
+    className="btn"
+    style={{ width: 44 }}
+    title={n.is_pinned ? "Открепить" : "Закрепить"}
+    onClick={() => actTogglePin(n)}
+    disabled={busy}
+  >
+    {n.is_pinned ? "📌" : "📍"}
+  </button>
+) : null}
+
                   {boxId === "archived" ? (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actUnarchive(n)} disabled={busy}>Вернуть</button>
                   ) : boxId === "deleted" ? (
