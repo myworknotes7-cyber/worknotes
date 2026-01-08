@@ -195,6 +195,54 @@ async def remove_tag_from_note(user_id: int, note_id: int, tag_name: str) -> Non
         note.tags = [t for t in note.tags if t.name != name]
         await s.commit()
 
+
+async def replace_note_tags(user_id: int, note_id: int, tag_names: list[str]) -> Note:
+    """Replace note tags with the provided list.
+
+    Used by the manual inbox flow (PATCH /api/notes/{id}).
+    - Normalizes tag names (#prefix, trimming)
+    - De-duplicates while preserving order
+    - Creates missing tags for the user
+    """
+    # Normalize + validate
+    norm: list[str] = []
+    seen: set[str] = set()
+    for raw in (tag_names or []):
+        name = (raw or "").strip()
+        if not name:
+            continue
+        if not name.startswith("#"):
+            name = "#" + name
+        if len(name) > 32:
+            raise ValueError("tag too long")
+        if name not in seen:
+            seen.add(name)
+            norm.append(name)
+
+    async with SessionLocal() as s:
+        res = await s.execute(
+            select(Note)
+            .where(Note.id == note_id, Note.user_id == user_id)
+            .options(selectinload(Note.tags))
+        )
+        note = res.scalar_one()
+
+        tags: list[Tag] = []
+        for name in norm:
+            tags.append(await _get_or_create_tag(s, user_id, name))
+
+        # Relationship is loaded via selectinload, safe to replace.
+        note.tags = tags
+        await s.commit()
+
+        # Re-load with tags eagerly to avoid async lazy-load issues.
+        res2 = await s.execute(
+            select(Note)
+            .where(Note.id == note_id, Note.user_id == user_id)
+            .options(selectinload(Note.tags))
+        )
+        return res2.scalar_one()
+
 async def toggle_pin(user_id: int, note_id: int) -> bool:
     async with SessionLocal() as s:
         res = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id))
