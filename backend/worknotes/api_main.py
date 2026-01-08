@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-
+from datetime import date
 from worknotes.core.settings import settings
 from worknotes.db.init_db import init_db
 from worknotes.core.security import verify_telegram_webapp_init_data, issue_jwt, decode_jwt
@@ -27,7 +27,7 @@ from worknotes.services.note_service import (
     replace_note_tags,
     toggle_pin, archive_note, unarchive_note, delete_note, restore_note, purge_deleted,
     note_to_out, delete_all_user_data,
-    auto_sort_inbox, boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag
+    auto_sort_inbox, boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, list_notes_filtered
 )
 
 from worknotes.services.note_service import replace_note_tags
@@ -329,6 +329,16 @@ async def api_notes_list(
     page: int = 1,
     page_size: int = 20,
     tag: str | None = None,
+
+    # New filters (all optional, backward-compatible)
+    q: str | None = None,
+    tags: str | None = None,        # CSV: dev,work (can be with or without '#')
+    domains: str | None = None,     # CSV: youtube.com,github.com (substring match in url/text)
+    status: str | None = None,      # inbox|active|archived|deleted (status has priority over box)
+    created_from: date | None = None,
+    created_to: date | None = None,
+    pinned: bool | None = None,
+
     user_id: int = Depends(current_user_id),
 ):
     """Universal notes list for UI (page-based).
@@ -342,10 +352,20 @@ async def api_notes_list(
     offset = (page - 1) * page_size
 
     try:
-        if tag:
-            pg = await list_notes_by_tag(user_id, tag, limit=page_size, offset=offset)
-        else:
-            pg = await list_notes_by_box(user_id, box, limit=page_size, offset=offset)
+        pg = await list_notes_filtered(
+            user_id,
+            box=box,
+            status=status,
+            tag=tag,
+            tags=tags,
+            domains=domains,
+            q=q,
+            created_from=created_from,
+            created_to=created_to,
+            pinned=pinned,
+            limit=page_size,
+            offset=offset,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

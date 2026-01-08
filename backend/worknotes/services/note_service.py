@@ -1,5 +1,6 @@
 import re
-from sqlalchemy import select, func, delete, update
+from datetime import date, datetime, time, timedelta
+from sqlalchemy import select, func, delete, update, or_, cast, String
 from sqlalchemy.orm import selectinload
 
 from worknotes.db.models import Note, Tag, DomainRule
@@ -413,6 +414,159 @@ async def list_notes_by_tag(user_id: int, tag_name: str, limit: int, offset: int
         )
         total = int((await s.execute(select(func.count()).select_from(q.subquery()))).scalar_one())
         items = list((await s.execute(q.limit(limit).offset(offset))).scalars().all())
+        return NotesPage(items=[note_to_out(n) for n in items], total=total, offset=offset, limit=limit)
+
+
+def _split_csv(value: str | None) -> list[str]:
+    if not value:
+        return []
+    return [x.strip() for x in value.split(",") if x.strip()]
+
+
+def _norm_tag(name: str) -> str:
+    n = (name or "").strip()
+    if not n:
+        return ""
+    if not n.startswith("#"):
+        n = "#" + n
+    if len(n) > 32:
+        raise ValueError("tag too long")
+    return n
+
+
+def _date_from(d: date) -> datetime:
+    return datetime.combine(d, time.min)
+
+
+def _date_to_exclusive(d: date) -> datetime:
+    # inclusive 'to' in API -> < next day 00:00
+    return datetime.combine(d + timedelta(days=1), time.min)
+
+
+async def list_notes_filtered(
+    user_id: int,
+    *,
+    box: str = "inbox",
+    status: str | None = None,
+    tag: str | None = None,
+    tags: str | None = None,      # CSV
+    domains: str | None = None,   # CSV
+    q: str | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
+    pinned: bool | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> NotesPage:
+    """Universal notes list with search & filters (DB-side).
+
+    Backward compatible:
+    - box=... behaves like list_notes_by_box
+    - tag=... behaves like list_notes_by_tag
+    New:
+    - status (inbox|active|archived|deleted) has priority over box
+    - q: substring search in Note.text (case-insensitive)
+    - tags: CSV, matches ANY of provided tags
+    - domains: CSV, substring match in text
+    - created_from/created_to: by Note.created_at (created_to inclusive)
+    - pinned: robust filter for Note.is_pinned (bool/int/text)
+    """
+    limit = max(1, min(int(limit), 50))
+    offset = max(0, int(offset))
+
+    box_l = (box or "inbox").strip().lower()
+    status_l = status.strip().lower() if status else None
+
+    # collect tags from tag + tags(csv)
+    tag_names_raw: list[str] = []
+    if tag:
+        tag_names_raw.append(tag)
+    tag_names_raw.extend(_split_csv(tags))
+
+    tag_names: list[str] = []
+    seen: set[str] = set()
+    for raw in tag_names_raw:
+        n = _norm_tag(raw)
+        if n and n not in seen:
+            seen.add(n)
+            tag_names.append(n)
+
+    domain_list = [d.lower() for d in _split_csv(domains)]
+    q_l = (q or "").strip().lower()
+
+    async with SessionLocal() as s:
+        base = select(Note).options(selectinload(Note.tags)).where(Note.user_id == user_id)
+
+        # status mapping (priority)
+        if status_l:
+            if status_l == "inbox":
+                base = base.where(Note.status == "active", ~Note.tags.any())
+            elif status_l in ("active", "archived", "deleted"):
+                base = base.where(Note.status == status_l)
+            else:
+                raise ValueError("invalid status")
+        else:
+            # fallback to legacy box
+            if box_l == "inbox":
+                base = base.where(Note.status == "active", ~Note.tags.any())
+            elif box_l in BOX_TO_SYS_TAG:
+                tag_name_sys = BOX_TO_SYS_TAG[box_l]
+                base = base.where(Note.status == "active", Note.tags.any(Tag.name == tag_name_sys))
+            elif box_l == "archived":
+                base = base.where(Note.status == "archived")
+            elif box_l == "deleted":
+                base = base.where(Note.status == "deleted")
+            else:
+                base = base.where(Note.status == "active", ~Note.tags.any())
+
+        # tags filter (ANY)
+        if tag_names:
+            base = base.where(or_(*[Note.tags.any(Tag.name == t) for t in tag_names]))
+
+        # domains filter (substring match in text)
+        if domain_list:
+            conds = []
+            for d in domain_list:
+                like = f"%{d}%"
+                conds.append(func.lower(Note.text).like(like))
+            base = base.where(or_(*conds))
+
+        # q filter (substring in text)
+        if q_l:
+            like = f"%{q_l}%"
+            base = base.where(func.lower(Note.text).like(like))
+
+        # date range
+        if created_from is not None:
+            base = base.where(Note.created_at >= _date_from(created_from))
+        if created_to is not None:
+            base = base.where(Note.created_at < _date_to_exclusive(created_to))
+
+        # pinned filter (robust for sqlite: bool/int/text)
+        if pinned is not None:
+            v = func.lower(cast(Note.is_pinned, String))
+            if pinned:
+                base = base.where(
+                    or_(
+                        Note.is_pinned.is_(True),
+                        Note.is_pinned == 1,
+                        v.in_(["true", "1", "t", "yes", "y", "on"]),
+                    )
+                )
+            else:
+                base = base.where(
+                    or_(
+                        Note.is_pinned.is_(False),
+                        Note.is_pinned == 0,
+                        Note.is_pinned.is_(None),
+                        v.in_(["false", "0", "f", "no", "n", "off", ""]),
+                    )
+                )
+
+        q_stmt = base.order_by(Note.created_at.desc())
+
+        total = int((await s.execute(select(func.count()).select_from(q_stmt.subquery()))).scalar_one())
+        items = list((await s.execute(q_stmt.limit(limit).offset(offset))).scalars().all())
         return NotesPage(items=[note_to_out(n) for n in items], total=total, offset=offset, limit=limit)
 
 async def bulk_archive_notes(user_id: int, note_ids: list[int]) -> int:
