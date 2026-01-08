@@ -194,7 +194,6 @@ export default function NotesFiltersBar(props: {
 
       {/* Row 3: date range + actions */}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <span style={{ opacity: 0.8 }}>From</span>
             <input
@@ -228,7 +227,6 @@ export default function NotesFiltersBar(props: {
               }}
             />
           </label>
-        </div>
 
         <div style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
           <button

@@ -11,7 +11,8 @@ import NotesFiltersBar, { NotesFiltersDraft, parseCsv, normalizeCsv } from "../c
 
 function titleFor(id: string) {
   const map: Record<string, string> = {
-    inbox: "Инбокс",
+        all: "Поиск",
+inbox: "Инбокс",
     video: "Видео",
     audio: "Аудио",
     photo: "Фото",
@@ -430,16 +431,43 @@ if (isGlobalSearch) {
   </div>
 ) : null}
 
-<NotesFiltersBar
-          value={draft}
-          onChange={(next) => setDraft(next)}
-          status={(isStatusBox(boxId) ? (boxId as "inbox" | "archived" | "deleted") : ((searchParams.get("status") as "inbox" | "archived" | "deleted" | null) || "inbox"))}
-          onStatusChange={changeStatus}
-          onApply={applyDraft}
-          onReset={resetFilters}
-          busy={busy}
-        />
+{isGlobalSearch ? (
 
+  <NotesFiltersBar
+
+    value={draft}
+
+    onChange={(next) => setDraft(next)}
+
+    onApply={applyDraft}
+
+    onReset={resetFilters}
+
+    busy={busy}
+
+  />
+
+) : (
+
+  <NotesFiltersBar
+
+    value={draft}
+
+    onChange={(next) => setDraft(next)}
+
+    status={(isStatusBox(boxId) ? (boxId as "inbox" | "archived" | "deleted") : ((searchParams.get("status") as "inbox" | "archived" | "deleted" | null) || "inbox"))}
+
+    onStatusChange={changeStatus}
+
+    onApply={applyDraft}
+
+    onReset={resetFilters}
+
+    busy={busy}
+
+  />
+
+)}
         {error ? (
           <div className="card" style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}>
             {error}
