@@ -7,8 +7,9 @@ from worknotes.db.init_db import init_db
 from worknotes.core.security import verify_telegram_webapp_init_data, issue_jwt, decode_jwt
 from worknotes.schemas import (
     AuthResponse, InboxNextResponse, InboxCountResponse,
+    NoteOut,
     TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse,
-    UserRules, AutoSortStats, BoxesSummary, NotesPage,
+    UserRules, AutoSortStats, BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
     DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
@@ -23,10 +24,13 @@ from worknotes.dev.seed import seed_user
 from worknotes.services.note_service import (
     inbox_count, get_next_inbox_note, recent_tags, list_tags,
     add_tag_to_note, remove_tag_from_note,
+    replace_note_tags,
     toggle_pin, archive_note, unarchive_note, delete_note, restore_note, purge_deleted,
     note_to_out, delete_all_user_data,
     auto_sort_inbox, boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag
 )
+
+from worknotes.services.note_service import replace_note_tags
 
 import re
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
@@ -316,6 +320,49 @@ async def api_inbox_next(exclude: str | None = None, user_id: int = Depends(curr
 @app.post("/api/inbox/auto_sort", response_model=AutoSortStats)
 async def api_inbox_auto_sort(user_id: int = Depends(current_user_id)):
     return await auto_sort_inbox(user_id)
+
+
+# --- Manual inbox flow: list + patch tags ---
+@app.get("/api/notes", response_model=NotesListResponse)
+async def api_notes_list(
+    box: str = "inbox",
+    page: int = 1,
+    page_size: int = 20,
+    tag: str | None = None,
+    user_id: int = Depends(current_user_id),
+):
+    """Universal notes list for UI (page-based).
+
+    MVP usage:
+    - /api/notes?box=inbox -> untagged active notes
+    - /api/notes?tag=#doc -> notes by tag
+    """
+    page = max(1, int(page))
+    page_size = max(1, min(int(page_size), 50))
+    offset = (page - 1) * page_size
+
+    try:
+        if tag:
+            pg = await list_notes_by_tag(user_id, tag, limit=page_size, offset=offset)
+        else:
+            pg = await list_notes_by_box(user_id, box, limit=page_size, offset=offset)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    return NotesListResponse(items=pg.items, total=pg.total, page=page, page_size=page_size)
+
+
+@app.patch("/api/notes/{note_id}", response_model=NoteOut)
+async def api_note_patch(note_id: int, body: NotePatchBody, user_id: int = Depends(current_user_id)):
+    """Replace note tags (manual sorting).
+
+    This is intentionally a *replace* operation (not add/remove) to make UI simple.
+    """
+    try:
+        note = await replace_note_tags(user_id, note_id, body.tags)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return note_to_out(note)
 
 
 

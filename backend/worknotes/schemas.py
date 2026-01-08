@@ -97,6 +97,18 @@ class NotesPage(BaseModel):
     limit: int
 
 
+# --- Manual inbox flow (notes list + PATCH tags) ---
+class NotesListResponse(BaseModel):
+    items: list[NoteOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class NotePatchBody(BaseModel):
+    tags: list[str] = Field(default_factory=list)
+
+
 class BulkActionBody(BaseModel):
     action: Literal["archive","add_tag"]
     note_ids: list[int]
