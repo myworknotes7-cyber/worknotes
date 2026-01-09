@@ -11,8 +11,7 @@ import NotesFiltersBar, { NotesFiltersDraft, parseCsv, normalizeCsv } from "../c
 
 function titleFor(id: string) {
   const map: Record<string, string> = {
-        all: "Поиск",
-inbox: "Инбокс",
+    inbox: "Инбокс",
     video: "Видео",
     audio: "Аудио",
     photo: "Фото",
@@ -59,41 +58,27 @@ function writeDraftToSearchParams(sp: URLSearchParams, draft: NotesFiltersDraft)
 export default function Box(props: { token: string }) {
   const { id } = useParams();
   const boxId = id ?? "inbox";
-  const isGlobalSearch = boxId === "all";
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Keep `status` in query string in sync (DoD requires it).
-// For global search box `/box/all` we keep `status` as a user-controlled scope switch:
-// all|active|archived|deleted|inbox (default: all).
-useEffect(() => {
-  if (isGlobalSearch) {
-    if (!searchParams.get("status")) {
+  useEffect(() => {
+    if (!isStatusBox(boxId)) {
+      if (searchParams.has("status")) {
+        const sp = new URLSearchParams(searchParams);
+        sp.delete("status");
+        setSearchParams(sp, { replace: true });
+      }
+      return;
+    }
+    const qStatus = searchParams.get("status");
+    if (qStatus !== boxId) {
       const sp = new URLSearchParams(searchParams);
-      sp.set("status", "all");
+      sp.set("status", boxId);
       setSearchParams(sp, { replace: true });
     }
-    return;
-  }
-
-  if (!isStatusBox(boxId)) {
-    if (searchParams.has("status")) {
-      const sp = new URLSearchParams(searchParams);
-      sp.delete("status");
-      setSearchParams(sp, { replace: true });
-    }
-    return;
-  }
-
-  // status boxes force `status=<boxId>`
-  if (searchParams.get("status") !== boxId) {
-    const sp = new URLSearchParams(searchParams);
-    sp.set("status", boxId);
-    setSearchParams(sp, { replace: true });
-  }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [boxId]);
-
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boxId]);
 
   const [items, setItems] = useState<NoteItem[]>([]);
   const [total, setTotal] = useState<number>(0);
@@ -187,15 +172,8 @@ useEffect(() => {
     const pinnedRaw = searchParams.get("pinned");
     const pinned = pinnedRaw === "true" ? true : pinnedRaw === "false" ? false : undefined;
 
-    let status: any = isStatusBox(boxId) ? boxId : undefined;
-let box: string | undefined = isStatusBox(boxId) ? undefined : boxId;
-
-if (isGlobalSearch) {
-  const raw = (searchParams.get("status") ?? "all").trim().toLowerCase();
-  const allowed = new Set(["all", "active", "archived", "deleted", "inbox"]);
-  status = allowed.has(raw) ? raw : "all";
-  box = undefined;
-}
+    const status: any = isStatusBox(boxId) ? boxId : undefined;
+    const box: string | undefined = isStatusBox(boxId) ? undefined : boxId;
 
     return {
       status,
@@ -395,79 +373,16 @@ if (isGlobalSearch) {
   return (
     <AppShell title={titleFor(boxId)} right={right} back backFallback="/">
       <div className="col">
-        {isGlobalSearch ? (
-  <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-    <div className="small muted" style={{ marginRight: 4 }}>Статус:</div>
-    {[
-      ["all", "Все"],
-      ["active", "Active"],
-      ["inbox", "Inbox"],
-      ["archived", "Архив"],
-      ["deleted", "Корзина"],
-    ].map(([k, label]) => {
-      const cur = (searchParams.get("status") ?? "all").toLowerCase();
-      const active = cur === k;
-      return (
-        <button
-          key={k}
-          className="btn"
-          style={{
-            padding: "6px 10px",
-            opacity: active ? 1 : 0.7,
-            borderColor: active ? "rgba(255,255,255,0.35)" : undefined,
-          }}
-          onClick={() => {
-            const sp = new URLSearchParams(searchParams);
-            sp.set("status", k);
-            setSearchParams(sp, { replace: true });
-            setPage(1);
-            resetSelection();
-          }}
-        >
-          {label}
-        </button>
-      );
-    })}
-  </div>
-) : null}
+        <NotesFiltersBar
+          value={draft}
+          onChange={(next) => setDraft(next)}
+          status={(isStatusBox(boxId) ? (boxId as "inbox" | "archived" | "deleted") : ((searchParams.get("status") as "inbox" | "archived" | "deleted" | null) || "inbox"))}
+          onStatusChange={changeStatus}
+          onApply={applyDraft}
+          onReset={resetFilters}
+          busy={busy}
+        />
 
-{isGlobalSearch ? (
-
-  <NotesFiltersBar
-
-    value={draft}
-
-    onChange={(next) => setDraft(next)}
-
-    onApply={applyDraft}
-
-    onReset={resetFilters}
-
-    busy={busy}
-
-  />
-
-) : (
-
-  <NotesFiltersBar
-
-    value={draft}
-
-    onChange={(next) => setDraft(next)}
-
-    status={(isStatusBox(boxId) ? (boxId as "inbox" | "archived" | "deleted") : ((searchParams.get("status") as "inbox" | "archived" | "deleted" | null) || "inbox"))}
-
-    onStatusChange={changeStatus}
-
-    onApply={applyDraft}
-
-    onReset={resetFilters}
-
-    busy={busy}
-
-  />
-
-)}
         {error ? (
           <div className="card" style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}>
             {error}
