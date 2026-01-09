@@ -4,6 +4,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from datetime import date
 from worknotes.core.settings import settings
 from worknotes.db.init_db import init_db
+from worknotes.db.session import engine
+from worknotes.db.fts5 import ensure_notes_fts5_async, rebuild_notes_fts5_async
 from worknotes.core.security import verify_telegram_webapp_init_data, issue_jwt, decode_jwt
 from worknotes.schemas import (
     AuthResponse, InboxNextResponse, InboxCountResponse,
@@ -118,6 +120,17 @@ async def dev_seed(reset: bool = False, user_id: int = Depends(current_user_id))
     return stats
 
 
+
+
+
+@app.post("/api/dev/fts/rebuild", response_model=OkResponse)
+async def dev_fts_rebuild(user_id: int = Depends(current_user_id)):
+    if not settings.dev_mode:
+        raise HTTPException(status_code=404, detail="Not found")
+    async with engine.begin() as conn:
+        await ensure_notes_fts5_async(conn, rebuild_if_created=False)
+        await rebuild_notes_fts5_async(conn)
+    return OkResponse(ok=True)
 
 @app.get("/api/me/subscription", response_model=SubscriptionOut)
 async def api_me_subscription(user_id: int = Depends(current_user_id)):
