@@ -1,0 +1,50 @@
+import React from "react";
+
+export default function NotesSearchBar(props: {
+  value: string;
+  onChange: (next: string) => void;
+  busy?: boolean;
+  placeholder?: string;
+}) {
+  const disabled = !!props.busy;
+  const v = props.value ?? "";
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <input
+          value={v}
+          onChange={(e) => props.onChange(e.target.value)}
+          placeholder={props.placeholder ?? "Поиск..."}
+          disabled={disabled}
+          style={{
+            flex: 1,
+            height: 42,
+            borderRadius: 12,
+            border: "1px solid #ddd",
+            padding: "0 12px",
+            outline: "none",
+          }}
+        />
+        {v ? (
+          <button
+            type="button"
+            onClick={() => props.onChange("")}
+            disabled={disabled}
+            title="Очистить"
+            style={{
+              width: 44,
+              height: 42,
+              borderRadius: 12,
+              border: "1px solid #ddd",
+              background: "white",
+              cursor: disabled ? "default" : "pointer",
+            }}
+          >
+            ×
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

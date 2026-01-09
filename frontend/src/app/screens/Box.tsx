@@ -7,8 +7,7 @@ import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { HttpError } from "../api/http";
-import NotesFiltersBar, { NotesFiltersDraft, parseCsv, normalizeCsv } from "../components/NotesFiltersBar";
-
+import NotesSearchBar from "../components/NotesSearchBar";
 function titleFor(id: string) {
   const map: Record<string, string> = {
     inbox: "Инбокс",
@@ -27,39 +26,49 @@ function isStatusBox(id: string) {
   return id === "inbox" || id === "archived" || id === "deleted";
 }
 
-function readDraftFromSearchParams(sp: URLSearchParams): NotesFiltersDraft {
-  return {
-    q: sp.get("q") ?? "",
-    tags_csv: normalizeCsv(sp.get("tags") ?? ""),
-    domains_csv: normalizeCsv(sp.get("domains") ?? ""),
-    created_from: sp.get("created_from") ?? "",
-    created_to: sp.get("created_to") ?? "",
-    pinned: (sp.get("pinned") as any) ?? "",
-  };
-}
-
-function writeDraftToSearchParams(sp: URLSearchParams, draft: NotesFiltersDraft) {
-  const setOrDelete = (k: string, v: string) => {
-    const vv = (v ?? "").trim();
-    if (!vv) sp.delete(k);
-    else sp.set(k, vv);
-  };
-
-  setOrDelete("q", draft.q);
-  setOrDelete("tags", normalizeCsv(draft.tags_csv).replace(/,\s+/g, ","));
-  setOrDelete("domains", normalizeCsv(draft.domains_csv).replace(/,\s+/g, ","));
-  setOrDelete("created_from", draft.created_from);
-  setOrDelete("created_to", draft.created_to);
-
-  if (draft.pinned === "true" || draft.pinned === "false") sp.set("pinned", draft.pinned);
-  else sp.delete("pinned");
-}
 
 export default function Box(props: { token: string }) {
   const { id } = useParams();
   const boxId = id ?? "inbox";
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+
+
+  // Live search input state (kept in sync with URL `?q=`).
+  const qFromUrl = searchParams.get("q") ?? "";
+  const [qInput, setQInput] = useState<string>(qFromUrl);
+
+  // Sync input when URL changes (back/forward navigation, manual edits).
+  useEffect(() => {
+    setQInput(qFromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qFromUrl]);
+
+  // Debounced write to URL (source of truth for loading).
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const sp = new URLSearchParams(searchParams);
+      const next = (qInput ?? "").trim();
+
+      if (next) sp.set("q", next);
+      else sp.delete("q");
+
+      // Remove legacy filters from this screen (FTS-only UI).
+      sp.delete("tags");
+      sp.delete("domains");
+      sp.delete("created_from");
+      sp.delete("created_to");
+      sp.delete("pinned");
+
+      // Do not touch `status` here; it is managed separately.
+      if (sp.toString() !== searchParams.toString()) {
+        setSearchParams(sp, { replace: true });
+      }
+    }, 350);
+
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qInput, searchParams]);
 
   // Keep `status` in query string in sync (DoD requires it).
   useEffect(() => {
@@ -88,12 +97,6 @@ export default function Box(props: { token: string }) {
   // pagination: page-based (backend supports page/page_size)
   const PAGE_SIZE = 20;
   const [page, setPage] = useState<number>(1);
-
-  // filters draft (UI) synced with URL
-  const [draft, setDraft] = useState<NotesFiltersDraft>(() => readDraftFromSearchParams(searchParams));
-  useEffect(() => {
-    setDraft(readDraftFromSearchParams(searchParams));
-  }, [searchParams]);
 
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -148,29 +151,12 @@ export default function Box(props: { token: string }) {
       ) : null}
     </div>
   );
-
   const filtersKey = useMemo(() => {
-    // only parameters that affect backend listing
-    return [
-      boxId,
-      searchParams.get("q") ?? "",
-      searchParams.get("tags") ?? "",
-      searchParams.get("domains") ?? "",
-      searchParams.get("created_from") ?? "",
-      searchParams.get("created_to") ?? "",
-      searchParams.get("pinned") ?? "",
-      searchParams.get("status") ?? "",
-    ].join("|");
+    // Only parameters that affect backend listing (FTS-only).
+    return [boxId, searchParams.get("q") ?? "", searchParams.get("status") ?? ""].join("|");
   }, [boxId, searchParams]);
-
   function buildListParams(nextPage: number) {
     const q = (searchParams.get("q") ?? "").trim();
-    const tags = parseCsv(searchParams.get("tags") ?? "");
-    const domains = parseCsv(searchParams.get("domains") ?? "");
-    const created_from = searchParams.get("created_from") ?? undefined;
-    const created_to = searchParams.get("created_to") ?? undefined;
-    const pinnedRaw = searchParams.get("pinned");
-    const pinned = pinnedRaw === "true" ? true : pinnedRaw === "false" ? false : undefined;
 
     const status: any = isStatusBox(boxId) ? boxId : undefined;
     const box: string | undefined = isStatusBox(boxId) ? undefined : boxId;
@@ -179,11 +165,6 @@ export default function Box(props: { token: string }) {
       status,
       box,
       q: q || undefined,
-      tags: tags.length ? tags : undefined,
-      domains: domains.length ? domains : undefined,
-      created_from: created_from || undefined,
-      created_to: created_to || undefined,
-      pinned,
       page: nextPage,
       page_size: PAGE_SIZE,
     } as const;
@@ -340,47 +321,16 @@ export default function Box(props: { token: string }) {
     }
   }
 
-  function applyDraft() {
-    const sp = new URLSearchParams(searchParams);
-    writeDraftToSearchParams(sp, draft);
-    // keep status in query
-    if (isStatusBox(boxId)) sp.set("status", boxId);
-    setSearchParams(sp, { replace: true });
-  }
-
-  function resetFilters() {
-    const sp = new URLSearchParams(searchParams);
-    sp.delete("q");
-    sp.delete("tags");
-    sp.delete("domains");
-    sp.delete("created_from");
-    sp.delete("created_to");
-    sp.delete("pinned");
-    if (isStatusBox(boxId)) sp.set("status", boxId);
-    setSearchParams(sp, { replace: true });
-  }
-
-  function changeStatus(next: "inbox" | "archived" | "deleted") {
-    // preserve all current query filters
-    const sp = new URLSearchParams(searchParams);
-    sp.set("status", next);
-    setSearchParams(sp, { replace: true });
-    nav(`/box/${next}?${sp.toString()}`, { replace: true });
-  }
-
   const canLoadMore = items.length < total;
 
   return (
     <AppShell title={titleFor(boxId)} right={right} back backFallback="/">
       <div className="col">
-        <NotesFiltersBar
-          value={draft}
-          onChange={(next) => setDraft(next)}
-          status={(isStatusBox(boxId) ? (boxId as "inbox" | "archived" | "deleted") : ((searchParams.get("status") as "inbox" | "archived" | "deleted" | null) || "inbox"))}
-          onStatusChange={changeStatus}
-          onApply={applyDraft}
-          onReset={resetFilters}
+        <NotesSearchBar
+          value={qInput}
+          onChange={setQInput}
           busy={busy}
+          placeholder="Search (FTS)…"
         />
 
         {error ? (
