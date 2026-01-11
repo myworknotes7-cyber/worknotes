@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { archiveNote, deleteNote, restoreNote, unarchiveNote, togglePin, listNotes, NoteItem } from "../api/notes";
@@ -8,16 +8,18 @@ import { recentTags, Tag } from "../api/tags";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { HttpError } from "../api/http";
 import NotesSearchBar from "../components/NotesSearchBar";
+
+const SEARCH_DEBOUNCE_MS = 400;
 function titleFor(id: string) {
   const map: Record<string, string> = {
-    inbox: "Инбокс",
-    video: "Видео",
-    audio: "Аудио",
-    photo: "Фото",
-    doc: "Документы",
-    linkfile: "Ссылки",
-    archived: "Архив",
-    deleted: "Корзина",
+    inbox: "РРЅР±РѕРєСЃ",
+    video: "Р’РёРґРµРѕ",
+    audio: "РђСѓРґРёРѕ",
+    photo: "Р¤РѕС‚Рѕ",
+    doc: "Р”РѕРєСѓРјРµРЅС‚С‹",
+    linkfile: "РЎСЃС‹Р»РєРё",
+    archived: "РђСЂС…РёРІ",
+    deleted: "РљРѕСЂР·РёРЅР°",
   };
   return map[id] ?? id;
 }
@@ -44,29 +46,25 @@ export default function Box(props: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qFromUrl]);
 
-  // Debounced write to URL (source of truth for loading).
+  // Immediate write to URL (source of truth for loading).
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      const sp = new URLSearchParams(searchParams);
-      const next = (qInput ?? "").trim();
+    const sp = new URLSearchParams(searchParams);
+    const next = (qInput ?? "").trim();
 
-      if (next) sp.set("q", next);
-      else sp.delete("q");
+    if (next) sp.set("q", next);
+    else sp.delete("q");
 
-      // Remove legacy filters from this screen (FTS-only UI).
-      sp.delete("tags");
-      sp.delete("domains");
-      sp.delete("created_from");
-      sp.delete("created_to");
-      sp.delete("pinned");
+    // Remove legacy filters from this screen (FTS-only UI).
+    sp.delete("tags");
+    sp.delete("domains");
+    sp.delete("created_from");
+    sp.delete("created_to");
+    sp.delete("pinned");
 
-      // Do not touch `status` here; it is managed separately.
-      if (sp.toString() !== searchParams.toString()) {
-        setSearchParams(sp, { replace: true });
-      }
-    }, 350);
-
-    return () => window.clearTimeout(t);
+    // Do not touch `status` here; it is managed separately.
+    if (sp.toString() !== searchParams.toString()) {
+      setSearchParams(sp, { replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qInput, searchParams]);
 
@@ -93,10 +91,13 @@ export default function Box(props: { token: string }) {
   const [total, setTotal] = useState<number>(0);
   const [busy, setBusy] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
 
   // pagination: page-based (backend supports page/page_size)
   const PAGE_SIZE = 20;
   const [page, setPage] = useState<number>(1);
+
+  const requestSeq = useRef(0);
 
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -146,7 +147,7 @@ export default function Box(props: { token: string }) {
           title="Bulk"
           style={{ width: 44 }}
         >
-          {selectMode ? "✓" : "☑"}
+          {selectMode ? "вњ“" : "в‘"}
         </button>
       ) : null}
     </div>
@@ -170,23 +171,36 @@ export default function Box(props: { token: string }) {
     } as const;
   }
 
-  async function load(nextPage: number, reset: boolean) {
+  async function load(nextPage: number, reset: boolean, signal?: AbortSignal) {
+    const reqId = ++requestSeq.current;
     setBusy(true);
     setError(null);
+    setCanRetry(false);
     try {
-      const res = await listNotes(buildListParams(nextPage), props.token);
+      const res = await listNotes(buildListParams(nextPage), props.token, signal);
+      if (signal?.aborted || reqId !== requestSeq.current) return;
       setTotal(res.total);
       if (reset) setItems(res.items);
       else setItems((prev) => [...prev, ...res.items]);
     } catch (e: any) {
+      if (signal?.aborted || e?.name === "AbortError" || reqId !== requestSeq.current) return;
       // keep existing 402 behavior for bulk actions / Pro gates
       if (e instanceof HttpError && e.status === 402) {
         nav(`/pro?reason=${encodeURIComponent(e.detail || e.message)}`);
         return;
       }
-      setError(e?.message ?? "Ошибка загрузки списка");
+      if (e instanceof HttpError) {
+        if (e.status >= 500) {
+          setError("Search service is temporarily unavailable. Please try again.");
+        } else {
+          setError(e.message || "Failed to load the list.");
+        }
+      } else {
+        setError("Network error. Please check your connection and retry.");
+      }
+      setCanRetry(true);
     } finally {
-      setBusy(false);
+      if (reqId === requestSeq.current) setBusy(false);
     }
   }
 
@@ -194,7 +208,14 @@ export default function Box(props: { token: string }) {
   useEffect(() => {
     resetSelection();
     setPage(1);
-    void load(1, true);
+    const controller = new AbortController();
+    const t = window.setTimeout(() => {
+      void load(1, true, controller.signal);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(t);
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtersKey]);
 
@@ -212,7 +233,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await archiveNote(props.token, n.id);
-      setToastMsg("В архив");
+      setToastMsg("Р’ Р°СЂС…РёРІ");
       setUndoAction(() => async () => {
         await unarchiveNote(props.token, n.id);
         await load(1, true);
@@ -228,7 +249,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await unarchiveNote(props.token, n.id);
-      setToastMsg("Вернули из архива");
+      setToastMsg("Р’РµСЂРЅСѓР»Рё РёР· Р°СЂС…РёРІР°");
       setUndoAction(() => async () => {
         await archiveNote(props.token, n.id);
         await load(1, true);
@@ -244,7 +265,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await deleteNote(props.token, n.id);
-      setToastMsg("Удалено");
+      setToastMsg("РЈРґР°Р»РµРЅРѕ");
       setUndoAction(() => async () => {
         await restoreNote(props.token, n.id);
         await load(1, true);
@@ -260,7 +281,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await restoreNote(props.token, n.id);
-      setToastMsg("Восстановлено");
+      setToastMsg("Р’РѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРѕ");
       setUndoAction(() => async () => {
         await deleteNote(props.token, n.id);
         await load(1, true);
@@ -285,7 +306,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       const res = await bulkAddTag(props.token, selectedIds, tag);
-      setToastMsg(`Тег: ${res.updated}`);
+      setToastMsg(`РўРµРі: ${res.updated}`);
       setUndoAction(null);
       setToastOpen(true);
       resetSelection();
@@ -305,7 +326,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       const res = await bulkArchive(props.token, selectedIds);
-      setToastMsg(`В архив: ${res.updated}`);
+      setToastMsg(`Р’ Р°СЂС…РёРІ: ${res.updated}`);
       setUndoAction(null);
       setToastOpen(true);
       resetSelection();
@@ -330,12 +351,25 @@ export default function Box(props: { token: string }) {
           value={qInput}
           onChange={setQInput}
           busy={busy}
-          placeholder="Search (FTS)…"
+          placeholder="Search (FTS)вЂ¦"
         />
 
         {error ? (
           <div className="card" style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}>
-            {error}
+            <div>{error}</div>
+            {canRetry ? (
+              <button
+                className="btn"
+                style={{ marginTop: 10 }}
+                onClick={async () => {
+                  const controller = new AbortController();
+                  await load(1, true, controller.signal);
+                }}
+                disabled={busy}
+              >
+                Retry
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -343,9 +377,9 @@ export default function Box(props: { token: string }) {
         {selectMode && selectedCount > 0 ? (
           <div className="card" style={{ padding: 12 }}>
             <div className="row" style={{ alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }}>Выбрано: {selectedCount}</div>
+              <div style={{ fontWeight: 800 }}>Р’С‹Р±СЂР°РЅРѕ: {selectedCount}</div>
               <button className="btn" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>
-                Снять
+                РЎРЅСЏС‚СЊ
               </button>
             </div>
             <div className="row" style={{ marginTop: 10 }}>
@@ -358,14 +392,14 @@ export default function Box(props: { token: string }) {
                 }}
                 disabled={busy}
               >
-                Тег
+                РўРµРі
               </button>
               <button className="btn" style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>
-                Архив
+                РђСЂС…РёРІ
               </button>
             </div>
             <div className="small muted" style={{ marginTop: 8 }}>
-              Bulk-действия доступны в Pro.
+              Bulk-РґРµР№СЃС‚РІРёСЏ РґРѕСЃС‚СѓРїРЅС‹ РІ Pro.
             </div>
           </div>
         ) : null}
@@ -420,30 +454,30 @@ export default function Box(props: { token: string }) {
                     <button
                       className="btn"
                       style={{ width: 44 }}
-                      title={n.is_pinned ? "Открепить" : "Закрепить"}
+                      title={n.is_pinned ? "РћС‚РєСЂРµРїРёС‚СЊ" : "Р—Р°РєСЂРµРїРёС‚СЊ"}
                       onClick={() => actTogglePin(n)}
                       disabled={busy}
                     >
-                      {n.is_pinned ? "📌" : "📍"}
+                      {n.is_pinned ? "рџ“Њ" : "рџ“Ќ"}
                     </button>
                   ) : null}
 
                   {boxId === "archived" ? (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actUnarchive(n)} disabled={busy}>
-                      Вернуть
+                      Р’РµСЂРЅСѓС‚СЊ
                     </button>
                   ) : boxId === "deleted" ? (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actRestore(n)} disabled={busy}>
-                      Восстановить
+                      Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ
                     </button>
                   ) : (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>
-                      Архив
+                      РђСЂС…РёРІ
                     </button>
                   )}
 
                   <button className="btn" style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>
-                    Удалить
+                    РЈРґР°Р»РёС‚СЊ
                   </button>
                 </div>
               ) : null}
@@ -462,7 +496,7 @@ export default function Box(props: { token: string }) {
           disabled={busy || !canLoadMore}
           style={{ opacity: canLoadMore ? 1 : 0.5 }}
         >
-          Загрузить ещё ({items.length}/{total})
+          Р—Р°РіСЂСѓР·РёС‚СЊ РµС‰С‘ ({items.length}/{total})
         </button>
 
         <TagPickerSheet
@@ -486,3 +520,4 @@ export default function Box(props: { token: string }) {
     </AppShell>
   );
 }
+
