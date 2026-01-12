@@ -10,6 +10,11 @@ import { HttpError } from "../api/http";
 import NotesSearchBar from "../components/NotesSearchBar";
 
 const SEARCH_DEBOUNCE_MS = 400;
+const TEXT_LOADING = "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430...";
+const TEXT_REFRESH = "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435...";
+const TEXT_EMPTY_TITLE = "\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e";
+const TEXT_EMPTY_HINT = "\u041f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0438\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0437\u0430\u043f\u0440\u043e\u0441";
+const TEXT_LOAD_MORE = "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0435\u0449\u0451";
 function titleFor(id: string) {
   const map: Record<string, string> = {
     inbox: "РРЅР±РѕРєСЃ",
@@ -90,6 +95,8 @@ export default function Box(props: { token: string }) {
   const [items, setItems] = useState<NoteItem[]>([]);
   const [total, setTotal] = useState<number>(0);
   const [busy, setBusy] = useState<boolean>(false);
+  const [listBusy, setListBusy] = useState<boolean>(false);
+  const [listMode, setListMode] = useState<"reset" | "more" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
 
@@ -147,7 +154,7 @@ export default function Box(props: { token: string }) {
           title="Bulk"
           style={{ width: 44 }}
         >
-          {selectMode ? "вњ“" : "в‘"}
+          {selectMode ? "[x]" : "[ ]"}
         </button>
       ) : null}
     </div>
@@ -174,6 +181,8 @@ export default function Box(props: { token: string }) {
   async function load(nextPage: number, reset: boolean, signal?: AbortSignal) {
     const reqId = ++requestSeq.current;
     setBusy(true);
+    setListBusy(true);
+    setListMode(reset ? "reset" : "more");
     setError(null);
     setCanRetry(false);
     try {
@@ -200,7 +209,11 @@ export default function Box(props: { token: string }) {
       }
       setCanRetry(true);
     } finally {
-      if (reqId === requestSeq.current) setBusy(false);
+      if (reqId === requestSeq.current) {
+        setBusy(false);
+        setListBusy(false);
+        setListMode(null);
+      }
     }
   }
 
@@ -354,6 +367,10 @@ export default function Box(props: { token: string }) {
           placeholder="Search (FTS)вЂ¦"
         />
 
+        <div className="small muted" style={{ minHeight: 18 }}>
+          {listBusy ? (listMode === "more" ? TEXT_LOADING : items.length ? TEXT_REFRESH : TEXT_LOADING) : null}
+        </div>
+
         {error ? (
           <div className="card" style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}>
             <div>{error}</div>
@@ -370,6 +387,15 @@ export default function Box(props: { token: string }) {
                 Retry
               </button>
             ) : null}
+          </div>
+        ) : null}
+
+        {!listBusy && !error && items.length === 0 ? (
+          <div className="card" style={{ padding: 12 }}>
+            <div style={{ fontWeight: 700 }}>{TEXT_EMPTY_TITLE}</div>
+            <div className="small muted" style={{ marginTop: 6 }}>
+              {TEXT_EMPTY_HINT}
+            </div>
           </div>
         ) : null}
 
@@ -404,7 +430,8 @@ export default function Box(props: { token: string }) {
           </div>
         ) : null}
 
-        {viewItems.map((n) => {
+        <div data-testid="notes-results">
+          {viewItems.map((n) => {
           const checked = !!selected[n.id];
           const rowStyle: any = { alignItems: "center" };
           return (
@@ -484,20 +511,29 @@ export default function Box(props: { token: string }) {
             </div>
           );
         })}
+        </div>
 
-        <button
-          className="btn"
-          onClick={async () => {
-            if (busy) return;
-            const next = page + 1;
-            setPage(next);
-            await load(next, false);
-          }}
-          disabled={busy || !canLoadMore}
-          style={{ opacity: canLoadMore ? 1 : 0.5 }}
-        >
-          Р—Р°РіСЂСѓР·РёС‚СЊ РµС‰С‘ ({items.length}/{total})
-        </button>
+        {items.length ? (
+          <div>
+            <button
+              className="btn"
+              data-testid="notes-load-more"
+              onClick={async () => {
+                if (busy) return;
+                const next = page + 1;
+                setPage(next);
+                await load(next, false);
+              }}
+              disabled={busy || !canLoadMore}
+              style={{ opacity: canLoadMore ? 1 : 0.5 }}
+            >
+              {TEXT_LOAD_MORE}
+            </button>
+            <div className="small muted" style={{ minHeight: 18, marginTop: 6 }}>
+              {listBusy && listMode === "more" ? TEXT_LOADING : null}
+            </div>
+          </div>
+        ) : null}
 
         <TagPickerSheet
           open={tagOpen}

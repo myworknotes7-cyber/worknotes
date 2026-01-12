@@ -6,9 +6,9 @@ import { getSummary, BoxesSummary } from "../api/boxes";
 import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
 import { useNavigate } from "react-router-dom";
 
-function Tile(props: { title: string; count: number; hint: string; onClick: () => void }) {
+function Tile(props: { title: string; count: number; hint: string; onClick: () => void; testId?: string }) {
   return (
-    <button className="tile" onClick={props.onClick} style={{ textAlign: "left" }}>
+    <button className="tile" data-testid={props.testId} onClick={props.onClick} style={{ textAlign: "left" }}>
       <div className="tileTitle">{props.title}</div>
       <div className="tileCount">{props.count}</div>
       <div className="tileHint">{props.hint}</div>
@@ -74,15 +74,15 @@ async function refresh() {
         </div>
 
         <div className="grid">
-          <Tile title="РРЅР±РѕРєСЃ" count={sum?.inbox ?? 0} hint="Р‘РµР· С‚РµРіРѕРІ" onClick={() => nav("/box/inbox")} />
-          <Tile title="Р’РёРґРµРѕ" count={sum?.video ?? 0} hint="#video" onClick={() => nav("/box/video")} />
-          <Tile title="РђСѓРґРёРѕ" count={sum?.audio ?? 0} hint="#audio" onClick={() => nav("/box/audio")} />
-          <Tile title="Р¤РѕС‚Рѕ" count={sum?.photo ?? 0} hint="#photo" onClick={() => nav("/box/photo")} />
-          <Tile title="Р”РѕРєСѓРјРµРЅС‚С‹" count={sum?.doc ?? 0} hint="#doc" onClick={() => nav("/box/doc")} />
-          <Tile title="LinkFiles" count={sum?.linkfile ?? 0} hint="#linkfile" onClick={() => nav("/box/linkfile")} />
+          <Tile title="РРЅР±РѕРєСЃ" count={sum?.inbox ?? 0} hint="Р‘РµР· С‚РµРіРѕРІ" onClick={() => nav("/box/inbox")} testId="tile-inbox" />
+          <Tile title="Р’РёРґРµРѕ" count={sum?.video ?? 0} hint="#video" onClick={() => nav("/box/video")} testId="tile-video" />
+          <Tile title="РђСѓРґРёРѕ" count={sum?.audio ?? 0} hint="#audio" onClick={() => nav("/box/audio")} testId="tile-audio" />
+          <Tile title="Р¤РѕС‚Рѕ" count={sum?.photo ?? 0} hint="#photo" onClick={() => nav("/box/photo")} testId="tile-photo" />
+          <Tile title="Р”РѕРєСѓРјРµРЅС‚С‹" count={sum?.doc ?? 0} hint="#doc" onClick={() => nav("/box/doc")} testId="tile-doc" />
+          <Tile title="LinkFiles" count={sum?.linkfile ?? 0} hint="#linkfile" onClick={() => nav("/box/linkfile")} testId="tile-linkfile" />
         </div>
 
-        <button className="btn" onClick={runAuto} disabled={busy}>
+        <button className="btn" data-testid="autosort-run" onClick={runAuto} disabled={busy}>
           РђРІС‚РѕСЂР°Р·РѕР±СЂР°С‚СЊ СЃРµР№С‡Р°СЃ
         </button>
         {lastAutoMsg ? <div className="small">{lastAutoMsg}</div> : null}
@@ -106,8 +106,8 @@ async function refresh() {
         </PrimaryButton>
 
         <div className="row">
-          <button className="btn" style={{ flex: 1 }} onClick={() => nav("/box/archived")}>РђСЂС…РёРІ ({sum?.archived ?? 0})</button>
-          <button className="btn" style={{ flex: 1 }} onClick={() => nav("/box/deleted")}>РљРѕСЂР·РёРЅР° ({sum?.deleted ?? 0})</button>
+          <button className="btn" data-testid="tile-archived" style={{ flex: 1 }} onClick={() => nav("/box/archived")}>РђСЂС…РёРІ ({sum?.archived ?? 0})</button>
+          <button className="btn" data-testid="tile-deleted" style={{ flex: 1 }} onClick={() => nav("/box/deleted")}>РљРѕСЂР·РёРЅР° ({sum?.deleted ?? 0})</button>
         </div>
 
         <div className="small">

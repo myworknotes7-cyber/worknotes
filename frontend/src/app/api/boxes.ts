@@ -27,20 +27,23 @@ let summaryCache: { value?: BoxesSummary; ts: number; token?: string; inflight?:
 export async function getSummary(token: string) {
   const now = Date.now();
   if (summaryCache.token !== token) {
-    summaryCache = { ts: 0 };
+    summaryCache = { ts: 0, token };
   }
   if (summaryCache.value && now - summaryCache.ts < SUMMARY_CACHE_TTL_MS) {
     return summaryCache.value;
   }
   if (summaryCache.inflight) return summaryCache.inflight;
 
+  summaryCache.token = token;
   summaryCache.inflight = http<BoxesSummary>(`/api/boxes/summary`, {}, token)
     .then((res) => {
-      summaryCache = { value: res, ts: Date.now(), token };
+      summaryCache.value = res;
+      summaryCache.ts = Date.now();
+      summaryCache.token = token;
       return res;
     })
     .finally(() => {
-      if (summaryCache.inflight) summaryCache.inflight = undefined;
+      summaryCache.inflight = undefined;
     });
   return summaryCache.inflight;
 }
