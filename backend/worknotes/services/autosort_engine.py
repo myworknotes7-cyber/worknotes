@@ -36,6 +36,7 @@ SYSTEM_TAGS = {
 @dataclass(frozen=True)
 class DetectedUrl:
     url: str
+    raw_domain: str | None
     domain: str | None
     position: int
     alias_applied: bool
@@ -52,20 +53,27 @@ def _clean_url(raw: str) -> str:
     return url
 
 
-def _domain_from_url(url: str) -> tuple[str | None, bool]:
+def _raw_domain_from_url(url: str) -> str | None:
     try:
         parsed = urlparse(url)
     except Exception:
-        return None, False
+        return None
     host = (parsed.hostname or "").lower()
     if not host:
-        return None, False
+        return None
     if host.startswith("www."):
         host = host[4:]
-    alias = DOMAIN_ALIASES.get(host)
+    return host or None
+
+
+def _domain_from_url(url: str) -> tuple[str | None, str | None, bool]:
+    raw = _raw_domain_from_url(url)
+    if not raw:
+        return None, None, False
+    alias = DOMAIN_ALIASES.get(raw)
     if alias:
-        return alias, True
-    return host, False
+        return raw, alias, True
+    return raw, raw, False
 
 
 def extract_urls(text: str | None) -> list[DetectedUrl]:
@@ -77,8 +85,16 @@ def extract_urls(text: str | None) -> list[DetectedUrl]:
         cleaned = _clean_url(raw)
         if not cleaned:
             continue
-        domain, alias_applied = _domain_from_url(cleaned)
-        out.append(DetectedUrl(url=cleaned, domain=domain, position=match.start(), alias_applied=alias_applied))
+        raw_domain, domain, alias_applied = _domain_from_url(cleaned)
+        out.append(
+            DetectedUrl(
+                url=cleaned,
+                raw_domain=raw_domain,
+                domain=domain,
+                position=match.start(),
+                alias_applied=alias_applied,
+            )
+        )
     return out
 
 
@@ -103,6 +119,19 @@ def _existing_tag_names(tags: Iterable[object] | None) -> set[str]:
         norm = _normalize_tag(name)
         if norm:
             out.add(norm)
+    return out
+
+
+def _dedupe_preserve(values: Iterable[str | None]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        if not value:
+            continue
+        if value in seen:
+            continue
+        seen.add(value)
+        out.append(value)
     return out
 
 
@@ -198,6 +227,32 @@ def _rule_conflict(domain_rules: dict[str, object | None]) -> bool:
     return len(ids) > 1
 
 
+def _candidate_rules(domain_rules: dict[str, object | None]) -> list[dict]:
+    out: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for domain, rule in domain_rules.items():
+        if not rule:
+            continue
+        rule_id = getattr(rule, "id", None)
+        if rule_id is None:
+            continue
+        key = (str(rule_id), domain)
+        if key in seen:
+            continue
+        seen.add(key)
+        tag_name = _normalize_tag(getattr(rule, "tag_name", ""))
+        tags = [tag_name] if tag_name else []
+        out.append(
+            {
+                "rule_id": str(rule_id),
+                "title": getattr(rule, "tag_name", None) or None,
+                "match_domain": domain,
+                "tags": tags,
+            }
+        )
+    return out
+
+
 def _tags_to_add(
     note: object,
     user_rules: UserRules,
@@ -234,21 +289,69 @@ def build_autosort_plan(
 
     for note in notes or []:
         detected = extract_urls(getattr(note, "text", None))
-        detected_urls = [d.url for d in detected][:url_limit]
-        stats = _domain_stats(detected)
-        primary_domain, reason, ambiguous = _select_primary_domain(detected, stats)
+        limited_detected = detected[:url_limit]
+        detected_urls = [d.url for d in limited_detected]
+        links = detected_urls or None
+        domains_raw = _dedupe_preserve(d.raw_domain for d in limited_detected)
+        domains_norm = _dedupe_preserve(d.domain for d in limited_detected)
+        stats = _domain_stats(limited_detected)
+        primary_domain, reason, ambiguous = _select_primary_domain(limited_detected, stats)
 
         domain_rules = {domain: match_rule_for_host(rules, domain) for domain in stats.keys()}
         matched_rule = domain_rules.get(primary_domain) if primary_domain else None
-        needs_review = ambiguous or _rule_conflict(domain_rules)
+        has_rule_conflict = _rule_conflict(domain_rules)
+        needs_review = ambiguous or has_rule_conflict
 
+        sys_tag = _system_tag_for_note(getattr(note, "type", ""), getattr(note, "text", None), user_rules, detected)
+        rule_tag = _normalize_tag(getattr(matched_rule, "tag_name", "")) if matched_rule else ""
         tags_to_add = _tags_to_add(note, user_rules, matched_rule, detected)
+        system_tags_to_add = [sys_tag] if sys_tag and sys_tag in tags_to_add else []
+        domain_tags_to_add = [rule_tag] if rule_tag and rule_tag in tags_to_add else []
+
+        rule_ids = {str(getattr(rule, "id")) for rule in domain_rules.values() if getattr(rule, "id", None) is not None}
+        selected_rule_id = str(getattr(matched_rule, "id")) if matched_rule else None
+        multi_domain_conflict = len(domains_norm) > 1 and ambiguous
+        multi_rule_conflict = len(rule_ids) > 1
+        conflict_reason = None
+        if multi_rule_conflict:
+            conflict_reason = "MULTI_RULE"
+        elif multi_domain_conflict:
+            conflict_reason = "MULTI_DOMAIN"
+
+        confidence = 0.7
+        if conflict_reason == "CONFLICT_TAGS":
+            confidence = 0.3
+        elif conflict_reason in {"MULTI_DOMAIN", "MULTI_RULE"}:
+            confidence = 0.5
+        elif len(domains_norm) == 1 and selected_rule_id:
+            confidence = 1.0
+        elif len(domains_norm) == 1 and not selected_rule_id:
+            confidence = 0.7
+
+        explanations: list[str] = []
+        if domains_norm:
+            if len(domains_norm) > 1:
+                explanations.append(f"Found {len(domains_norm)} domains: {', '.join(domains_norm)}")
+        else:
+            explanations.append("No domains found")
+        if rule_ids:
+            if len(rule_ids) > 1:
+                explanations.append(f"Matched {len(rule_ids)} rules: {', '.join(sorted(rule_ids))}")
+            else:
+                explanations.append(f"Matched rule {next(iter(rule_ids))}")
+        else:
+            explanations.append("No domain rules matched")
 
         items.append(
             {
                 "note_id": getattr(note, "id", None),
+                "links": links,
                 "detected_urls": detected_urls or None,
+                "domains_raw": domains_raw,
+                "domains_norm": domains_norm,
                 "primary_domain": primary_domain,
+                "candidates_domains": domains_norm,
+                "candidate_rules": _candidate_rules(domain_rules),
                 "matched_rule": (
                     {
                         "rule_id": getattr(matched_rule, "id", None),
@@ -258,7 +361,13 @@ def build_autosort_plan(
                     if matched_rule
                     else None
                 ),
+                "selected_rule_id": selected_rule_id,
                 "tags_to_add": tags_to_add,
+                "system_tags_to_add": system_tags_to_add,
+                "domain_tags_to_add": domain_tags_to_add,
+                "confidence": confidence,
+                "conflict_reason": conflict_reason,
+                "explanations": explanations,
                 "needs_review": needs_review,
                 "reason": reason,
             }

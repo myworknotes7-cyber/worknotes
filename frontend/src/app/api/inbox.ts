@@ -32,8 +32,18 @@ export type AutoSortPreviewResponse = {
     note_id?: number | null;
     detected_urls?: string[] | null;
     primary_domain?: string | null;
+    candidates_domains?: string[];
+    candidate_rules?: Array<{
+      rule_id?: string | null;
+      title?: string | null;
+      match_domain?: string | null;
+      tags?: string[];
+    }>;
     matched_rule?: { rule_id?: number | null; name?: string | null; domain?: string | null } | null;
     tags_to_add?: string[];
+    confidence?: number;
+    conflict_reason?: "MULTI_DOMAIN" | "MULTI_RULE" | "CONFLICT_TAGS" | null;
+    explanations?: string[];
     needs_review?: boolean;
     reason?: string;
   }>;

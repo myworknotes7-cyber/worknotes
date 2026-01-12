@@ -12,12 +12,24 @@ type PreviewItemRule = {
   domain?: string | null;
 };
 
+type PreviewCandidateRule = {
+  rule_id?: string | null;
+  title?: string | null;
+  match_domain?: string | null;
+  tags?: string[];
+};
+
 type PreviewItem = {
   note_id?: number | null;
   detected_urls?: string[] | null;
   primary_domain?: string | null;
+  candidates_domains?: string[];
+  candidate_rules?: PreviewCandidateRule[];
   matched_rule?: PreviewItemRule | null;
   tags_to_add?: string[];
+  confidence?: number;
+  conflict_reason?: "MULTI_DOMAIN" | "MULTI_RULE" | "CONFLICT_TAGS" | null;
+  explanations?: string[];
   needs_review?: boolean;
   reason?: string;
 };
@@ -215,6 +227,10 @@ export default function AutoSort({ token }: { token: string }) {
                     const checked = !!selected[noteId];
                     const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "—";
                     const url = item.detected_urls?.[0] ?? "";
+                    const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
+                    const conflictReason = item.conflict_reason;
+                    const explanations = item.explanations ?? [];
+                    const showDiagnostics = Boolean(confidenceValue || conflictReason || explanations.length);
                     return (
                       <label key={noteId} className="row" style={{ alignItems: "center" }}>
                         <input
@@ -235,6 +251,15 @@ export default function AutoSort({ token }: { token: string }) {
                           {url ? <div className="small muted">{url}</div> : null}
                           {item.needs_review ? (
                             <div className="small" style={{ color: "#b85b00" }}>нужна проверка</div>
+                          ) : null}
+                          {showDiagnostics ? (
+                            <div className="small muted" style={{ marginTop: 4 }}>
+                              {confidenceValue ? <div>confidence: {confidenceValue}</div> : null}
+                              {conflictReason ? <div>reason: {conflictReason}</div> : null}
+                              {explanations.length ? (
+                                <div>explanations: {explanations.join("; ")}</div>
+                              ) : null}
+                            </div>
                           ) : null}
                         </div>
                       </label>

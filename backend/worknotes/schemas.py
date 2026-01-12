@@ -87,12 +87,30 @@ class AutoSortPlanItemRule(BaseModel):
     domain: Optional[str] = None
 
 
+class AutoSortCandidateRule(BaseModel):
+    rule_id: str
+    title: Optional[str] = None
+    match_domain: str
+    tags: list[str] = Field(default_factory=list)
+
+
 class AutoSortPlanItem(BaseModel):
     note_id: Optional[int] = None
+    links: Optional[list[str]] = None
     detected_urls: Optional[list[str]] = None
+    domains_raw: list[str] = Field(default_factory=list)
+    domains_norm: list[str] = Field(default_factory=list)
     primary_domain: Optional[str] = None
+    candidates_domains: list[str] = Field(default_factory=list)
+    candidate_rules: list[AutoSortCandidateRule] = Field(default_factory=list)
     matched_rule: Optional[AutoSortPlanItemRule] = None
+    selected_rule_id: Optional[str] = None
     tags_to_add: list[str] = Field(default_factory=list)
+    system_tags_to_add: list[str] = Field(default_factory=list)
+    domain_tags_to_add: list[str] = Field(default_factory=list)
+    confidence: float = 0.0
+    conflict_reason: Optional[Literal["MULTI_DOMAIN", "MULTI_RULE", "CONFLICT_TAGS"]] = None
+    explanations: list[str] = Field(default_factory=list)
     needs_review: bool = False
     reason: str = ""
 

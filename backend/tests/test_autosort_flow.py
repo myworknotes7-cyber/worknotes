@@ -54,6 +54,23 @@ async def test_autosort_preview_returns_plan(client):
     assert data["plan_id"]
     assert isinstance(data["items"], list)
     assert data["summary"]["ready"] >= 0
+    assert data["items"], "expected at least one preview item from seed data"
+    item = data["items"][0]
+    assert "links" in item
+    assert "domains_raw" in item
+    assert "domains_norm" in item
+    assert "candidates_domains" in item
+    assert "candidate_rules" in item
+    assert "selected_rule_id" in item
+    assert "system_tags_to_add" in item
+    assert "domain_tags_to_add" in item
+    assert "confidence" in item
+    assert "conflict_reason" in item
+    assert "explanations" in item
+    assert isinstance(item["domains_raw"], list)
+    assert isinstance(item["domains_norm"], list)
+    assert isinstance(item["candidate_rules"], list)
+    assert isinstance(item["explanations"], list)
 
 
 @pytest.mark.asyncio
