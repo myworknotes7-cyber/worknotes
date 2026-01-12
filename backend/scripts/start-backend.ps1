@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $repo = Split-Path -Parent $PSScriptRoot
-$backend = Join-Path $repo "backend"
+$backend = $repo
 $pidFile = Join-Path $env:TEMP "worknotes-backend.pid"
 
 if (Test-Path $pidFile) {

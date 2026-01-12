@@ -7,12 +7,12 @@ export default defineConfig({
     proxy: {
       // если ваши запросы идут как /api/...
       "/api": {
-        target: "http://localhost:8000",
+        target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
       // если запрос токена идёт как /token (по скрину имя "token" — возможно так и есть)
       "/token": {
-        target: "http://localhost:8000",
+        target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
     },

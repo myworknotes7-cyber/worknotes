@@ -14,6 +14,48 @@ export type Note = {
 };
 export type InboxNextResponse = { note: Note | null; remaining_count: number };
 export type AutoSortStats = { total: number; video: number; audio: number; photo: number; document: number; linkfile: number };
+export type AutoSortQuickApplyResponse = {
+  run_id?: string;
+  applied_total?: number;
+  applied_count?: number;
+  total?: number;
+  by_rule?: Record<string, number>;
+};
+export type AutoSortPreviewBody = {
+  include_tagged?: boolean;
+  limit?: number;
+};
+export type AutoSortPreviewResponse = {
+  plan_id: string;
+  created_at: string;
+  items: Array<{
+    note_id?: number | null;
+    detected_urls?: string[] | null;
+    primary_domain?: string | null;
+    matched_rule?: { rule_id?: number | null; name?: string | null; domain?: string | null } | null;
+    tags_to_add?: string[];
+    needs_review?: boolean;
+    reason?: string;
+  }>;
+  summary: {
+    ready: number;
+    needs_review: number;
+    no_changes: number;
+    by_rule?: Record<string, number>;
+  };
+};
+export type AutoSortApplyBody = {
+  plan_id: string;
+  note_ids?: number[];
+  apply_needs_review?: boolean;
+};
+export type AutoSortApplyResponse = {
+  run_id?: string;
+  applied_count?: number;
+  skipped_count?: number;
+  by_rule?: Record<string, number>;
+  by_tag?: Record<string, number>;
+};
 
 export async function inboxNext(token: string, excludeIds: number[]) {
   const qs = excludeIds.length ? `?exclude=${excludeIds.join(",")}` : "";
@@ -21,5 +63,29 @@ export async function inboxNext(token: string, excludeIds: number[]) {
 }
 
 export async function inboxAutoSort(token: string) {
-  return http<AutoSortStats>(`/api/inbox/auto_sort`, { method: "POST" }, token);
+  return http<AutoSortQuickApplyResponse>(`/api/inbox/auto_sort`, { method: "POST" }, token);
+}
+
+export async function previewAutoSort(token: string, body: AutoSortPreviewBody) {
+  return http<AutoSortPreviewResponse>(
+    `/api/inbox/auto_sort/preview`,
+    { method: "POST", body: JSON.stringify(body) },
+    token
+  );
+}
+
+export async function applyAutoSort(token: string, body: AutoSortApplyBody) {
+  return http<AutoSortApplyResponse>(
+    `/api/inbox/auto_sort/apply`,
+    { method: "POST", body: JSON.stringify(body) },
+    token
+  );
+}
+
+export async function undoAutoSort(token: string, runId: string) {
+  return http<{ undone_count?: number }>(
+    `/api/inbox/auto_sort/undo`,
+    { method: "POST", body: JSON.stringify({ run_id: runId }) },
+    token
+  );
 }

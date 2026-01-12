@@ -75,6 +75,29 @@ class DomainRule(Base):
     user: Mapped["User"] = relationship(back_populates="domain_rules")
 
 
+class AutoSortPlan(Base):
+    __tablename__ = "autosort_plans"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    user: Mapped["User"] = relationship()
+
+
+class AutoSortRun(Base):
+    __tablename__ = "autosort_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    plan_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    user: Mapped["User"] = relationship()
+
+
 class Subscription(Base):
     __tablename__ = "subscriptions"
     __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_subscriptions_user_provider"),)
