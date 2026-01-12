@@ -58,6 +58,10 @@ class PinToggleResponse(BaseModel):
 class OkResponse(BaseModel):
     ok: bool = True
 
+class DeleteAllResponse(BaseModel):
+    ok: bool = True
+    deleted: int
+
 class AddTagBody(BaseModel):
     tag_name: str
 

@@ -14,12 +14,10 @@ export type Note = {
 };
 export type InboxNextResponse = { note: Note | null; remaining_count: number };
 export type AutoSortStats = { total: number; video: number; audio: number; photo: number; document: number; linkfile: number };
-export type AutoSortQuickApplyResponse = {
-  run_id?: string;
-  applied_total?: number;
-  applied_count?: number;
-  total?: number;
-  by_rule?: Record<string, number>;
+export type AutoSortQuickApplyResponse = AutoSortStats & {
+  run_id?: string | null;
+  applied_count: number;
+  skipped_count: number;
 };
 export type AutoSortPreviewBody = {
   include_tagged?: boolean;

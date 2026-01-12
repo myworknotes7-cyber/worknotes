@@ -306,11 +306,14 @@ async def purge_deleted(user_id: int) -> int:
         await s.commit()
         return cnt
 
-async def delete_all_user_data(user_id: int) -> None:
+async def delete_all_user_data(user_id: int) -> int:
     async with SessionLocal() as s:
+        res = await s.execute(select(func.count()).select_from(Note).where(Note.user_id == user_id))
+        cnt = int(res.scalar_one())
         await s.execute(delete(Note).where(Note.user_id == user_id))
         await s.execute(delete(Tag).where(Tag.user_id == user_id))
         await s.commit()
+        return cnt
 
 async def auto_sort_inbox(user_id: int) -> AutoSortStats:
     stats = AutoSortStats(total=0)

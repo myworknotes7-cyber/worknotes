@@ -10,7 +10,7 @@ from worknotes.core.security import verify_telegram_webapp_init_data, issue_jwt,
 from worknotes.schemas import (
     AuthResponse, InboxNextResponse, InboxCountResponse,
     NoteOut,
-    TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse,
+    TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse, DeleteAllResponse,
     UserRules, AutoSortStats, AutoSortPreviewBody, AutoSortPreviewResponse, AutoSortApplyBody, AutoSortApplyResponse,
     AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody,
     AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
@@ -561,10 +561,10 @@ async def api_purge_deleted(user_id: int = Depends(current_user_id)):
     cnt = await purge_deleted(user_id)
     return {"ok": True, "purged": cnt}
 
-@app.post("/api/me/delete_all", response_model=OkResponse)
+@app.post("/api/me/delete_all", response_model=DeleteAllResponse)
 async def api_delete_all(user_id: int = Depends(current_user_id)):
-    await delete_all_user_data(user_id)
-    return OkResponse(ok=True)
+    deleted = await delete_all_user_data(user_id)
+    return DeleteAllResponse(ok=True, deleted=deleted)
 
 if __name__ == "__main__":
     import uvicorn
