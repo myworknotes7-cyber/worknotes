@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ToastUndo from "../components/ToastUndo";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
-import { applyAutoSort, previewAutoSort, resolveAutoSortApply, undoAutoSort } from "../api/inbox";
+import { applyAutoSort, ignoreAutoSort, previewAutoSort, resolveAutoSortApply, undoAutoSort } from "../api/inbox";
 
 type Section = "preview" | "history";
 
@@ -29,6 +29,7 @@ type PreviewItem = {
   explanations?: string[];
   needs_review?: boolean;
   reason?: string;
+  ignored?: boolean;
 };
 
 type PreviewSummary = {
@@ -55,7 +56,7 @@ function groupItems(items: PreviewItem[]): Group[] {
     const key =
       item.matched_rule?.name ||
       item.primary_domain ||
-      "Р‘РµР· РїСЂР°РІРёР»Р°";
+      "Р вЂР ВµР В· Р С—РЎР‚Р В°Р Р†Р С‘Р В»Р В°";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
@@ -75,6 +76,7 @@ export default function AutoSort({ token }: { token: string }) {
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Record<number, true>>({});
+  const [showIgnored, setShowIgnored] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveItem, setResolveItem] = useState<PreviewItem | null>(null);
   const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
@@ -84,6 +86,7 @@ export default function AutoSort({ token }: { token: string }) {
   });
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
+  const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
   const [lastRunId, setLastRunId] = useState<string>(() => {
     try {
       return localStorage.getItem("lastAutoSortRunId") ?? "";
@@ -123,11 +126,11 @@ export default function AutoSort({ token }: { token: string }) {
     setPreviewBusy(true);
     setPreviewError(null);
     try {
-      const res = await previewAutoSort(token, { include_tagged: false });
+      const res = await previewAutoSort(token, { include_tagged: false, include_ignored: showIgnored });
       setPreview(res as PreviewResponse);
       setSelected({});
     } catch (e: any) {
-      setPreviewError(e?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ");
+      setPreviewError(e?.message ?? "Р СњР Вµ РЎС“Р Т‘Р В°Р В»Р С•РЎРѓРЎРЉ Р В·Р В°Р С–РЎР‚РЎС“Р В·Р С‘РЎвЂљРЎРЉ Р С—РЎР‚Р ВµР Т‘Р С—РЎР‚Р С•РЎРѓР СР С•РЎвЂљРЎР‚");
     } finally {
       setPreviewBusy(false);
     }
@@ -138,7 +141,7 @@ export default function AutoSort({ token }: { token: string }) {
       void loadPreview();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, token]);
+  }, [section, token, showIgnored]);
 
   async function onApply(noteIds?: number[]) {
     if (!token || !preview?.plan_id || applyBusy) return;
@@ -150,7 +153,7 @@ export default function AutoSort({ token }: { token: string }) {
         apply_needs_review: false,
       });
       const applied = Number(res.applied_count ?? 0);
-      setToastMsg(`РџСЂРёРјРµРЅРµРЅРѕ Рє ${applied} Р·Р°РјРµС‚РєР°Рј.`);
+      setToastMsg(`Р СџРЎР‚Р С‘Р СР ВµР Р…Р ВµР Р…Р С• Р С” ${applied} Р В·Р В°Р СР ВµРЎвЂљР С”Р В°Р С.`);
       setToastOpen(true);
       if (res.run_id) syncRunId(res.run_id);
       await loadPreview();
@@ -166,7 +169,7 @@ export default function AutoSort({ token }: { token: string }) {
       const res = await undoAutoSort(token, runId);
       if (runId === lastRunId) syncRunId(null);
       const undone = Number(res.undone_count ?? 0);
-      setToastMsg(`РћС‚РєР°С‚ РІС‹РїРѕР»РЅРµРЅ: ${undone}`);
+      setToastMsg(`Р С›РЎвЂљР С”Р В°РЎвЂљ Р Р†РЎвЂ№Р С—Р С•Р В»Р Р…Р ВµР Р…: ${undone}`);
       setToastOpen(true);
     } finally {
       setUndoBusy(false);
@@ -245,14 +248,30 @@ export default function AutoSort({ token }: { token: string }) {
       });
       if (res.run_id) syncRunId(res.run_id);
       const addedCount = res.added_tags?.length ?? 0;
-      setToastMsg(`Добавлено ${addedCount} тегов`);
+      setToastMsg(`Р”РѕР±Р°РІР»РµРЅРѕ ${addedCount} С‚РµРіРѕРІ`);
       setToastOpen(true);
       closeResolve();
       await loadPreview();
     } catch (e: any) {
-      setResolveError(e?.detail || e?.message || "Не удалось применить выбор");
+      setResolveError(e?.detail || e?.message || "РќРµ СѓРґР°Р»РѕСЃСЊ РїСЂРёРјРµРЅРёС‚СЊ РІС‹Р±РѕСЂ");
     } finally {
       setResolveLoading(false);
+    }
+  }
+
+  async function onIgnore(item: PreviewItem, ignored: boolean) {
+    if (!token || ignoreBusyId) return;
+    const noteId = item.note_id ?? 0;
+    if (!noteId) return;
+    setIgnoreBusyId(noteId);
+    setPreviewError(null);
+    try {
+      await ignoreAutoSort(token, { note_id: noteId, ignored });
+      await loadPreview();
+    } catch (e: any) {
+      setPreviewError(e?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ РѕР±РЅРѕРІРёС‚СЊ СЃС‚Р°С‚СѓСЃ РїСЂРѕРїСѓСЃРєР°");
+    } finally {
+      setIgnoreBusyId(null);
     }
   }
 
@@ -262,16 +281,16 @@ export default function AutoSort({ token }: { token: string }) {
   let resolveDisabledReason: string | null = null;
   if (resolveOpen && resolveItem) {
     if (!resolveNoteId) {
-      resolveDisabledReason = "Невозможно разрулить: нет идентификатора заметки.";
+      resolveDisabledReason = "РќРµРІРѕР·РјРѕР¶РЅРѕ СЂР°Р·СЂСѓР»РёС‚СЊ: РЅРµС‚ РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂР° Р·Р°РјРµС‚РєРё.";
     } else if (!resolveDomains.length) {
-      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список доменов. Обновите предпросмотр.";
+      resolveDisabledReason = "РќРµРІРѕР·РјРѕР¶РЅРѕ СЂР°Р·СЂСѓР»РёС‚СЊ: СЃРµСЂРІРµСЂ РЅРµ РІРµСЂРЅСѓР» СЃРїРёСЃРѕРє РґРѕРјРµРЅРѕРІ. РћР±РЅРѕРІРёС‚Рµ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ.";
     } else if (!resolveChoice.domain) {
-      resolveDisabledReason = "Выберите домен.";
+      resolveDisabledReason = "Р’С‹Р±РµСЂРёС‚Рµ РґРѕРјРµРЅ.";
     } else if (
       resolveItem.conflict_reason === "MULTI_RULE" &&
       !(resolveItem.candidate_rules ?? []).length
     ) {
-      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список правил. Обновите предпросмотр.";
+      resolveDisabledReason = "РќРµРІРѕР·РјРѕР¶РЅРѕ СЂР°Р·СЂСѓР»РёС‚СЊ: СЃРµСЂРІРµСЂ РЅРµ РІРµСЂРЅСѓР» СЃРїРёСЃРѕРє РїСЂР°РІРёР». РћР±РЅРѕРІРёС‚Рµ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ.";
     }
   }
 
@@ -282,19 +301,19 @@ export default function AutoSort({ token }: { token: string }) {
   const grouped = useMemo(() => groupItems(preview?.items ?? []), [preview]);
 
   return (
-    <AppShell title="РђРІС‚РѕСЂР°Р·Р±РѕСЂ" back backFallback="/">
+    <AppShell title="Р С’Р Р†РЎвЂљР С•РЎР‚Р В°Р В·Р В±Р С•РЎР‚" back backFallback="/">
       <div className="row">
         <button
           className={`btn ${section === "preview" ? "btnPrimary" : ""}`}
           onClick={() => setSection("preview")}
         >
-          РџСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ
+          Р СџРЎР‚Р ВµР Т‘Р С—РЎР‚Р С•РЎРѓР СР С•РЎвЂљРЎР‚
         </button>
         <button
           className={`btn ${section === "history" ? "btnPrimary" : ""}`}
           onClick={() => setSection("history")}
         >
-          РСЃС‚РѕСЂРёСЏ
+          Р ВРЎРѓРЎвЂљР С•РЎР‚Р С‘РЎРЏ
         </button>
       </div>
 
@@ -302,27 +321,35 @@ export default function AutoSort({ token }: { token: string }) {
         <div className="card" style={{ padding: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
             <div>
-              <div style={{ fontWeight: 800 }}>РџСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ</div>
+              <div style={{ fontWeight: 800 }}>Р СџРЎР‚Р ВµР Т‘Р С—РЎР‚Р С•РЎРѓР СР С•РЎвЂљРЎР‚</div>
               {preview?.summary ? (
                 <div className="small" style={{ marginTop: 6 }}>
-                  Р“РѕС‚РѕРІРѕ: {preview.summary.ready}, РЅСѓР¶РЅР° РїСЂРѕРІРµСЂРєР°: {preview.summary.needs_review}, Р±РµР· РёР·РјРµРЅРµРЅРёР№: {preview.summary.no_changes}
+                  Р вЂњР С•РЎвЂљР С•Р Р†Р С•: {preview.summary.ready}, Р Р…РЎС“Р В¶Р Р…Р В° Р С—РЎР‚Р С•Р Р†Р ВµРЎР‚Р С”Р В°: {preview.summary.needs_review}, Р В±Р ВµР В· Р С‘Р В·Р СР ВµР Р…Р ВµР Р…Р С‘Р в„–: {preview.summary.no_changes}
                 </div>
               ) : null}
+              <label className="small" style={{ marginTop: 6, display: "flex", gap: 6, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={showIgnored}
+                  onChange={(e) => setShowIgnored(e.target.checked)}
+                />
+                Показывать пропущенные
+              </label>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn" onClick={() => onApply(selectedIds)} disabled={!selectedIds.length || applyBusy}>
-                РџСЂРёРјРµРЅРёС‚СЊ РІС‹Р±СЂР°РЅРЅРѕРµ
+                Р СџРЎР‚Р С‘Р СР ВµР Р…Р С‘РЎвЂљРЎРЉ Р Р†РЎвЂ№Р В±РЎР‚Р В°Р Р…Р Р…Р С•Р Вµ
               </button>
               <button className="btn btnPrimary" onClick={() => onApply()} disabled={applyBusy || !preview?.items?.length}>
-                РџСЂРёРјРµРЅРёС‚СЊ РІСЃРµ
+                Р СџРЎР‚Р С‘Р СР ВµР Р…Р С‘РЎвЂљРЎРЉ Р Р†РЎРѓР Вµ
               </button>
             </div>
           </div>
 
-          {previewBusy ? <div className="small" style={{ marginTop: 10 }}>Р—Р°РіСЂСѓР·РєР°...</div> : null}
+          {previewBusy ? <div className="small" style={{ marginTop: 10 }}>Р вЂ”Р В°Р С–РЎР‚РЎС“Р В·Р С”Р В°...</div> : null}
           {previewError ? <div className="small" style={{ marginTop: 10, color: "#b00" }}>{previewError}</div> : null}
           {!previewBusy && !previewError && !preview?.items?.length ? (
-            <div className="small" style={{ marginTop: 10 }}>РќРµС‡РµРіРѕ РїСЂРёРјРµРЅСЏС‚СЊ.</div>
+            <div className="small" style={{ marginTop: 10 }}>Р СњР ВµРЎвЂЎР ВµР С–Р С• Р С—РЎР‚Р С‘Р СР ВµР Р…РЎРЏРЎвЂљРЎРЉ.</div>
           ) : null}
 
           <div className="col" style={{ marginTop: 12 }}>
@@ -333,18 +360,22 @@ export default function AutoSort({ token }: { token: string }) {
                   {group.items.map((item) => {
                     const noteId = item.note_id ?? 0;
                     const checked = !!selected[noteId];
-                    const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "вЂ”";
+                    const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "РІР‚вЂќ";
                     const url = item.detected_urls?.[0] ?? "";
                     const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
                     const conflictReason = item.conflict_reason;
                     const explanations = item.explanations ?? [];
                     const showDiagnostics = Boolean(confidenceValue || conflictReason || explanations.length);
                     const shouldResolve = item.needs_review || item.conflict_reason != null;
+                    const isIgnored = !!item.ignored;
+                    const ignoreBusy = ignoreBusyId === noteId;
+                    const canIgnore = !!noteId && !ignoreBusyId;
                     return (
                       <label key={noteId} className="row" style={{ alignItems: "center" }}>
                         <input
                           type="checkbox"
                           checked={checked}
+                          disabled={isIgnored}
                           onChange={(e) => {
                             const next = { ...selected };
                             if (e.target.checked) next[noteId] = true;
@@ -354,27 +385,43 @@ export default function AutoSort({ token }: { token: string }) {
                         />
                         <div>
                           <div>
-                            <b>#{noteId}</b> {item.primary_domain ? `В· ${item.primary_domain}` : ""}
+                            <b>#{noteId}</b> {item.primary_domain ? `Р’В· ${item.primary_domain}` : ""}
                           </div>
-                          <div className="small">РўРµРіРё: {tags}</div>
+                          <div className="small">Р СћР ВµР С–Р С‘: {tags}</div>
                           {url ? <div className="small muted">{url}</div> : null}
                           {item.needs_review ? (
-                            <div className="small" style={{ color: "#b85b00" }}>РЅСѓР¶РЅР° РїСЂРѕРІРµСЂРєР°</div>
+                            <div className="small" style={{ color: "#b85b00" }}>Р Р…РЎС“Р В¶Р Р…Р В° Р С—РЎР‚Р С•Р Р†Р ВµРЎР‚Р С”Р В°</div>
                           ) : null}
-                          {shouldResolve ? (
-                            <div style={{ marginTop: 6 }}>
+                          {isIgnored ? (
+                            <div className="small muted">пропущено</div>
+                          ) : null}
+                          <div className="row" style={{ marginTop: 6, flexWrap: "wrap" }}>
+                            {shouldResolve ? (
                               <button
                                 className="btn"
+                                data-testid={`resolve-${noteId}`}
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
                                   openResolve(item);
                                 }}
                               >
-                                Разрулить
+                                Р Р°Р·СЂСѓР»РёС‚СЊ
                               </button>
-                            </div>
-                          ) : null}
+                            ) : null}
+                            <button
+                              className="btn"
+                              data-testid={`ignore-${noteId}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                void onIgnore(item, !isIgnored);
+                              }}
+                              disabled={!canIgnore || ignoreBusy}
+                            >
+                              {isIgnored ? "Вернуть" : "Пропустить"}
+                            </button>
+                          </div>
                           {showDiagnostics ? (
                             <div className="small muted" style={{ marginTop: 4 }}>
                               {confidenceValue ? <div>confidence: {confidenceValue}</div> : null}
@@ -395,12 +442,12 @@ export default function AutoSort({ token }: { token: string }) {
         </div>
       ) : (
         <div className="card" style={{ padding: 14 }}>
-          <div style={{ fontWeight: 800 }}>РСЃС‚РѕСЂРёСЏ</div>
+          <div style={{ fontWeight: 800 }}>Р ВРЎРѓРЎвЂљР С•РЎР‚Р С‘РЎРЏ</div>
           <div className="small" style={{ marginTop: 6 }}>
-            {runId ? `РџРѕСЃР»РµРґРЅРёР№ Р·Р°РїСѓСЃРє: ${runId}` : "РџРѕСЃР»РµРґРЅРёР№ Р·Р°РїСѓСЃРє: вЂ”"}
+            {runId ? `Р СџР С•РЎРѓР В»Р ВµР Т‘Р Р…Р С‘Р в„– Р В·Р В°Р С—РЎС“РЎРѓР С”: ${runId}` : "Р СџР С•РЎРѓР В»Р ВµР Т‘Р Р…Р С‘Р в„– Р В·Р В°Р С—РЎС“РЎРѓР С”: РІР‚вЂќ"}
           </div>
           <button className="btn btnPrimary" onClick={onUndo} disabled={!runId || undoBusy || !token} style={{ marginTop: 10 }}>
-            РћС‚РєР°С‚РёС‚СЊ РїРѕСЃР»РµРґРЅРёР№ Р·Р°РїСѓСЃРє
+            Р С›РЎвЂљР С”Р В°РЎвЂљР С‘РЎвЂљРЎРЉ Р С—Р С•РЎРѓР В»Р ВµР Т‘Р Р…Р С‘Р в„– Р В·Р В°Р С—РЎС“РЎРѓР С”
           </button>
         </div>
       )}

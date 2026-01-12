@@ -23,6 +23,7 @@ export type AutoSortQuickApplyResponse = {
 };
 export type AutoSortPreviewBody = {
   include_tagged?: boolean;
+  include_ignored?: boolean;
   limit?: number;
 };
 export type AutoSortPreviewResponse = {
@@ -47,6 +48,7 @@ export type AutoSortPreviewResponse = {
     explanations?: string[];
     needs_review?: boolean;
     reason?: string;
+    ignored?: boolean;
   }>;
   summary: {
     ready: number;
@@ -81,6 +83,13 @@ export type AutoSortResolveApplyResponse = {
   already_present?: string[];
   note_id?: number;
 };
+export type AutoSortIgnoreBody = {
+  note_id: number;
+  ignored: boolean;
+};
+export type AutoSortIgnoreResponse = {
+  ok?: boolean;
+};
 
 export async function inboxNext(token: string, excludeIds: number[]) {
   const qs = excludeIds.length ? `?exclude=${excludeIds.join(",")}` : "";
@@ -92,9 +101,11 @@ export async function inboxAutoSort(token: string) {
 }
 
 export async function previewAutoSort(token: string, body: AutoSortPreviewBody) {
+  const { include_ignored, ...payload } = body;
+  const qs = include_ignored ? "?include_ignored=true" : "";
   return http<AutoSortPreviewResponse>(
-    `/api/inbox/auto_sort/preview`,
-    { method: "POST", body: JSON.stringify(body) },
+    `/api/inbox/auto_sort/preview${qs}`,
+    { method: "POST", body: JSON.stringify(payload) },
     token
   );
 }
@@ -119,6 +130,14 @@ export async function undoAutoSort(token: string, runId: string) {
   return http<{ undone_count?: number }>(
     `/api/inbox/auto_sort/undo`,
     { method: "POST", body: JSON.stringify({ run_id: runId }) },
+    token
+  );
+}
+
+export async function ignoreAutoSort(token: string, body: AutoSortIgnoreBody) {
+  return http<AutoSortIgnoreResponse>(
+    `/api/inbox/auto_sort/ignore`,
+    { method: "POST", body: JSON.stringify(body) },
     token
   );
 }

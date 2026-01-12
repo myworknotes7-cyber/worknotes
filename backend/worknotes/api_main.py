@@ -12,7 +12,7 @@ from worknotes.schemas import (
     NoteOut,
     TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse,
     UserRules, AutoSortStats, AutoSortPreviewBody, AutoSortPreviewResponse, AutoSortApplyBody, AutoSortApplyResponse,
-    AutoSortResolveApplyBody, AutoSortResolveApplyResponse,
+    AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody,
     AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
     BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
     DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
@@ -349,10 +349,12 @@ async def api_inbox_next(exclude: str | None = None, user_id: int = Depends(curr
 @app.post("/api/inbox/auto_sort/preview", response_model=AutoSortPreviewResponse)
 async def api_inbox_auto_sort_preview(
     body: AutoSortPreviewBody | None = None,
+    include_ignored: bool | None = None,
     user_id: int = Depends(current_user_id),
 ):
     payload = body or AutoSortPreviewBody()
-    return await create_autosort_plan(user_id, payload.include_tagged, payload.limit)
+    use_include_ignored = include_ignored if include_ignored is not None else payload.include_ignored
+    return await create_autosort_plan(user_id, payload.include_tagged, payload.limit, use_include_ignored)
 
 
 @app.post("/api/inbox/auto_sort/apply", response_model=AutoSortApplyResponse)
@@ -394,6 +396,21 @@ async def api_inbox_auto_sort_undo(
 ):
     payload = body or AutoSortUndoBody()
     return await undo_autosort_run(user_id, payload.run_id)
+
+
+@app.post("/api/inbox/auto_sort/ignore", response_model=OkResponse)
+async def api_inbox_auto_sort_ignore(
+    body: AutoSortIgnoreBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        if body.ignored:
+            await add_tag_to_note(user_id, body.note_id, "autosort_ignored")
+        else:
+            await remove_tag_from_note(user_id, body.note_id, "autosort_ignored")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return OkResponse(ok=True)
 
 
 @app.post("/api/inbox/auto_sort", response_model=AutoSortQuickApplyResponse)

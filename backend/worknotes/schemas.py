@@ -113,6 +113,7 @@ class AutoSortPlanItem(BaseModel):
     explanations: list[str] = Field(default_factory=list)
     needs_review: bool = False
     reason: str = ""
+    ignored: bool = False
 
 
 class AutoSortPreviewSummary(BaseModel):
@@ -124,6 +125,7 @@ class AutoSortPreviewSummary(BaseModel):
 
 class AutoSortPreviewBody(BaseModel):
     include_tagged: bool = False
+    include_ignored: bool = False
     limit: Optional[int] = None
 
 
@@ -171,6 +173,11 @@ class AutoSortUndoBody(BaseModel):
 class AutoSortUndoResponse(BaseModel):
     undone_count: int
     by_tag: dict[str, int] = Field(default_factory=dict)
+
+
+class AutoSortIgnoreBody(BaseModel):
+    note_id: int
+    ignored: bool = True
 
 
 class AutoSortQuickApplyResponse(AutoSortStats):

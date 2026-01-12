@@ -48,7 +48,7 @@ test("shows Resolve button for conflict_reason item outside needs_review", async
 
   renderAutoSort();
 
-  expect(await screen.findByRole("button", { name: "Разрулить" })).toBeInTheDocument();
+  expect(await screen.findByTestId("resolve-101")).toBeInTheDocument();
 });
 
 test("clicking Resolve opens modal with domain and rule controls", async () => {
@@ -71,7 +71,7 @@ test("clicking Resolve opens modal with domain and rule controls", async () => {
 
   renderAutoSort();
 
-  const resolveBtn = await screen.findByRole("button", { name: "Разрулить" });
+  const resolveBtn = await screen.findByTestId("resolve-202");
   await userEvent.setup().click(resolveBtn);
 
   expect(await screen.findByLabelText("Основной домен")).toBeInTheDocument();

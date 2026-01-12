@@ -139,3 +139,48 @@ async def test_autosort_undo_restores_tags(client):
     )
     assert undo_resp.status_code == 200
     assert "#video" not in await _note_tags(user_id, note_id)
+
+
+@pytest.mark.asyncio
+async def test_autosort_ignore_excludes_from_preview(client):
+    headers, user_id = await _auth(client)
+    resp = await client.post("/api/dev/seed?reset=1", headers=headers)
+    assert resp.status_code == 200
+
+    note_id = await _create_note(user_id, "text", "https://example.com/ignore-me")
+
+    preview = await client.post("/api/inbox/auto_sort/preview", headers=headers, json={})
+    assert preview.status_code == 200
+    items = preview.json()["items"]
+    assert any(item["note_id"] == note_id for item in items)
+
+    ignore_resp = await client.post(
+        "/api/inbox/auto_sort/ignore",
+        headers=headers,
+        json={"note_id": note_id, "ignored": True},
+    )
+    assert ignore_resp.status_code == 200
+    assert "#autosort_ignored" in await _note_tags(user_id, note_id)
+
+    preview_hidden = await client.post("/api/inbox/auto_sort/preview", headers=headers, json={})
+    assert preview_hidden.status_code == 200
+    items_hidden = preview_hidden.json()["items"]
+    assert not any(item["note_id"] == note_id for item in items_hidden)
+
+    preview_shown = await client.post(
+        "/api/inbox/auto_sort/preview?include_ignored=true",
+        headers=headers,
+        json={},
+    )
+    assert preview_shown.status_code == 200
+    items_shown = preview_shown.json()["items"]
+    item = next(item for item in items_shown if item["note_id"] == note_id)
+    assert item["ignored"] is True
+
+    unignore_resp = await client.post(
+        "/api/inbox/auto_sort/ignore",
+        headers=headers,
+        json={"note_id": note_id, "ignored": False},
+    )
+    assert unignore_resp.status_code == 200
+    assert "#autosort_ignored" not in await _note_tags(user_id, note_id)

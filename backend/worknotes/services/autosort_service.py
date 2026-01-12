@@ -20,6 +20,7 @@ SYSTEM_TAG_TO_FIELD = {
     "#doc": "document",
     "#linkfile": "linkfile",
 }
+AUTOSORT_IGNORED_TAG = "#autosort_ignored"
 
 
 def _normalize_tag(name: str) -> str:
@@ -52,7 +53,12 @@ def _preview_summary(items: Sequence[dict]) -> dict:
     return summary
 
 
-async def create_autosort_plan(user_id: int, include_tagged: bool, limit: int | None) -> dict:
+async def create_autosort_plan(
+    user_id: int,
+    include_tagged: bool,
+    limit: int | None,
+    include_ignored: bool = False,
+) -> dict:
     async with SessionLocal() as s:
         q = (
             select(Note)
@@ -60,8 +66,14 @@ async def create_autosort_plan(user_id: int, include_tagged: bool, limit: int | 
             .where(Note.user_id == user_id, Note.status == "active")
             .order_by(Note.created_at.asc())
         )
-        if not include_tagged:
-            q = q.where(~Note.tags.any())
+        if include_tagged:
+            if not include_ignored:
+                q = q.where(~Note.tags.any(Tag.name == AUTOSORT_IGNORED_TAG))
+        else:
+            if include_ignored:
+                q = q.where((~Note.tags.any()) | (Note.tags.any(Tag.name == AUTOSORT_IGNORED_TAG)))
+            else:
+                q = q.where(~Note.tags.any())
         if limit:
             q = q.limit(int(limit))
         res = await s.execute(q)
@@ -74,6 +86,13 @@ async def create_autosort_plan(user_id: int, include_tagged: bool, limit: int | 
         user_rules = UserRules(**rules_dict)
 
         plan = build_autosort_plan(notes, rules, user_rules)
+        ignored_by_note_id = {
+            int(note.id): (AUTOSORT_IGNORED_TAG in _note_tag_names(note))
+            for note in notes
+        }
+        for item in plan["items"]:
+            note_id = int(item.get("note_id") or 0)
+            item["ignored"] = bool(ignored_by_note_id.get(note_id, False))
         summary = _preview_summary(plan["items"])
 
         plan_row = AutoSortPlan(
@@ -154,6 +173,9 @@ async def apply_autosort_plan(
         skipped_count = 0
 
         for item in items:
+            if item.get("ignored"):
+                skipped_count += 1
+                continue
             if item.get("needs_review") and not apply_needs_review:
                 skipped_count += 1
                 continue
@@ -390,7 +412,7 @@ async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:
 
 
 async def quick_apply_autosort(user_id: int) -> dict:
-    preview = await create_autosort_plan(user_id, include_tagged=False, limit=None)
+    preview = await create_autosort_plan(user_id, include_tagged=False, limit=None, include_ignored=False)
     apply_result = await apply_autosort_plan(
         user_id=user_id,
         plan_id=preview["plan_id"],
