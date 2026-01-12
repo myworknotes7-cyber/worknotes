@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import PrimaryButton from "../components/PrimaryButton";
-import { inboxAutoSort } from "../api/inbox";
+import { inboxAutoSort, undoAutoSort } from "../api/inbox";
 import { getSummary, BoxesSummary } from "../api/boxes";
 import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
 import { useNavigate } from "react-router-dom";
+import ToastUndo from "../components/ToastUndo";
 
 function Tile(props: { title: string; count: number; hint: string; onClick: () => void; testId?: string }) {
   return (
@@ -16,12 +17,41 @@ function Tile(props: { title: string; count: number; hint: string; onClick: () =
   );
 }
 
+const LAST_AUTOSORT_RUN_KEY = "lastAutoSortRunId";
+const RULE_ORDER = ["Google Docs", "YouTube"];
+
+function formatAutoSortMessage(appliedTotal: number, byRule?: Record<string, number> | null) {
+  const total = Number.isFinite(appliedTotal) ? appliedTotal : 0;
+  const base = `Применено к ${total} заметкам.`;
+  if (!byRule || Object.keys(byRule).length === 0) return base;
+
+  const preferred = RULE_ORDER.filter((key) => Object.prototype.hasOwnProperty.call(byRule, key));
+  const rest = Object.keys(byRule)
+    .filter((key) => !RULE_ORDER.includes(key))
+    .sort((a, b) => a.localeCompare(b, "ru"));
+  const ordered = [...preferred, ...rest];
+  const parts = ordered.map((key) => `+${key}: ${Number(byRule[key] ?? 0)}`);
+  return `${base} ${parts.join(", ")}`;
+}
+
 export default function Home(props: { token: string }) {
   const nav = useNavigate();
   const [sum, setSum] = useState<BoxesSummary | null>(null);
   const [domains, setDomains] = useState<PinnedDomainFolder[]>([]);
   const [busy, setBusy] = useState(false);
   const [lastAutoMsg, setLastAutoMsg] = useState<string>("");
+  const [toastOpen, setToastOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [lastRunId, setLastRunId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(LAST_AUTOSORT_RUN_KEY);
+    } catch {
+      return null;
+    }
+  });
 
   
   const [globalQ, setGlobalQ] = useState<string>("");
@@ -33,15 +63,87 @@ async function refresh() {
 
   useEffect(() => { refresh(); }, [props.token]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handler = (event: MouseEvent) => {
+      if (!menuRef.current) return;
+      if (menuRef.current.contains(event.target as Node)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [menuOpen]);
+
   async function runAuto() {
+    if (busy) return;
     setBusy(true);
+    setMenuOpen(false);
     try {
-      const stats = await inboxAutoSort(props.token);
-      setLastAutoMsg(`Авторазбор: видео ${stats.video}, аудио ${stats.audio}, фото ${stats.photo}, док ${stats.document}, linkfile ${stats.linkfile}. Было в инбоксе: ${stats.total}.`);
+      const res = await inboxAutoSort(props.token);
+      const appliedTotalRaw = res.applied_total ?? res.applied_count ?? res.total ?? 0;
+      const appliedTotal = Number.isFinite(Number(appliedTotalRaw)) ? Number(appliedTotalRaw) : 0;
+      const message = formatAutoSortMessage(appliedTotal, res.by_rule);
+      setToastMsg(message);
+      setToastOpen(true);
+      setLastAutoMsg(message);
+
+      const runId = res.run_id ?? null;
+      try {
+        if (runId) localStorage.setItem(LAST_AUTOSORT_RUN_KEY, runId);
+        else localStorage.removeItem(LAST_AUTOSORT_RUN_KEY);
+      } catch {
+        // ignore storage issues
+      }
+      setLastRunId(runId);
+
       await refresh();
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onUndoAutoSort() {
+    if (undoBusy) return;
+    const runId = lastRunId;
+    if (!runId) return;
+    setUndoBusy(true);
+    try {
+      await undoAutoSort(props.token, runId);
+      try {
+        localStorage.removeItem(LAST_AUTOSORT_RUN_KEY);
+      } catch {
+        // ignore storage issues
+      }
+      setLastRunId(null);
+      setToastMsg("Откат выполнен.");
+      setToastOpen(true);
+      await refresh();
+    } finally {
+      setUndoBusy(false);
+    }
+  }
+
+  function goAutoSortDetails() {
+    const runId = lastRunId;
+    if (runId) {
+      nav(`/auto-sort?run_id=${encodeURIComponent(runId)}`);
+    } else {
+      nav("/auto-sort");
+    }
+    setToastOpen(false);
+  }
+
+  function goAutoSortPreview() {
+    setMenuOpen(false);
+    nav("/auto-sort");
+  }
+
+  function goAutoSortHistory() {
+    const qs = new URLSearchParams();
+    qs.set("section", "history");
+    if (lastRunId) qs.set("run_id", lastRunId);
+    setMenuOpen(false);
+    nav(`/auto-sort?${qs.toString()}`);
   }
 
   function goSearch() {
@@ -82,9 +184,38 @@ async function refresh() {
           <Tile title="LinkFiles" count={sum?.linkfile ?? 0} hint="#linkfile" onClick={() => nav("/box/linkfile")} testId="tile-linkfile" />
         </div>
 
-        <button className="btn" data-testid="autosort-run" onClick={runAuto} disabled={busy}>
-          Авторазобрать сейчас
-        </button>
+        <div className="splitBtn" ref={menuRef}>
+          <button
+            className="btn splitBtnMain"
+            data-testid="autosort-run"
+            onClick={runAuto}
+            disabled={busy}
+            type="button"
+          >
+            {busy ? "Разбираю…" : "Авторазобрать сейчас"}
+          </button>
+          <button
+            className="btn splitBtnCaret"
+            onClick={() => setMenuOpen((v) => !v)}
+            disabled={busy}
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label="Открыть меню авторазбора"
+          >
+            ▼
+          </button>
+          {menuOpen ? (
+            <div className="splitMenu" role="menu">
+              <button className="splitMenuItem" role="menuitem" onClick={goAutoSortPreview} type="button">
+                Предпросмотр
+              </button>
+              <button className="splitMenuItem" role="menuitem" onClick={goAutoSortHistory} type="button">
+                История / Undo last run
+              </button>
+            </div>
+          ) : null}
+        </div>
         {lastAutoMsg ? <div className="small">{lastAutoMsg}</div> : null}
 
 {domains.length ? (
@@ -114,6 +245,16 @@ async function refresh() {
           Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
         </div>
       </div>
+      <ToastUndo
+        open={toastOpen}
+        message={toastMsg}
+        onClose={() => setToastOpen(false)}
+        onUndo={onUndoAutoSort}
+        undoLabel="Undo"
+        disableUndo={!lastRunId || undoBusy}
+        secondaryLabel="Details"
+        onSecondary={goAutoSortDetails}
+      />
     </AppShell>
   );
 }

@@ -7,17 +7,19 @@ import Pro from "./screens/Pro";
 import Box from "./screens/Box";
 import TagBox from "./screens/TagBox";
 import ManualInbox from "./screens/ManualInbox";
+import AutoSort from "./screens/AutoSort";
 
 export default function App() {
   const { token, loading } = useAuth();
 
-  if (loading) return <div className="safe">Загрузка…</div>;
-  if (!token) return <div className="safe">Ошибка авторизации</div>;
+  if (loading) return <div className="safe">Загрузка...</div>;
+  if (!token) return <div className="safe">Нужно войти</div>;
 
   return (
     <Routes>
       <Route path="/" element={<Home token={token} />} />
       <Route path="/process" element={<ProcessInbox token={token} />} />
+      <Route path="/auto-sort" element={<AutoSort token={token} />} />
       <Route path="/inbox/manual" element={<ManualInbox token={token} />} />
       <Route path="/settings" element={<Settings token={token} />} />
       <Route path="/pro" element={<Pro token={token} />} />
