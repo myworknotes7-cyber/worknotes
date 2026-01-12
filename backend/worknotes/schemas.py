@@ -148,6 +148,22 @@ class AutoSortApplyResponse(BaseModel):
     by_tag: dict[str, int] = Field(default_factory=dict)
 
 
+class AutoSortResolveApplyBody(BaseModel):
+    note_id: int
+    chosen_domain: str
+    chosen_rule_id: Optional[str] = None
+    apply_system_tags: bool = True
+    remember_primary_domain: bool = False
+
+
+class AutoSortResolveApplyResponse(BaseModel):
+    run_id: str
+    applied: bool
+    added_tags: list[str] = Field(default_factory=list)
+    already_present: list[str] = Field(default_factory=list)
+    note_id: int
+
+
 class AutoSortUndoBody(BaseModel):
     run_id: Optional[str] = None
 

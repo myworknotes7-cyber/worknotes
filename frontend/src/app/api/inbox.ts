@@ -66,6 +66,20 @@ export type AutoSortApplyResponse = {
   by_rule?: Record<string, number>;
   by_tag?: Record<string, number>;
 };
+export type AutoSortResolveApplyBody = {
+  note_id: number;
+  chosen_domain: string;
+  chosen_rule_id?: string | null;
+  apply_system_tags?: boolean;
+  remember_primary_domain?: boolean;
+};
+export type AutoSortResolveApplyResponse = {
+  run_id?: string;
+  applied?: boolean;
+  added_tags?: string[];
+  already_present?: string[];
+  note_id?: number;
+};
 
 export async function inboxNext(token: string, excludeIds: number[]) {
   const qs = excludeIds.length ? `?exclude=${excludeIds.join(",")}` : "";
@@ -87,6 +101,14 @@ export async function previewAutoSort(token: string, body: AutoSortPreviewBody) 
 export async function applyAutoSort(token: string, body: AutoSortApplyBody) {
   return http<AutoSortApplyResponse>(
     `/api/inbox/auto_sort/apply`,
+    { method: "POST", body: JSON.stringify(body) },
+    token
+  );
+}
+
+export async function resolveAutoSortApply(token: string, body: AutoSortResolveApplyBody) {
+  return http<AutoSortResolveApplyResponse>(
+    `/api/inbox/auto_sort/resolve_apply`,
     { method: "POST", body: JSON.stringify(body) },
     token
   );

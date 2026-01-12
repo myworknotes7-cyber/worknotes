@@ -10,6 +10,18 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+function uniqueTgUserId(): number {
+  return Date.now() + Math.floor(Math.random() * 1000);
+}
+
+async function fetchToken(request, label: string) {
+  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const body = await resp.text();
+  console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
+  expect(resp.ok()).toBeTruthy();
+  return JSON.parse(body) as { access_token: string; user?: { id?: number } };
+}
+
 async function countFromTestId(page, testId: string, selector?: string): Promise<number> {
   const base = page.getByTestId(testId);
   const target = selector ? base.locator(selector) : base;
@@ -19,9 +31,8 @@ async function countFromTestId(page, testId: string, selector?: string): Promise
 }
 
 test("seed and autosort update Home counters", async ({ page, request }) => {
-  const tokenResp = await request.post("/api/dev/token");
-  expect(tokenResp.ok()).toBeTruthy();
-  const tokenJson = await tokenResp.json();
+  const tokenJson = await fetchToken(request, "seed");
+  console.log(`[seed] dev/token user_id=${tokenJson?.user?.id}`);
   const token = tokenJson.access_token as string;
 
   await page.addInitScript(({ token }) => {
@@ -34,6 +45,7 @@ test("seed and autosort update Home counters", async ({ page, request }) => {
   const seedResp = await request.post("/api/dev/seed?reset=1", {
     headers: { Authorization: `Bearer ${token}` },
   });
+  console.log(`[seed] dev/seed status=${seedResp.status()}`);
   expect(seedResp.ok()).toBeTruthy();
 
   await page.reload();
@@ -47,6 +59,9 @@ test("seed and autosort update Home counters", async ({ page, request }) => {
   const linkfileBefore = await countFromTestId(page, "tile-linkfile", ".tileCount");
   const archivedBefore = await countFromTestId(page, "tile-archived");
   const deletedBefore = await countFromTestId(page, "tile-deleted");
+  console.log(
+    `[seed] before inbox=${inboxBefore} video=${videoBefore} audio=${audioBefore} photo=${photoBefore} doc=${docBefore} linkfile=${linkfileBefore}`
+  );
 
   expect(inboxBefore).toBeGreaterThanOrEqual(0);
   expect(videoBefore).toBeGreaterThanOrEqual(0);
@@ -55,7 +70,13 @@ test("seed and autosort update Home counters", async ({ page, request }) => {
   expect(archivedBefore).toBeGreaterThanOrEqual(0);
   expect(deletedBefore).toBeGreaterThanOrEqual(0);
 
+  const autoSortRespPromise = page.waitForResponse((resp) =>
+    resp.url().includes("/api/inbox/auto_sort") && resp.request().method() === "POST"
+  );
   await page.getByTestId("autosort-run").click();
+  const autoSortResp = await autoSortRespPromise;
+  const autoSortBody = await autoSortResp.text();
+  console.log(`[seed] autosort status=${autoSortResp.status()} body=${autoSortBody}`);
 
   let inboxAfter = await countFromTestId(page, "tile-inbox", ".tileCount");
   if (inboxBefore > 7) {
@@ -72,6 +93,9 @@ test("seed and autosort update Home counters", async ({ page, request }) => {
   const photoAfter = await countFromTestId(page, "tile-photo", ".tileCount");
   const docAfter = await countFromTestId(page, "tile-doc", ".tileCount");
   const linkfileAfter = await countFromTestId(page, "tile-linkfile", ".tileCount");
+  console.log(
+    `[seed] after inbox=${inboxAfter} video=${videoAfter} audio=${audioAfter} photo=${photoAfter} doc=${docAfter} linkfile=${linkfileAfter}`
+  );
 
   const grew =
     videoAfter > videoBefore ||

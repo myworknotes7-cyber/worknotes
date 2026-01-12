@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+function uniqueTgUserId(): number {
+  return Date.now() + Math.floor(Math.random() * 1000);
+}
+
+async function fetchToken(request, label: string) {
+  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const body = await resp.text();
+  console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
+  expect(resp.ok()).toBeTruthy();
+  return JSON.parse(body) as { access_token: string };
+}
+
 test.beforeEach(async ({ page, request }) => {
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
     route.fulfill({
@@ -9,9 +21,7 @@ test.beforeEach(async ({ page, request }) => {
     });
   });
 
-  const tokenResp = await request.post("/api/dev/token");
-  expect(tokenResp.ok()).toBeTruthy();
-  const tokenJson = await tokenResp.json();
+  const tokenJson = await fetchToken(request, "search");
   const token = tokenJson.access_token as string;
 
   await page.addInitScript(({ token }) => {

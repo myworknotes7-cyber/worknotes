@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 from worknotes.db.models import AutoSortPlan, AutoSortRun, DomainRule, Note, Tag
 from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules
-from worknotes.services.autosort_engine import build_autosort_plan
+from worknotes.services.autosort_engine import build_autosort_plan, extract_urls, _system_tag_for_note
 from worknotes.services.user_service import get_user_rules
 
 SYSTEM_TAG_TO_FIELD = {
@@ -219,6 +219,123 @@ async def apply_autosort_plan(
             "skipped_count": skipped_count,
             "by_rule": dict(by_rule),
             "by_tag": dict(by_tag),
+        }
+
+
+async def resolve_autosort_apply(
+    user_id: int,
+    note_id: int,
+    chosen_domain: str,
+    chosen_rule_id: str | None,
+    apply_system_tags: bool,
+    remember_primary_domain: bool,
+) -> dict:
+    async with SessionLocal() as s:
+        res_note = await s.execute(
+            select(Note)
+            .where(Note.user_id == user_id, Note.id == note_id)
+            .options(selectinload(Note.tags))
+        )
+        note = res_note.scalar_one_or_none()
+        if not note:
+            raise KeyError("note not found")
+
+        res_rules = await s.execute(select(DomainRule).where(DomainRule.user_id == user_id))
+        rules = list(res_rules.scalars().all())
+
+        rules_dict = await get_user_rules(user_id)
+        user_rules = UserRules(**rules_dict)
+
+        plan = build_autosort_plan([note], rules, user_rules)
+        items = list(plan.get("items") or [])
+        if not items:
+            raise ValueError("plan has no items")
+
+        item = items[0]
+        candidates_domains = list(item.get("candidates_domains") or [])
+        if chosen_domain not in candidates_domains:
+            raise ValueError("chosen_domain not in candidates_domains")
+
+        candidate_rules = list(item.get("candidate_rules") or [])
+        domain_tags: list[str] = []
+        selected_rule: dict | None = None
+        if chosen_rule_id is not None:
+            selected_rule = next(
+                (
+                    rule
+                    for rule in candidate_rules
+                    if str(rule.get("rule_id")) == str(chosen_rule_id)
+                    and rule.get("match_domain") == chosen_domain
+                ),
+                None,
+            )
+            if not selected_rule:
+                raise ValueError("chosen_rule_id not in candidate_rules")
+            domain_tags = _tags_to_apply(selected_rule.get("tags") or [])
+
+        system_tags: list[str] = []
+        if apply_system_tags:
+            detected = extract_urls(getattr(note, "text", None))
+            sys_tag = _system_tag_for_note(
+                getattr(note, "type", ""),
+                getattr(note, "text", None),
+                user_rules,
+                detected,
+            )
+            if sys_tag:
+                system_tags = _tags_to_apply([sys_tag])
+
+        tags_requested = _tags_to_apply([*system_tags, *domain_tags])
+
+        tag_cache: dict[str, Tag] = {}
+        tag_ids = _note_tag_ids(note)
+        tag_names = _note_tag_names(note)
+        tags_added: list[str] = []
+        already_present: list[str] = []
+
+        for tag_name in tags_requested:
+            if tag_name in tag_names:
+                already_present.append(tag_name)
+                continue
+            tag = tag_cache.get(tag_name)
+            if not tag:
+                tag = await _get_or_create_tag(s, user_id, tag_name)
+                tag_cache[tag_name] = tag
+            if tag.id in tag_ids:
+                already_present.append(tag_name)
+                continue
+            note.tags.append(tag)
+            tag_ids.add(int(tag.id))
+            tag_names.add(tag_name)
+            tags_added.append(tag_name)
+
+        run_id = str(uuid.uuid4())
+        run_row = AutoSortRun(
+            id=run_id,
+            user_id=user_id,
+            plan_id=plan.get("plan_id"),
+            payload={
+                "items": [
+                    {
+                        "note_id": int(note.id),
+                        "tags_added": tags_added,
+                        "primary_domain": chosen_domain,
+                        "chosen_rule_id": chosen_rule_id,
+                        "apply_system_tags": bool(apply_system_tags),
+                        "remember_primary_domain": bool(remember_primary_domain),
+                    }
+                ]
+            },
+        )
+        s.add(run_row)
+        await s.commit()
+
+        return {
+            "run_id": run_id,
+            "applied": True,
+            "added_tags": tags_added,
+            "already_present": already_present,
+            "note_id": int(note.id),
         }
 
 

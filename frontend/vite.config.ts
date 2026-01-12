@@ -5,14 +5,20 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      // если ваши запросы идут как /api/...
+      /**
+       * Local dev proxy → Backend
+       *
+       * IMPORTANT:
+       * - Backend по умолчанию поднимается на 8000.
+       * - Если VITE_API_TARGET не задан, используем 8000 по умолчанию.
+       */
       "/api": {
-        target: "http://127.0.0.1:8000",
+        target: process.env.VITE_API_TARGET || "http://127.0.0.1:8000",
         changeOrigin: true,
       },
-      // если запрос токена идёт как /token (по скрину имя "token" — возможно так и есть)
+      // если запрос токена идёт как /token
       "/token": {
-        target: "http://127.0.0.1:8000",
+        target: process.env.VITE_API_TARGET || "http://127.0.0.1:8000",
         changeOrigin: true,
       },
     },

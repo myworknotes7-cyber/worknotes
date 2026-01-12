@@ -9,6 +9,7 @@ from tests.helpers.telegram import build_init_data
 from worknotes.db.models import Note
 import worknotes.db.session as session_module
 from worknotes.services.domain_service import create_rule
+from worknotes.services.note_service import add_tag_to_note
 
 BOT_TOKEN = "test-bot-token"
 
@@ -50,7 +51,7 @@ async def _note_tags(user_id: int, note_id: int) -> list[str]:
         return [t.name for t in (note.tags or [])]
 
 
-async def _seed_needs_review(client):
+async def _seed_needs_review(client, note_type: str = "link"):
     headers, user_id = await _auth(client)
     suffix = uuid.uuid4().hex[:6]
     domain_a = f"alpha-{suffix}.example"
@@ -73,7 +74,7 @@ async def _seed_needs_review(client):
     )
     note_id = await _create_note(
         user_id,
-        "link",
+        note_type,
         f"https://{domain_a}/a https://{domain_b}/b",
     )
     return headers, user_id, note_id, [domain_a, domain_b], [rule_a, rule_b]
@@ -264,6 +265,87 @@ async def test_resolve_apply_is_idempotent(client):
 
 
 @pytest.mark.asyncio
+async def test_resolve_apply_missing_fields_returns_422(client):
+    headers, _ = await _auth(client)
+    r = await client.post("/api/inbox/auto_sort/resolve_apply", headers=headers, json={})
+    assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_resolve_apply_missing_note_returns_404(client):
+    headers, _ = await _auth(client)
+    r = await client.post(
+        "/api/inbox/auto_sort/resolve_apply",
+        headers=headers,
+        json={
+            "note_id": 999999,
+            "chosen_domain": "missing.example",
+            "chosen_rule_id": None,
+            "apply_system_tags": True,
+        },
+    )
+    assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_resolve_apply_respects_apply_system_tags_false(client):
+    headers, _, _, _, _ = await _seed_needs_review(client, note_type="video")
+    prev = await client.post("/api/inbox/auto_sort/preview", headers=headers)
+    item = _get_needs_review_item(prev.json())
+
+    if not item["candidate_rules"]:
+        pytest.skip("Seed must provide candidate_rules for this case")
+
+    note_id = item.get("note_id", item.get("id"))
+    candidate = item["candidate_rules"][0]
+    chosen_domain = candidate.get("match_domain") or item["candidates_domains"][0]
+    chosen_rule_id = candidate["rule_id"]
+
+    r = await client.post(
+        "/api/inbox/auto_sort/resolve_apply",
+        headers=headers,
+        json={
+            "note_id": note_id,
+            "chosen_domain": chosen_domain,
+            "chosen_rule_id": chosen_rule_id,
+            "apply_system_tags": False,
+        },
+    )
+    assert r.status_code == 200
+    out = r.json()
+
+    assert "#video" not in out.get("added_tags", [])
+    assert "#video" not in out.get("already_present", [])
+
+    expected_rule_tags = set(candidate.get("tags", []))
+    if expected_rule_tags:
+        applied = set(out.get("added_tags", [])) | set(out.get("already_present", []))
+        assert expected_rule_tags.intersection(applied)
+
+
+@pytest.mark.asyncio
+async def test_resolve_apply_reports_already_present_tags(client):
+    headers, user_id, note_id, domains, rules = await _seed_needs_review(client, note_type="video")
+    await add_tag_to_note(user_id, note_id, "#video")
+
+    r = await client.post(
+        "/api/inbox/auto_sort/resolve_apply",
+        headers=headers,
+        json={
+            "note_id": note_id,
+            "chosen_domain": domains[0],
+            "chosen_rule_id": str(rules[0].id),
+            "apply_system_tags": True,
+        },
+    )
+    assert r.status_code == 200
+    out = r.json()
+
+    assert "#video" in out.get("already_present", [])
+    assert "#video" not in out.get("added_tags", [])
+
+
+@pytest.mark.asyncio
 async def test_undo_after_resolve_apply_reverts_only_added_tags(client):
     headers, user_id, _, _, _ = await _seed_needs_review(client)
     prev = await client.post("/api/inbox/auto_sort/preview", headers=headers)
@@ -292,6 +374,38 @@ async def test_undo_after_resolve_apply_reverts_only_added_tags(client):
     assert r_undo.status_code == 200
     remaining = set(await _note_tags(user_id, note_id))
     assert not (added & remaining)
+
+
+@pytest.mark.asyncio
+async def test_undo_after_resolve_apply_is_idempotent(client):
+    headers, _, _, _, _ = await _seed_needs_review(client)
+    prev = await client.post("/api/inbox/auto_sort/preview", headers=headers)
+    item = _get_needs_review_item(prev.json())
+
+    note_id = item.get("note_id", item.get("id"))
+    chosen_domain = item["candidates_domains"][0]
+    chosen_rule_id = item["candidate_rules"][0]["rule_id"] if item["candidate_rules"] else None
+
+    r_apply = await client.post(
+        "/api/inbox/auto_sort/resolve_apply",
+        headers=headers,
+        json={
+            "note_id": note_id,
+            "chosen_domain": chosen_domain,
+            "chosen_rule_id": chosen_rule_id,
+            "apply_system_tags": True,
+        },
+    )
+    assert r_apply.status_code == 200
+    added = set(r_apply.json().get("added_tags", []))
+    assert added, "Seed should allow adding at least one tag to verify undo"
+
+    r_undo1 = await client.post("/api/inbox/auto_sort/undo", headers=headers)
+    assert r_undo1.status_code == 200
+
+    r_undo2 = await client.post("/api/inbox/auto_sort/undo", headers=headers)
+    assert r_undo2.status_code == 200
+    assert r_undo2.json().get("undone_count") == 0
 
 
 @pytest.mark.asyncio

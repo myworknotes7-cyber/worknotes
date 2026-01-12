@@ -10,10 +10,20 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+function uniqueTgUserId(): number {
+  return Date.now() + Math.floor(Math.random() * 1000);
+}
+
+async function fetchToken(request, label: string) {
+  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const body = await resp.text();
+  console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
+  expect(resp.ok()).toBeTruthy();
+  return JSON.parse(body) as { access_token: string };
+}
+
 async function authAndSeed(page, request) {
-  const tokenResp = await request.post("/api/dev/token");
-  expect(tokenResp.ok()).toBeTruthy();
-  const tokenJson = await tokenResp.json();
+  const tokenJson = await fetchToken(request, "home");
   const token = tokenJson.access_token as string;
 
   await page.addInitScript(({ token }) => {
