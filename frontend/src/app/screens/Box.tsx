@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { archiveNote, deleteNote, restoreNote, unarchiveNote, togglePin, listNotes, NoteItem } from "../api/notes";
@@ -17,14 +17,14 @@ const TEXT_EMPTY_HINT = "\u041f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\
 const TEXT_LOAD_MORE = "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0435\u0449\u0451";
 function titleFor(id: string) {
   const map: Record<string, string> = {
-    inbox: "РРЅР±РѕРєСЃ",
-    video: "Р’РёРґРµРѕ",
-    audio: "РђСѓРґРёРѕ",
-    photo: "Р¤РѕС‚Рѕ",
-    doc: "Р”РѕРєСѓРјРµРЅС‚С‹",
-    linkfile: "РЎСЃС‹Р»РєРё",
-    archived: "РђСЂС…РёРІ",
-    deleted: "РљРѕСЂР·РёРЅР°",
+    inbox: "Инбокс",
+    video: "Видео",
+    audio: "Аудио",
+    photo: "Фото",
+    doc: "Документы",
+    linkfile: "Ссылки",
+    archived: "Архив",
+    deleted: "Корзина",
   };
   return map[id] ?? id;
 }
@@ -246,7 +246,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await archiveNote(props.token, n.id);
-      setToastMsg("Р’ Р°СЂС…РёРІ");
+      setToastMsg("В архив");
       setUndoAction(() => async () => {
         await unarchiveNote(props.token, n.id);
         await load(1, true);
@@ -262,7 +262,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await unarchiveNote(props.token, n.id);
-      setToastMsg("Р’РµСЂРЅСѓР»Рё РёР· Р°СЂС…РёРІР°");
+      setToastMsg("Вернули из архива");
       setUndoAction(() => async () => {
         await archiveNote(props.token, n.id);
         await load(1, true);
@@ -278,7 +278,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await deleteNote(props.token, n.id);
-      setToastMsg("РЈРґР°Р»РµРЅРѕ");
+      setToastMsg("Удалено");
       setUndoAction(() => async () => {
         await restoreNote(props.token, n.id);
         await load(1, true);
@@ -294,7 +294,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       await restoreNote(props.token, n.id);
-      setToastMsg("Р’РѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРѕ");
+      setToastMsg("Восстановлено");
       setUndoAction(() => async () => {
         await deleteNote(props.token, n.id);
         await load(1, true);
@@ -319,7 +319,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       const res = await bulkAddTag(props.token, selectedIds, tag);
-      setToastMsg(`РўРµРі: ${res.updated}`);
+      setToastMsg(`Тег: ${res.updated}`);
       setUndoAction(null);
       setToastOpen(true);
       resetSelection();
@@ -339,7 +339,7 @@ export default function Box(props: { token: string }) {
     setBusy(true);
     try {
       const res = await bulkArchive(props.token, selectedIds);
-      setToastMsg(`Р’ Р°СЂС…РёРІ: ${res.updated}`);
+      setToastMsg(`В архив: ${res.updated}`);
       setUndoAction(null);
       setToastOpen(true);
       resetSelection();
@@ -364,7 +364,7 @@ export default function Box(props: { token: string }) {
           value={qInput}
           onChange={setQInput}
           busy={busy}
-          placeholder="Search (FTS)вЂ¦"
+          placeholder="Search (FTS)…"
         />
 
         <div className="small muted" style={{ minHeight: 18 }}>
@@ -403,9 +403,9 @@ export default function Box(props: { token: string }) {
         {selectMode && selectedCount > 0 ? (
           <div className="card" style={{ padding: 12 }}>
             <div className="row" style={{ alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }}>Р’С‹Р±СЂР°РЅРѕ: {selectedCount}</div>
+              <div style={{ fontWeight: 800 }}>Выбрано: {selectedCount}</div>
               <button className="btn" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>
-                РЎРЅСЏС‚СЊ
+                Снять
               </button>
             </div>
             <div className="row" style={{ marginTop: 10 }}>
@@ -418,14 +418,14 @@ export default function Box(props: { token: string }) {
                 }}
                 disabled={busy}
               >
-                РўРµРі
+                Тег
               </button>
               <button className="btn" style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>
-                РђСЂС…РёРІ
+                Архив
               </button>
             </div>
             <div className="small muted" style={{ marginTop: 8 }}>
-              Bulk-РґРµР№СЃС‚РІРёСЏ РґРѕСЃС‚СѓРїРЅС‹ РІ Pro.
+              Bulk-действия доступны в Pro.
             </div>
           </div>
         ) : null}
@@ -481,30 +481,30 @@ export default function Box(props: { token: string }) {
                     <button
                       className="btn"
                       style={{ width: 44 }}
-                      title={n.is_pinned ? "РћС‚РєСЂРµРїРёС‚СЊ" : "Р—Р°РєСЂРµРїРёС‚СЊ"}
+                      title={n.is_pinned ? "Открепить" : "Закрепить"}
                       onClick={() => actTogglePin(n)}
                       disabled={busy}
                     >
-                      {n.is_pinned ? "рџ“Њ" : "рџ“Ќ"}
+                      {n.is_pinned ? "📌" : "📍"}
                     </button>
                   ) : null}
 
                   {boxId === "archived" ? (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actUnarchive(n)} disabled={busy}>
-                      Р’РµСЂРЅСѓС‚СЊ
+                      Вернуть
                     </button>
                   ) : boxId === "deleted" ? (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actRestore(n)} disabled={busy}>
-                      Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ
+                      Восстановить
                     </button>
                   ) : (
                     <button className="btn" style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>
-                      РђСЂС…РёРІ
+                      Архив
                     </button>
                   )}
 
                   <button className="btn" style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>
-                    РЈРґР°Р»РёС‚СЊ
+                    Удалить
                   </button>
                 </div>
               ) : null}
@@ -556,4 +556,3 @@ export default function Box(props: { token: string }) {
     </AppShell>
   );
 }
-
