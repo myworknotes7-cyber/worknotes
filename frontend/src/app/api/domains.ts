@@ -17,6 +17,11 @@ export type PinnedDomainFolder = {
   count: number;
 };
 
+const PINNED_CACHE_TTL_MS = 60_000;
+let pinnedCache: { value?: PinnedDomainFolder[]; ts: number; token?: string; inflight?: Promise<PinnedDomainFolder[]> } = {
+  ts: 0,
+};
+
 export async function listDomainRules(token: string) {
   return http<DomainRule[]>(`/api/me/domain_rules`, {}, token);
 }
@@ -34,5 +39,25 @@ export async function deleteDomainRule(token: string, id: number) {
 }
 
 export async function pinnedDomains(token: string) {
-  return http<PinnedDomainFolder[]>(`/api/domains/pinned`, {}, token);
+  const now = Date.now();
+  if (pinnedCache.token !== token) {
+    pinnedCache = { ts: 0, token };
+  }
+  if (pinnedCache.value && now - pinnedCache.ts < PINNED_CACHE_TTL_MS) {
+    return pinnedCache.value;
+  }
+  if (pinnedCache.inflight) return pinnedCache.inflight;
+
+  pinnedCache.token = token;
+  pinnedCache.inflight = http<PinnedDomainFolder[]>(`/api/domains/pinned`, {}, token)
+    .then((res) => {
+      pinnedCache.value = res;
+      pinnedCache.ts = Date.now();
+      pinnedCache.token = token;
+      return res;
+    })
+    .finally(() => {
+      pinnedCache.inflight = undefined;
+    });
+  return pinnedCache.inflight;
 }

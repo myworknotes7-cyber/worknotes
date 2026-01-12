@@ -51,7 +51,11 @@ function toCsv(values?: string[]): string | undefined {
   return uniq.join(",");
 }
 
-export async function listNotes(params: ListNotesParams, token: string): Promise<NotesListResponse> {
+export async function listNotes(
+  params: ListNotesParams,
+  token: string,
+  signal?: AbortSignal
+): Promise<NotesListResponse> {
   const page = params.page ?? 1;
   const pageSize = params.page_size ?? 20;
 
@@ -77,7 +81,7 @@ export async function listNotes(params: ListNotesParams, token: string): Promise
 
   if (typeof params.pinned === "boolean") qs.set("pinned", params.pinned ? "true" : "false");
 
-  return http<NotesListResponse>(`/api/notes?${qs.toString()}`, {}, token);
+  return http<NotesListResponse>(`/api/notes?${qs.toString()}`, { signal }, token);
 }
 
 export async function patchNote(

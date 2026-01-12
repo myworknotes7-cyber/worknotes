@@ -56,5 +56,5 @@ coverage/
 **/playwright-report/
 **/test-results/
 **/blob-report/
-
+**/codex_autosort_plan
 reales/

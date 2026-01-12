@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, request }) => {
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
     route.fulfill({
       status: 200,
@@ -9,15 +9,24 @@ test.beforeEach(async ({ page }) => {
     });
   });
 
+  const tokenResp = await request.post("/api/dev/token");
+  expect(tokenResp.ok()).toBeTruthy();
+  const tokenJson = await tokenResp.json();
+  const token = tokenJson.access_token as string;
+
+  await page.addInitScript(({ token }) => {
+    localStorage.setItem("worknotes_token", token);
+  }, { token });
+
   await page.addInitScript(() => {
-    const calls = [];
-    const log = (entry) => {
+    const calls: string[] = [];
+    const log = (entry: string) => {
       calls.push(entry);
       // Console logging helps debug Telegram BackButton usage in test runs.
       console.log(`[tg.BackButton] ${entry}`);
     };
     const backButton = {
-      _handler: null,
+      _handler: null as null | (() => void),
       __isMock: true,
       show() {
         log("show");
@@ -25,11 +34,11 @@ test.beforeEach(async ({ page }) => {
       hide() {
         log("hide");
       },
-      onClick(cb) {
+      onClick(cb: () => void) {
         log("onClick");
         this._handler = cb;
       },
-      offClick(cb) {
+      offClick(cb: () => void) {
         log("offClick");
         if (this._handler === cb) this._handler = null;
       },
@@ -38,30 +47,30 @@ test.beforeEach(async ({ page }) => {
     if (!window.Telegram) window.Telegram = {};
     if (!window.Telegram.WebApp) window.Telegram.WebApp = {};
     window.Telegram.WebApp.BackButton = backButton;
-    window.__bbCalls = calls;
+    (window as any).__bbCalls = calls;
   });
 });
 
-test("back from Фото card returns to Home and BackButton show/hide is called", async ({ page }) => {
-  await page.goto("/");
+test("back from photo card returns to Home and BackButton show/hide is called", async ({ page }) => {
+  await page.goto("/#/");
 
-  await page.getByRole("button", { name: /Фото/ }).click();
-  await expect(page.getByRole("heading", { name: "Фото" })).toBeVisible();
+  await page.getByTestId("tile-photo").click();
+  await expect(page).toHaveURL(/#\/box\/photo/);
   await expect.poll(async () => {
-    return await page.evaluate(() => window.__bbCalls || []);
+    return await page.evaluate(() => (window as any).__bbCalls || []);
   }).toContain("show");
 
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("button", { name: /Фото/ })).toBeVisible();
+  await expect(page.getByTestId("tile-photo")).toBeVisible();
 
   await expect.poll(async () => {
-    return await page.evaluate(() => window.__bbCalls || []);
+    return await page.evaluate(() => (window as any).__bbCalls || []);
   }).toContain("hide");
 });
 
 test("direct /box/photo opens and back returns to /", async ({ page }) => {
   await page.goto("/#/box/photo");
-  await expect(page.getByRole("heading", { name: "Фото" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/box\/photo/);
 
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/#\/$/);
