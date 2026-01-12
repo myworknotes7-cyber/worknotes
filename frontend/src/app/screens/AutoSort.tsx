@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ToastUndo from "../components/ToastUndo";
+import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import { applyAutoSort, previewAutoSort, resolveAutoSortApply, undoAutoSort } from "../api/inbox";
 
 type Section = "preview" | "history";
@@ -12,12 +13,7 @@ type PreviewItemRule = {
   domain?: string | null;
 };
 
-type PreviewCandidateRule = {
-  rule_id?: string | null;
-  title?: string | null;
-  match_domain?: string | null;
-  tags?: string[];
-};
+type PreviewCandidateRule = ResolveRule;
 
 type PreviewItem = {
   note_id?: number | null;
@@ -25,6 +21,7 @@ type PreviewItem = {
   primary_domain?: string | null;
   candidates_domains?: string[];
   candidate_rules?: PreviewCandidateRule[];
+  selected_rule_id?: string | number | null;
   matched_rule?: PreviewItemRule | null;
   tags_to_add?: string[];
   confidence?: number;
@@ -52,19 +49,13 @@ type Group = {
   items: PreviewItem[];
 };
 
-type ResolveChoice = {
-  domain: string;
-  ruleId: string;
-  applySystemTags: boolean;
-};
-
 function groupItems(items: PreviewItem[]): Group[] {
   const groups = new Map<string, PreviewItem[]>();
   for (const item of items) {
     const key =
       item.matched_rule?.name ||
       item.primary_domain ||
-      "Без правила";
+      "Р‘РµР· РїСЂР°РІРёР»Р°";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
@@ -84,8 +75,15 @@ export default function AutoSort({ token }: { token: string }) {
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Record<number, true>>({});
-  const [resolveChoices, setResolveChoices] = useState<Record<number, ResolveChoice>>({});
-  const [resolveBusyId, setResolveBusyId] = useState<number | null>(null);
+  const [resolveOpen, setResolveOpen] = useState(false);
+  const [resolveItem, setResolveItem] = useState<PreviewItem | null>(null);
+  const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
+    domain: "",
+    ruleId: "",
+    applySystemTags: true,
+  });
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveLoading, setResolveLoading] = useState(false);
   const [lastRunId, setLastRunId] = useState<string>(() => {
     try {
       return localStorage.getItem("lastAutoSortRunId") ?? "";
@@ -128,9 +126,8 @@ export default function AutoSort({ token }: { token: string }) {
       const res = await previewAutoSort(token, { include_tagged: false });
       setPreview(res as PreviewResponse);
       setSelected({});
-      setResolveChoices({});
     } catch (e: any) {
-      setPreviewError(e?.message ?? "Не удалось загрузить предпросмотр");
+      setPreviewError(e?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ");
     } finally {
       setPreviewBusy(false);
     }
@@ -153,7 +150,7 @@ export default function AutoSort({ token }: { token: string }) {
         apply_needs_review: false,
       });
       const applied = Number(res.applied_count ?? 0);
-      setToastMsg(`Применено к ${applied} заметкам.`);
+      setToastMsg(`РџСЂРёРјРµРЅРµРЅРѕ Рє ${applied} Р·Р°РјРµС‚РєР°Рј.`);
       setToastOpen(true);
       if (res.run_id) syncRunId(res.run_id);
       await loadPreview();
@@ -169,7 +166,7 @@ export default function AutoSort({ token }: { token: string }) {
       const res = await undoAutoSort(token, runId);
       if (runId === lastRunId) syncRunId(null);
       const undone = Number(res.undone_count ?? 0);
-      setToastMsg(`Откат выполнен: ${undone}`);
+      setToastMsg(`РћС‚РєР°С‚ РІС‹РїРѕР»РЅРµРЅ: ${undone}`);
       setToastOpen(true);
     } finally {
       setUndoBusy(false);
@@ -177,112 +174,104 @@ export default function AutoSort({ token }: { token: string }) {
   }
 
   function candidateDomains(item: PreviewItem): string[] {
-    const domains = item.candidates_domains?.length
-      ? item.candidates_domains
-      : item.primary_domain
-        ? [item.primary_domain]
-        : [];
+    const domains = item.candidates_domains ?? [];
     return domains.filter((d): d is string => !!d);
   }
 
-function rulesForDomain(item: PreviewItem, domain: string): PreviewCandidateRule[] {
-  return (item.candidate_rules ?? []).filter((r) => (r.match_domain ?? "") === domain);
-}
-
-function formatDomainOption(item: PreviewItem, domain: string): string {
-  if (item.primary_domain && item.primary_domain === domain) {
-    return `${domain} (основной)`;
+  function rulesForDomain(item: PreviewItem, domain: string): PreviewCandidateRule[] {
+    const rules = item.candidate_rules ?? [];
+    if (!domain) return rules;
+    return rules.filter((rule) => {
+      const matchDomain = (rule.match_domain ?? "").trim();
+      return !matchDomain || matchDomain === domain;
+    });
   }
-  return domain;
-}
 
-function formatRuleLabel(rule: PreviewCandidateRule): string {
-  const title = (rule.title ?? "").trim();
-  const tags = (rule.tags ?? []).filter(Boolean).join(" ");
-  const parts: string[] = [];
-  if (title) parts.push(title);
-  if (tags && tags !== title) parts.push(tags);
-  if (rule.rule_id != null && String(rule.rule_id).trim()) parts.push(`id ${rule.rule_id}`);
-  if (!parts.length && rule.rule_id != null) return `Правило ${rule.rule_id}`;
-  if (!parts.length) return "Правило";
-  return parts.join(" · ");
-}
-
-function formatSelectedRuleText(rule: PreviewCandidateRule | null): string {
-  if (!rule) return "";
-  const title = (rule.title ?? "").trim();
-  const tags = (rule.tags ?? []).filter(Boolean).join(" ");
-  if (title && tags && tags !== title) return `${title} · ${tags}`;
-  if (title) return title;
-  if (tags) return tags;
-  if (rule.rule_id != null) return `Правило ${rule.rule_id}`;
-  return "";
-}
-
-function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-  const domains = candidateDomains(item);
-  const domain = domains[0] ?? "";
-  let ruleId = "";
-    if (item.matched_rule?.rule_id != null) {
-      ruleId = String(item.matched_rule.rule_id);
-    } else {
+  function defaultResolveChoice(item: PreviewItem): ResolveChoice {
+    const domains = candidateDomains(item);
+    const domain = domains[0] ?? "";
+    let ruleId = "";
+    const selectedRuleId = item.selected_rule_id;
+    if (selectedRuleId != null) {
       const available = rulesForDomain(item, domain);
-      if (available.length === 1 && available[0].rule_id != null) {
-        ruleId = String(available[0].rule_id);
+      const selectedId = String(selectedRuleId);
+      if (available.some((rule) => String(rule.rule_id ?? "") === selectedId)) {
+        ruleId = selectedId;
       }
     }
     return { domain, ruleId, applySystemTags: true };
   }
 
-  function getResolveChoice(noteId: number, item: PreviewItem): ResolveChoice {
-    return resolveChoices[noteId] ?? defaultResolveChoice(item);
+  function openResolve(item: PreviewItem) {
+    setResolveItem(item);
+    setResolveChoice(defaultResolveChoice(item));
+    setResolveError(null);
+    setResolveLoading(false);
+    setResolveOpen(true);
   }
 
-  function updateResolveChoice(noteId: number, item: PreviewItem, patch: Partial<ResolveChoice>) {
-    setResolveChoices((prev) => {
-      const current = prev[noteId] ?? defaultResolveChoice(item);
-      const next = { ...current, ...patch };
-      if (patch.domain) {
-        const available = rulesForDomain(item, patch.domain);
-        const hasRule = available.some((r) => String(r.rule_id ?? "") === next.ruleId);
-        if (!hasRule) {
-          next.ruleId =
-            available.length === 1 && available[0].rule_id != null
-              ? String(available[0].rule_id)
-              : "";
-        }
+  function closeResolve() {
+    setResolveOpen(false);
+    setResolveItem(null);
+    setResolveError(null);
+    setResolveLoading(false);
+  }
+
+  function updateResolveChoice(patch: Partial<ResolveChoice>) {
+    setResolveChoice((prev) => {
+      const next = { ...prev, ...patch };
+      if (patch.domain !== undefined && resolveItem) {
+        const available = rulesForDomain(resolveItem, patch.domain);
+        const hasRule = available.some((rule) => String(rule.rule_id ?? "") === next.ruleId);
+        if (!hasRule) next.ruleId = "";
       }
-      return { ...prev, [noteId]: next };
+      return next;
     });
   }
 
-  async function onResolve(item: PreviewItem) {
-    if (!token || resolveBusyId) return;
-    const noteId = item.note_id ?? 0;
+  async function onResolveApply() {
+    if (!token || resolveLoading || !resolveItem) return;
+    const noteId = resolveItem.note_id ?? 0;
     if (!noteId) return;
-    const choice = getResolveChoice(noteId, item);
-    if (!choice.domain) {
-      setPreviewError("Выберите домен для применения");
-      return;
-    }
-    setResolveBusyId(noteId);
-    setPreviewError(null);
+    if (resolveDisabledReason) return;
+    setResolveLoading(true);
+    setResolveError(null);
     try {
       const res = await resolveAutoSortApply(token, {
         note_id: noteId,
-        chosen_domain: choice.domain,
-        chosen_rule_id: choice.ruleId ? choice.ruleId : null,
-        apply_system_tags: choice.applySystemTags,
+        chosen_domain: resolveChoice.domain,
+        chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
+        apply_system_tags: resolveChoice.applySystemTags,
       });
       if (res.run_id) syncRunId(res.run_id);
-      const tags = res.added_tags?.length ? res.added_tags.join(", ") : "Готово";
-      setToastMsg(`Применено: ${tags}`);
+      const addedCount = res.added_tags?.length ?? 0;
+      setToastMsg(`Добавлено ${addedCount} тегов`);
       setToastOpen(true);
+      closeResolve();
       await loadPreview();
     } catch (e: any) {
-      setPreviewError(e?.message ?? "Не удалось применить выбор");
+      setResolveError(e?.detail || e?.message || "Не удалось применить выбор");
     } finally {
-      setResolveBusyId(null);
+      setResolveLoading(false);
+    }
+  }
+
+  const resolveDomains = resolveItem ? candidateDomains(resolveItem) : [];
+  const resolveRules = resolveItem ? rulesForDomain(resolveItem, resolveChoice.domain) : [];
+  const resolveNoteId = resolveItem?.note_id ?? null;
+  let resolveDisabledReason: string | null = null;
+  if (resolveOpen && resolveItem) {
+    if (!resolveNoteId) {
+      resolveDisabledReason = "Невозможно разрулить: нет идентификатора заметки.";
+    } else if (!resolveDomains.length) {
+      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список доменов. Обновите предпросмотр.";
+    } else if (!resolveChoice.domain) {
+      resolveDisabledReason = "Выберите домен.";
+    } else if (
+      resolveItem.conflict_reason === "MULTI_RULE" &&
+      !(resolveItem.candidate_rules ?? []).length
+    ) {
+      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список правил. Обновите предпросмотр.";
     }
   }
 
@@ -293,19 +282,19 @@ function defaultResolveChoice(item: PreviewItem): ResolveChoice {
   const grouped = useMemo(() => groupItems(preview?.items ?? []), [preview]);
 
   return (
-    <AppShell title="Авторазбор" back backFallback="/">
+    <AppShell title="РђРІС‚РѕСЂР°Р·Р±РѕСЂ" back backFallback="/">
       <div className="row">
         <button
           className={`btn ${section === "preview" ? "btnPrimary" : ""}`}
           onClick={() => setSection("preview")}
         >
-          Предпросмотр
+          РџСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ
         </button>
         <button
           className={`btn ${section === "history" ? "btnPrimary" : ""}`}
           onClick={() => setSection("history")}
         >
-          История
+          РСЃС‚РѕСЂРёСЏ
         </button>
       </div>
 
@@ -313,27 +302,27 @@ function defaultResolveChoice(item: PreviewItem): ResolveChoice {
         <div className="card" style={{ padding: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
             <div>
-              <div style={{ fontWeight: 800 }}>Предпросмотр</div>
+              <div style={{ fontWeight: 800 }}>РџСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ</div>
               {preview?.summary ? (
                 <div className="small" style={{ marginTop: 6 }}>
-                  Готово: {preview.summary.ready}, нужна проверка: {preview.summary.needs_review}, без изменений: {preview.summary.no_changes}
+                  Р“РѕС‚РѕРІРѕ: {preview.summary.ready}, РЅСѓР¶РЅР° РїСЂРѕРІРµСЂРєР°: {preview.summary.needs_review}, Р±РµР· РёР·РјРµРЅРµРЅРёР№: {preview.summary.no_changes}
                 </div>
               ) : null}
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn" onClick={() => onApply(selectedIds)} disabled={!selectedIds.length || applyBusy}>
-                Применить выбранное
+                РџСЂРёРјРµРЅРёС‚СЊ РІС‹Р±СЂР°РЅРЅРѕРµ
               </button>
               <button className="btn btnPrimary" onClick={() => onApply()} disabled={applyBusy || !preview?.items?.length}>
-                Применить все
+                РџСЂРёРјРµРЅРёС‚СЊ РІСЃРµ
               </button>
             </div>
           </div>
 
-          {previewBusy ? <div className="small" style={{ marginTop: 10 }}>Загрузка...</div> : null}
+          {previewBusy ? <div className="small" style={{ marginTop: 10 }}>Р—Р°РіСЂСѓР·РєР°...</div> : null}
           {previewError ? <div className="small" style={{ marginTop: 10, color: "#b00" }}>{previewError}</div> : null}
           {!previewBusy && !previewError && !preview?.items?.length ? (
-            <div className="small" style={{ marginTop: 10 }}>Нечего применять.</div>
+            <div className="small" style={{ marginTop: 10 }}>РќРµС‡РµРіРѕ РїСЂРёРјРµРЅСЏС‚СЊ.</div>
           ) : null}
 
           <div className="col" style={{ marginTop: 12 }}>
@@ -344,20 +333,13 @@ function defaultResolveChoice(item: PreviewItem): ResolveChoice {
                   {group.items.map((item) => {
                     const noteId = item.note_id ?? 0;
                     const checked = !!selected[noteId];
-                    const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "—";
+                    const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "вЂ”";
                     const url = item.detected_urls?.[0] ?? "";
                     const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
                     const conflictReason = item.conflict_reason;
                     const explanations = item.explanations ?? [];
                     const showDiagnostics = Boolean(confidenceValue || conflictReason || explanations.length);
-                    const domains = candidateDomains(item);
-                    const choice = noteId ? getResolveChoice(noteId, item) : null;
-                    const availableRules = choice ? rulesForDomain(item, choice.domain) : [];
-                    const selectedRule = choice
-                      ? availableRules.find((r) => String(r.rule_id ?? "") === choice.ruleId) ?? null
-                      : null;
-                    const selectedRuleText = formatSelectedRuleText(selectedRule);
-                    const canResolve = !!choice?.domain && !resolveBusyId;
+                    const shouldResolve = item.needs_review || item.conflict_reason != null;
                     return (
                       <label key={noteId} className="row" style={{ alignItems: "center" }}>
                         <input
@@ -372,73 +354,24 @@ function defaultResolveChoice(item: PreviewItem): ResolveChoice {
                         />
                         <div>
                           <div>
-                            <b>#{noteId}</b> {item.primary_domain ? `· ${item.primary_domain}` : ""}
+                            <b>#{noteId}</b> {item.primary_domain ? `В· ${item.primary_domain}` : ""}
                           </div>
-                          <div className="small">Теги: {tags}</div>
+                          <div className="small">РўРµРіРё: {tags}</div>
                           {url ? <div className="small muted">{url}</div> : null}
                           {item.needs_review ? (
-                            <div className="small" style={{ color: "#b85b00" }}>нужна проверка</div>
+                            <div className="small" style={{ color: "#b85b00" }}>РЅСѓР¶РЅР° РїСЂРѕРІРµСЂРєР°</div>
                           ) : null}
-                          {item.needs_review && choice ? (
-                            <div className="small" style={{ marginTop: 6 }}>
-                              <div className="muted">Выберите домен и правило</div>
-                              <div className="row" style={{ gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-                                <select
-                                  value={choice.domain}
-                                  onChange={(e) =>
-                                    updateResolveChoice(noteId, item, { domain: e.target.value })
-                                  }
-                                  disabled={resolveBusyId === noteId}
-                                >
-                                  {domains.map((d) => (
-                                    <option key={d} value={d}>{formatDomainOption(item, d)}</option>
-                                  ))}
-                                </select>
-                                <select
-                                  value={choice.ruleId}
-                                  onChange={(e) =>
-                                    updateResolveChoice(noteId, item, { ruleId: e.target.value })
-                                  }
-                                  disabled={resolveBusyId === noteId}
-                                >
-                                  <option value="">Без правила (только системные)</option>
-                                  {availableRules.map((r) => {
-                                    const value = String(r.rule_id ?? "");
-                                    return (
-                                      <option key={`${value}-${r.match_domain ?? ""}`} value={value}>
-                                        {formatRuleLabel(r)}
-                                      </option>
-                                    );
-                                  })}
-                                </select>
-                                <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                                  <input
-                                    type="checkbox"
-                                    checked={choice.applySystemTags}
-                                    onChange={(e) =>
-                                      updateResolveChoice(noteId, item, { applySystemTags: e.target.checked })
-                                    }
-                                    disabled={resolveBusyId === noteId}
-                                  />
-                                  системные теги
-                                </label>
-                              </div>
-                              <div className="muted" style={{ marginTop: 6 }}>
-                                {selectedRuleText
-                                  ? `Доменное правило: ${selectedRuleText}`
-                                  : "Доменное правило: не выбрано"}
-                                {choice.applySystemTags ? " · системные теги включены" : " · системные теги выключены"}
-                              </div>
+                          {shouldResolve ? (
+                            <div style={{ marginTop: 6 }}>
                               <button
                                 className="btn"
                                 onClick={(e) => {
                                   e.preventDefault();
-                                  void onResolve(item);
+                                  e.stopPropagation();
+                                  openResolve(item);
                                 }}
-                                disabled={!canResolve || resolveBusyId === noteId}
-                                style={{ marginTop: 6 }}
                               >
-                                {resolveBusyId === noteId ? "Применяю..." : "Применить выбор"}
+                                Разрулить
                               </button>
                             </div>
                           ) : null}
@@ -462,15 +395,30 @@ function defaultResolveChoice(item: PreviewItem): ResolveChoice {
         </div>
       ) : (
         <div className="card" style={{ padding: 14 }}>
-          <div style={{ fontWeight: 800 }}>История</div>
+          <div style={{ fontWeight: 800 }}>РСЃС‚РѕСЂРёСЏ</div>
           <div className="small" style={{ marginTop: 6 }}>
-            {runId ? `Последний запуск: ${runId}` : "Последний запуск: —"}
+            {runId ? `РџРѕСЃР»РµРґРЅРёР№ Р·Р°РїСѓСЃРє: ${runId}` : "РџРѕСЃР»РµРґРЅРёР№ Р·Р°РїСѓСЃРє: вЂ”"}
           </div>
           <button className="btn btnPrimary" onClick={onUndo} disabled={!runId || undoBusy || !token} style={{ marginTop: 10 }}>
-            Откатить последний запуск
+            РћС‚РєР°С‚РёС‚СЊ РїРѕСЃР»РµРґРЅРёР№ Р·Р°РїСѓСЃРє
           </button>
         </div>
       )}
+
+      <ResolveModal
+        open={resolveOpen}
+        noteId={resolveNoteId}
+        domains={resolveDomains}
+        rules={resolveRules}
+        primaryDomain={resolveItem?.primary_domain}
+        choice={resolveChoice}
+        busy={resolveLoading}
+        error={resolveError}
+        applyDisabledReason={resolveDisabledReason}
+        onClose={closeResolve}
+        onApply={onResolveApply}
+        onChange={updateResolveChoice}
+      />
 
       <ToastUndo
         open={toastOpen}
@@ -480,3 +428,4 @@ function defaultResolveChoice(item: PreviewItem): ResolveChoice {
     </AppShell>
   );
 }
+

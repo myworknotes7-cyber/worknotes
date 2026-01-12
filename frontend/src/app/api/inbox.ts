@@ -39,6 +39,7 @@ export type AutoSortPreviewResponse = {
       match_domain?: string | null;
       tags?: string[];
     }>;
+    selected_rule_id?: string | number | null;
     matched_rule?: { rule_id?: number | null; name?: string | null; domain?: string | null } | null;
     tags_to_add?: string[];
     confidence?: number;

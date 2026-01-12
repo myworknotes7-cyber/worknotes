@@ -75,12 +75,11 @@ function resolveChoice(item: PreviewItem) {
 
   expect(noteId).toBeTruthy();
   expect(chosenDomain).toBeTruthy();
-  expect(chosenRuleId).toBeTruthy();
 
   return {
     noteId: Number(noteId),
     chosenDomain: String(chosenDomain),
-    chosenRuleId: String(chosenRuleId),
+    chosenRuleId: chosenRuleId != null ? String(chosenRuleId) : null,
   };
 }
 
@@ -102,29 +101,23 @@ test("resolve_apply updates preview and undo restores tags", async ({ page, requ
   const card = page.locator("label", { hasText: `#${noteId}` });
   await expect(card).toBeVisible();
 
-  const resolveResp = await request.post("/api/inbox/auto_sort/resolve_apply", {
-    headers,
-    data: {
-      note_id: noteId,
-      chosen_domain: chosenDomain,
-      chosen_rule_id: chosenRuleId,
-      apply_system_tags: true,
-    },
-  });
-  const resolveStatus = resolveResp.status();
-  const resolveBody = await resolveResp.text();
-  console.log(`[resolve] resolve_apply status=${resolveStatus} body=${resolveBody}`);
-  expect(resolveResp.ok()).toBeTruthy();
-  const resolveJson = JSON.parse(resolveBody);
-  const addedTags = (resolveJson.added_tags ?? []) as string[];
-  expect(resolveJson.run_id).toBeTruthy();
-  expect(addedTags.length).toBeGreaterThan(0);
+  await card.getByRole("button", { name: "Разрулить" }).click();
+  await expect(page.getByText("Основной домен")).toBeVisible();
+  await page.getByLabel("Основной домен").selectOption(chosenDomain);
+  if (chosenRuleId) {
+    await page.getByLabel("Правило").selectOption(chosenRuleId);
+  }
 
   const previewWait1 = page.waitForResponse(
     (resp) => resp.url().includes("/api/inbox/auto_sort/preview") && resp.status() === 200
   );
-  await page.reload();
+  await page.getByRole("button", { name: "Применить выбор" }).click();
   await previewWait1;
+  const toast = page.locator(".toast");
+  await expect(toast).toBeVisible();
+  await expect(toast).toContainText(/Добавлено \d+ тегов/);
+  await expect(page.locator(".sheet")).toHaveCount(0);
+
   await expect(card).toHaveCount(0);
 
   const undoResp = await request.post("/api/inbox/auto_sort/undo", { headers, data: {} });
