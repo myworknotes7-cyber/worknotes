@@ -1,11 +1,11 @@
-import re
+﻿import re
 from datetime import date, datetime, time, timedelta
-from sqlalchemy import select, func, delete, update, or_, cast, String, text
+from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column
 from sqlalchemy.orm import selectinload
 
 from worknotes.db.models import Note, Tag, DomainRule
 from worknotes.db.session import SessionLocal
-from worknotes.schemas import UserRules, AutoSortStats, BoxesSummary, NotesPage
+from worknotes.schemas import UserRules, BoxesSummary, NotesPage
 from worknotes.services.user_service import get_user_rules
 from worknotes.services.domain_service import match_rule
 
@@ -315,45 +315,6 @@ async def delete_all_user_data(user_id: int) -> int:
         await s.commit()
         return cnt
 
-async def auto_sort_inbox(user_id: int) -> AutoSortStats:
-    stats = AutoSortStats(total=0)
-    rules_dict = await get_user_rules(user_id)
-    rules = UserRules(**rules_dict)
-
-    async with SessionLocal() as s:
-        res = await s.execute(
-            select(Note)
-            .options(selectinload(Note.tags))
-            .where(
-                Note.user_id == user_id,
-                _active_filter(),
-                ~Note.tags.any(),
-            )
-            .order_by(Note.created_at.asc())
-        )
-        notes = list(res.scalars().all())
-        stats.total = len(notes)
-
-        for note in notes:
-            sys_tag = None
-            if note.type == "video" and rules.auto_video:
-                sys_tag = SYSTEM_TAGS["video"]; stats.video += 1
-            elif note.type in {"audio","voice"} and rules.auto_audio:
-                sys_tag = SYSTEM_TAGS["audio"]; stats.audio += 1
-            elif note.type == "photo" and rules.auto_photo:
-                sys_tag = SYSTEM_TAGS["photo"]; stats.photo += 1
-            elif note.type == "document" and rules.auto_document:
-                sys_tag = SYSTEM_TAGS["document"]; stats.document += 1
-            elif note.type == "link" and rules.auto_link_files and _url_endswith(note.text, rules.link_file_exts):
-                sys_tag = SYSTEM_TAGS["linkfile"]; stats.linkfile += 1
-
-            if sys_tag:
-                tag = await _get_or_create_tag(s, user_id, sys_tag)
-                note.tags.append(tag)
-
-        await s.commit()
-    return stats
-
 import asyncio
 
 def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: str | None = None):
@@ -526,79 +487,76 @@ async def list_notes_filtered(
     domain_list = [d.lower() for d in _split_csv(domains)]
     q_raw = (q or "").strip()
 
-    async with SessionLocal() as s:
-        # -----------------------------
-        # Build base filters (without q)
-        # -----------------------------
-        base = select(Note).options(selectinload(Note.tags)).where(Note.user_id == user_id)
+    filters: list = [Note.user_id == user_id]
 
-        # status mapping (priority)
-        if status_l:
-            if status_l in ("all",):
-                # Global scope: do not constrain by Note.status and do not apply "inbox" rules.
-                pass
-            elif status_l == "inbox":
-                base = base.where(Note.status == "active", ~Note.tags.any())
-            elif status_l in ("active", "archived", "deleted"):
-                base = base.where(Note.status == status_l)
-            else:
-                raise ValueError("invalid status")
+    # status mapping (priority)
+    if status_l:
+        if status_l in ("all",):
+            # Global scope: do not constrain by Note.status and do not apply "inbox" rules.
+            pass
+        elif status_l == "inbox":
+            filters.extend([Note.status == "active", ~Note.tags.any()])
+        elif status_l in ("active", "archived", "deleted"):
+            filters.append(Note.status == status_l)
         else:
-            # box mapping (legacy)
-            if box_l in ("all",):
-                # Global scope for /box/all
-                pass
-            elif box_l in ("inbox", "active"):
-                base = base.where(Note.status == "active", ~Note.tags.any())
-            elif box_l in SYSTEM_TAGS:
-                tag_name_sys = SYSTEM_TAGS[box_l]
-                base = base.where(Note.status == "active", Note.tags.any(Tag.name == tag_name_sys))
-            elif box_l == "archived":
-                base = base.where(Note.status == "archived")
-            elif box_l == "deleted":
-                base = base.where(Note.status == "deleted")
-            else:
-                base = base.where(Note.status == "active", ~Note.tags.any())
+            raise ValueError("invalid status")
+    else:
+        # box mapping (legacy)
+        if box_l in ("all",):
+            # Global scope for /box/all
+            pass
+        elif box_l in ("inbox", "active"):
+            filters.extend([Note.status == "active", ~Note.tags.any()])
+        elif box_l in SYSTEM_TAGS:
+            tag_name_sys = SYSTEM_TAGS[box_l]
+            filters.extend([Note.status == "active", Note.tags.any(Tag.name == tag_name_sys)])
+        elif box_l == "archived":
+            filters.append(Note.status == "archived")
+        elif box_l == "deleted":
+            filters.append(Note.status == "deleted")
+        else:
+            filters.extend([Note.status == "active", ~Note.tags.any()])
 
-        # tags filter (ANY)
-        if tag_names:
-            base = base.where(or_(*[Note.tags.any(Tag.name == t) for t in tag_names]))
+    # tags filter (ANY)
+    if tag_names:
+        filters.append(or_(*[Note.tags.any(Tag.name == t) for t in tag_names]))
 
-        # domains filter (substring match in text)
-        if domain_list:
-            conds = []
-            for d in domain_list:
-                like = f"%{d}%"
-                conds.append(func.lower(Note.text).like(like))
-            base = base.where(or_(*conds))
+    # domains filter (substring match in text)
+    if domain_list:
+        conds = []
+        for d in domain_list:
+            like = f"%{d}%"
+            conds.append(func.lower(Note.text).like(like))
+        filters.append(or_(*conds))
 
-        # date range
-        if created_from is not None:
-            base = base.where(Note.created_at >= _date_from(created_from))
-        if created_to is not None:
-            base = base.where(Note.created_at < _date_to_exclusive(created_to))
+    # date range
+    if created_from is not None:
+        filters.append(Note.created_at >= _date_from(created_from))
+    if created_to is not None:
+        filters.append(Note.created_at < _date_to_exclusive(created_to))
 
-        # pinned filter (robust for sqlite: bool/int/text)
-        if pinned is not None:
-            v = func.lower(cast(Note.is_pinned, String))
-            if pinned:
-                base = base.where(
-                    or_(
-                        Note.is_pinned.is_(True),
-                        Note.is_pinned == 1,
-                        v.in_(["true", "1", "t", "yes", "y", "on"]),
-                    )
+    # pinned filter (robust for sqlite: bool/int/text)
+    if pinned is not None:
+        v = func.lower(cast(Note.is_pinned, String))
+        if pinned:
+            filters.append(
+                or_(
+                    Note.is_pinned.is_(True),
+                    Note.is_pinned == 1,
+                    v.in_(["true", "1", "t", "yes", "y", "on"]),
                 )
-            else:
-                base = base.where(
-                    or_(
-                        Note.is_pinned.is_(False),
-                        Note.is_pinned == 0,
-                        Note.is_pinned.is_(None),
-                        v.in_(["false", "0", "f", "no", "n", "off", ""]),
-                    )
+            )
+        else:
+            filters.append(
+                or_(
+                    Note.is_pinned.is_(False),
+                    Note.is_pinned == 0,
+                    Note.is_pinned.is_(None),
+                    v.in_(["false", "0", "f", "no", "n", "off", ""]),
                 )
+            )
 
+    async with SessionLocal() as s:
         # ---------------------------------
         # q-search: FTS5 MATCH + bm25
         # ---------------------------------
@@ -606,56 +564,31 @@ async def list_notes_filtered(
             match_q = build_fts5_match_query(q_raw)
             if match_q:
                 try:
-                    # We implement FTS via raw SQL to keep stable ordering by bm25,
-                    # then load Note objects in a second step (preserving order).
-                    where_sql: list[str] = ["n.user_id = :user_id", "f MATCH :match_q"]
-                    params: dict = {"user_id": user_id, "match_q": match_q, "limit": limit, "offset": offset}
+                    fts = table("notes_fts", column("rowid"))
+                    fts_match = text("notes_fts MATCH :match_q")
 
-                    # Apply the same scope as 'base' did (status/box/tag/domains/date/pinned) using SQL equivalents.
-                    # For correctness, reuse the ORM-filtered candidate set by selecting IDs from base.
-                    base_ids_stmt = base.with_only_columns(Note.id).order_by(None)
-                    base_ids = (await s.execute(base_ids_stmt)).scalars().all()
-                    if not base_ids:
+                    count_stmt = (
+                        select(func.count())
+                        .select_from(Note)
+                        .join(fts, fts.c.rowid == Note.id)
+                        .where(*filters)
+                        .where(fts_match)
+                    )
+                    total = int((await s.execute(count_stmt, {"match_q": match_q})).scalar_one())
+                    if not total:
                         return NotesPage(items=[], total=0, offset=offset, limit=limit)
 
-                    # Chunk IDs to avoid SQLite parameter limits (999 by default).
-                    # We take the first few thousand safely; for MVP this is sufficient.
-                    # If you expect massive datasets, we'll switch to a temp table.
-                    MAX_IDS = 900
-                    base_ids = list(base_ids)
-                    # Count must respect all ids; do it in chunks.
-                    total = 0
-                    ordered_ids: list[int] = []
-
-                    for i in range(0, len(base_ids), MAX_IDS):
-                        chunk = base_ids[i:i + MAX_IDS]
-                        id_params = {f"id_{i + j}": int(v) for j, v in enumerate(chunk)}
-                        in_list = ", ".join([f":id_{i + j}" for j in range(len(chunk))])
-
-                        count_stmt = text(
-                            f"""SELECT count(*) AS cnt
-                            FROM notes n
-                            JOIN notes_fts f ON f.rowid = n.id
-                            WHERE n.id IN ({in_list}) AND n.user_id = :user_id AND f MATCH :match_q
-                            """
-                        )
-                        total += int((await s.execute(count_stmt, {**params, **id_params})).scalar_one())
-
-                        # Only collect ordered ids from the chunk range that intersects requested page.
-                        # For MVP: we collect full ordered ids for each chunk and paginate after merge.
-                        ids_stmt = text(
-                            f"""SELECT n.id
-                            FROM notes n
-                            JOIN notes_fts f ON f.rowid = n.id
-                            WHERE n.id IN ({in_list}) AND n.user_id = :user_id AND f MATCH :match_q
-                            ORDER BY bm25(f) ASC, n.created_at DESC, n.id DESC
-                            """
-                        )
-                        rows = (await s.execute(ids_stmt, {**params, **id_params})).all()
-                        ordered_ids.extend([int(r[0]) for r in rows])
-
-                    # Global pagination on merged ordered ids
-                    page_ids = ordered_ids[offset: offset + limit]
+                    ids_stmt = (
+                        select(Note.id)
+                        .select_from(Note)
+                        .join(fts, fts.c.rowid == Note.id)
+                        .where(*filters)
+                        .where(fts_match)
+                        .order_by(func.bm25(fts), Note.created_at.desc(), Note.id.desc())
+                        .limit(limit)
+                        .offset(offset)
+                    )
+                    page_ids = list((await s.execute(ids_stmt, {"match_q": match_q})).scalars().all())
                     if not page_ids:
                         return NotesPage(items=[], total=total, offset=offset, limit=limit)
 
@@ -670,12 +603,13 @@ async def list_notes_filtered(
                     return NotesPage(items=[note_to_out(n) for n in ordered_notes], total=total, offset=offset, limit=limit)
 
                 except Exception:
-                    # FTS missing or query failed — fallback to substring search (legacy)
+                    # FTS missing or query failed - fallback to substring search (legacy)
                     q_l = q_raw.lower()
                     like = f"%{q_l}%"
-                    base = base.where(func.lower(Note.text).like(like))
+                    filters.append(func.lower(Note.text).like(like))
 
         # Default branch (no q or fallback)
+        base = select(Note).options(selectinload(Note.tags)).where(*filters)
         q_stmt = base.order_by(Note.created_at.desc())
 
         total = int((await s.execute(select(func.count()).select_from(q_stmt.subquery()))).scalar_one())

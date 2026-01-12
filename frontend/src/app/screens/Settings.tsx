@@ -1,4 +1,4 @@
-import AppShell from "../components/AppShell";
+﻿import AppShell from "../components/AppShell";
 import { deleteAll, purgeDeleted } from "../api/notes";
 import { getRules, setRules, UserRules } from "../api/rules";
 import {
@@ -488,16 +488,16 @@ export default function Settings(props: { token: string }) {
         ) : null}
 
         <button className="btn" onClick={() => setConfirm(true)}>
-          Удалить все данные
+          Удалить все заметки
         </button>
 
-        <div className="small">Поиск по заметкам — следующий шаг.</div>
+        <div className="small">Удаляет все заметки и теги. Правила доменов, авторазбор и подписка/биллинг не трогаются.</div>
       </div>
 
       <ConfirmSheet
         open={confirm}
-        title="Удалить все данные?"
-        confirmText="Удалить"
+        title="Удалить все заметки?"
+        confirmText="Удалить заметки"
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           await deleteAll(props.token);
