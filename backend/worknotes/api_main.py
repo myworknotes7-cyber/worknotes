@@ -11,7 +11,9 @@ from worknotes.schemas import (
     AuthResponse, InboxNextResponse, InboxCountResponse,
     NoteOut,
     TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse,
-    UserRules, AutoSortStats, BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
+    UserRules, AutoSortStats, AutoSortPreviewBody, AutoSortPreviewResponse, AutoSortApplyBody, AutoSortApplyResponse,
+    AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
+    BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
     DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
@@ -29,10 +31,11 @@ from worknotes.services.note_service import (
     replace_note_tags,
     toggle_pin, archive_note, unarchive_note, delete_note, restore_note, purge_deleted,
     note_to_out, delete_all_user_data,
-    auto_sort_inbox, boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, list_notes_filtered
+    boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, list_notes_filtered
 )
 
 from worknotes.services.note_service import replace_note_tags
+from worknotes.services.autosort_service import create_autosort_plan, apply_autosort_plan, undo_autosort_run, quick_apply_autosort
 
 import re
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
@@ -330,9 +333,38 @@ async def api_inbox_next(exclude: str | None = None, user_id: int = Depends(curr
         return InboxNextResponse(note=note_to_out(note, suggested_tag=suggested_tag, suggested_domain=suggested_domain), remaining_count=remaining)
     return InboxNextResponse(note=None, remaining_count=remaining)
 
-@app.post("/api/inbox/auto_sort", response_model=AutoSortStats)
+@app.post("/api/inbox/auto_sort/preview", response_model=AutoSortPreviewResponse)
+async def api_inbox_auto_sort_preview(
+    body: AutoSortPreviewBody | None = None,
+    user_id: int = Depends(current_user_id),
+):
+    payload = body or AutoSortPreviewBody()
+    return await create_autosort_plan(user_id, payload.include_tagged, payload.limit)
+
+
+@app.post("/api/inbox/auto_sort/apply", response_model=AutoSortApplyResponse)
+async def api_inbox_auto_sort_apply(
+    body: AutoSortApplyBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        return await apply_autosort_plan(user_id, body.plan_id, body.note_ids, body.apply_needs_review)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.post("/api/inbox/auto_sort/undo", response_model=AutoSortUndoResponse)
+async def api_inbox_auto_sort_undo(
+    body: AutoSortUndoBody | None = None,
+    user_id: int = Depends(current_user_id),
+):
+    payload = body or AutoSortUndoBody()
+    return await undo_autosort_run(user_id, payload.run_id)
+
+
+@app.post("/api/inbox/auto_sort", response_model=AutoSortQuickApplyResponse)
 async def api_inbox_auto_sort(user_id: int = Depends(current_user_id)):
-    return await auto_sort_inbox(user_id)
+    return await quick_apply_autosort(user_id)
 
 
 # --- Manual inbox flow: list + patch tags ---

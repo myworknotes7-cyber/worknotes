@@ -25,7 +25,7 @@ async def test_manual_tagging_moves_note_out_of_inbox(client):
     resp = await client.post("/api/dev/seed?reset=1", headers=headers)
     assert resp.status_code == 200
 
-    # Auto-sort should consume 10 autosort-able items, leaving 12 manual inbox items
+    # Auto-sort should consume autosort items + domain-rule links, leaving 8 manual inbox items
     resp = await client.post("/api/inbox/auto_sort", headers=headers)
     assert resp.status_code == 200
 
@@ -33,8 +33,8 @@ async def test_manual_tagging_moves_note_out_of_inbox(client):
     resp = await client.get("/api/notes?box=inbox&page=1&page_size=50", headers=headers)
     assert resp.status_code == 200
     data = resp.json()
-    assert data["total"] == 12
-    assert len(data["items"]) == 12
+    assert data["total"] == 8
+    assert len(data["items"]) == 8
 
     note_id = data["items"][0]["id"]
 
@@ -56,5 +56,5 @@ async def test_manual_tagging_moves_note_out_of_inbox(client):
     resp = await client.get("/api/notes?box=inbox&page=1&page_size=50", headers=headers)
     assert resp.status_code == 200
     data2 = resp.json()
-    assert data2["total"] == 11
+    assert data2["total"] == 7
     assert all(item["id"] != note_id for item in data2["items"])

@@ -80,6 +80,70 @@ class AutoSortStats(BaseModel):
     document: int = 0
     linkfile: int = 0
 
+
+class AutoSortPlanItemRule(BaseModel):
+    rule_id: Optional[int] = None
+    name: Optional[str] = None
+    domain: Optional[str] = None
+
+
+class AutoSortPlanItem(BaseModel):
+    note_id: Optional[int] = None
+    detected_urls: Optional[list[str]] = None
+    primary_domain: Optional[str] = None
+    matched_rule: Optional[AutoSortPlanItemRule] = None
+    tags_to_add: list[str] = Field(default_factory=list)
+    needs_review: bool = False
+    reason: str = ""
+
+
+class AutoSortPreviewSummary(BaseModel):
+    ready: int
+    needs_review: int
+    no_changes: int
+    by_rule: dict[str, int] = Field(default_factory=dict)
+
+
+class AutoSortPreviewBody(BaseModel):
+    include_tagged: bool = False
+    limit: Optional[int] = None
+
+
+class AutoSortPreviewResponse(BaseModel):
+    plan_id: str
+    created_at: str
+    items: list[AutoSortPlanItem]
+    summary: AutoSortPreviewSummary
+
+
+class AutoSortApplyBody(BaseModel):
+    plan_id: str
+    note_ids: Optional[list[int]] = None
+    apply_needs_review: bool = False
+
+
+class AutoSortApplyResponse(BaseModel):
+    run_id: str
+    applied_count: int
+    skipped_count: int
+    by_rule: dict[str, int] = Field(default_factory=dict)
+    by_tag: dict[str, int] = Field(default_factory=dict)
+
+
+class AutoSortUndoBody(BaseModel):
+    run_id: Optional[str] = None
+
+
+class AutoSortUndoResponse(BaseModel):
+    undone_count: int
+    by_tag: dict[str, int] = Field(default_factory=dict)
+
+
+class AutoSortQuickApplyResponse(AutoSortStats):
+    run_id: Optional[str] = None
+    applied_count: int = 0
+    skipped_count: int = 0
+
 class BoxesSummary(BaseModel):
     inbox: int
     video: int
