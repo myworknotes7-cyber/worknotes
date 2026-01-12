@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { devSeed } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
@@ -42,11 +43,7 @@ test("seed and autosort update Home counters", async ({ page, request }) => {
   await page.goto("/#/");
   await expect(page.getByTestId("tile-inbox")).toBeVisible();
 
-  const seedResp = await request.post("/api/dev/seed?reset=1", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  console.log(`[seed] dev/seed status=${seedResp.status()}`);
-  expect(seedResp.ok()).toBeTruthy();
+  await devSeed(request, token, { reset: true, label: "seed" });
 
   await page.reload();
   await expect(page.getByTestId("tile-inbox")).toBeVisible();

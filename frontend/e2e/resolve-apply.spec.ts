@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { devSeed } from "./helpers/dev-seed";
 
 type PreviewItem = {
   note_id?: number | null;
@@ -48,11 +49,7 @@ async function authAndSeed(page, request) {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  const seedResp = await request.post("/api/dev/seed?dataset=NR-001&reset=1", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  console.log(`[resolve] dev/seed status=${seedResp.status()}`);
-  expect(seedResp.ok()).toBeTruthy();
+  await devSeed(request, token, { dataset: "NR-001", reset: true, label: "resolve" });
 
   return token;
 }

@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $repo = Split-Path -Parent $PSScriptRoot
-$frontend = Join-Path $repo "frontend"
+$frontend = $repo
 
 Write-Host "Starting frontend..." -ForegroundColor Cyan
 Set-Location $frontend

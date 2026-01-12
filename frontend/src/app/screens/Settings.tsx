@@ -1,5 +1,6 @@
 ﻿import AppShell from "../components/AppShell";
 import { deleteAll, purgeDeleted } from "../api/notes";
+import { invalidateSummaryCache } from "../api/boxes";
 import { getRules, setRules, UserRules } from "../api/rules";
 import {
   listDomainRules,
@@ -7,6 +8,7 @@ import {
   deleteDomainRule,
   updateDomainRule,
   DomainRule,
+  invalidatePinnedDomainsCache,
 } from "../api/domains";
 import {
   getSubscription,
@@ -113,7 +115,7 @@ export default function Settings(props: { token: string }) {
         </button>
       }
     >
-      <div className="col">
+      <div className="col" aria-hidden={confirm}>
         <div className="card" style={{ padding: 14 }}>
           <div style={{ fontWeight: 800 }}>Подписка Pro</div>
           <div className="small" style={{ marginTop: 6 }}>
@@ -431,6 +433,8 @@ export default function Settings(props: { token: string }) {
             className="btn"
             onClick={async () => {
               const res = await purgeDeleted(props.token);
+              invalidateSummaryCache();
+              invalidatePinnedDomainsCache();
               setPurged(`Очищено: ${res.purged}`);
               setTimeout(() => setPurged(""), 1600);
             }}
@@ -487,20 +491,24 @@ export default function Settings(props: { token: string }) {
           </div>
         ) : null}
 
-        <button className="btn" onClick={() => setConfirm(true)}>
-          Удалить все заметки
+        <button className="btn" onClick={() => setConfirm(true)} hidden={confirm}>
+          Удалить все данные
         </button>
 
-        <div className="small">Удаляет все заметки и теги. Правила доменов, авторазбор и подписка/биллинг не трогаются.</div>
+        <div className="small" hidden={confirm}>
+          Удаляет все заметки и теги. Правила доменов, авторазбор и подписка/биллинг не трогаются.
+        </div>
       </div>
 
       <ConfirmSheet
         open={confirm}
-        title="Удалить все заметки?"
-        confirmText="Удалить заметки"
+        title="Удалить все данные?"
+        confirmText="Удалить"
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           await deleteAll(props.token);
+          invalidateSummaryCache();
+          invalidatePinnedDomainsCache();
           setConfirm(false);
           nav("/");
         }}

@@ -15,7 +15,7 @@ $existing = netstat -ano | Select-String ":$Port\s"
 if ($existing) {
   Write-Host "Port $Port already in use. Output:" -ForegroundColor Yellow
   $existing | ForEach-Object { $_.Line } | Write-Host
-  throw "Choose another port: .\scripts\start-test-chrome.ps1 -Port 9224"
+  throw "Choose another port: .\run-dev.ps1 test-chrome -ChromePort 9224"
 }
 
 Start-Process -FilePath $chrome -ArgumentList @(

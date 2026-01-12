@@ -22,6 +22,10 @@ let pinnedCache: { value?: PinnedDomainFolder[]; ts: number; token?: string; inf
   ts: 0,
 };
 
+export function invalidatePinnedDomainsCache() {
+  pinnedCache = { ts: 0 };
+}
+
 export async function listDomainRules(token: string) {
   return http<DomainRule[]>(`/api/me/domain_rules`, {}, token);
 }

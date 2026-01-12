@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { devSeed } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
@@ -30,10 +31,7 @@ async function authAndSeed(page, request) {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  const seedResp = await request.post("/api/dev/seed?reset=1", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(seedResp.ok()).toBeTruthy();
+  await devSeed(request, token, { reset: true, label: "home" });
 
   await page.goto("/#/");
   await expect(page.getByTestId("tile-inbox")).toBeVisible();

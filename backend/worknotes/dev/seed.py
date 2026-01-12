@@ -342,10 +342,12 @@ async def seed_user(user_id: int, reset: bool = False, dataset: str | None = Non
             ("document", "Spec draft 2"),
             ("link", "https://example.com/autosort.pdf"),
             ("link", "https://example.com/autosort.zip"),
+            # Needs-review seed: two domains with different rules.
+            ("link", "https://youtube.com/watch?v=conflict001 https://docs.google.com/document/d/conflict001"),
         ]
         for ntype, txt in autosort_notes:
             await _create_note(s, user_id, ntype, txt)
-        created["inbox_autosort"] = 10
+        created["inbox_autosort"] = 11
 
         # D) Archived / deleted
         for i in range(3):
