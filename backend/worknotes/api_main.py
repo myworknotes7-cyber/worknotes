@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from datetime import date
@@ -10,8 +10,9 @@ from worknotes.core.security import verify_telegram_webapp_init_data, issue_jwt,
 from worknotes.schemas import (
     AuthResponse, InboxNextResponse, InboxCountResponse,
     NoteOut,
-    TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse,
+    TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse, DeleteAllResponse,
     UserRules, AutoSortStats, AutoSortPreviewBody, AutoSortPreviewResponse, AutoSortApplyBody, AutoSortApplyResponse,
+    AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody,
     AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
     BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
     DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
@@ -35,7 +36,13 @@ from worknotes.services.note_service import (
 )
 
 from worknotes.services.note_service import replace_note_tags
-from worknotes.services.autosort_service import create_autosort_plan, apply_autosort_plan, undo_autosort_run, quick_apply_autosort
+from worknotes.services.autosort_service import (
+    create_autosort_plan,
+    apply_autosort_plan,
+    resolve_autosort_apply,
+    undo_autosort_run,
+    quick_apply_autosort,
+)
 
 import re
 URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
@@ -108,18 +115,24 @@ async def auth_telegram_webapp(payload: dict):
     return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
 
 @app.post("/api/dev/token", response_model=AuthResponse)
-async def dev_token():
+async def dev_token(tg_user_id: int = Query(default=0)):
     if not settings.dev_mode:
         raise HTTPException(status_code=404, detail="Not found")
-    u = await get_or_create_user_by_tg(999000111, "ru")
+    tg_id = int(tg_user_id) if tg_user_id else 999000111
+    u = await get_or_create_user_by_tg(tg_id, "ru")
     token = issue_jwt(u.id)
     return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
 
 @app.post("/api/dev/seed", response_model=SeedStats)
-async def dev_seed(reset: bool = False, user_id: int = Depends(current_user_id)):
+async def dev_seed(
+    reset: bool = Query(default=False),
+    dataset: str = Query(default=""),
+    user_id: int = Depends(current_user_id),
+):
     if not settings.dev_mode:
         raise HTTPException(status_code=404, detail="Not found")
-    stats = await seed_user(user_id, reset=reset)
+    ds = dataset.strip() or None
+    stats = await seed_user(user_id, reset=reset, dataset=ds)
     return stats
 
 
@@ -336,10 +349,12 @@ async def api_inbox_next(exclude: str | None = None, user_id: int = Depends(curr
 @app.post("/api/inbox/auto_sort/preview", response_model=AutoSortPreviewResponse)
 async def api_inbox_auto_sort_preview(
     body: AutoSortPreviewBody | None = None,
+    include_ignored: bool | None = None,
     user_id: int = Depends(current_user_id),
 ):
     payload = body or AutoSortPreviewBody()
-    return await create_autosort_plan(user_id, payload.include_tagged, payload.limit)
+    use_include_ignored = include_ignored if include_ignored is not None else payload.include_ignored
+    return await create_autosort_plan(user_id, payload.include_tagged, payload.limit, use_include_ignored)
 
 
 @app.post("/api/inbox/auto_sort/apply", response_model=AutoSortApplyResponse)
@@ -353,6 +368,27 @@ async def api_inbox_auto_sort_apply(
         raise HTTPException(status_code=404, detail=str(e))
 
 
+@app.post("/api/inbox/auto_sort/resolve_apply", response_model=AutoSortResolveApplyResponse)
+async def api_inbox_auto_sort_resolve_apply(
+    body: AutoSortResolveApplyBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        return await resolve_autosort_apply(
+            user_id=user_id,
+            note_id=body.note_id,
+            chosen_domain=body.chosen_domain,
+            chosen_rule_id=body.chosen_rule_id,
+            apply_system_tags=body.apply_system_tags,
+            remember_primary_domain=body.remember_primary_domain,
+        )
+    except KeyError as e:
+        detail = e.args[0] if e.args else "not found"
+        raise HTTPException(status_code=404, detail=detail)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @app.post("/api/inbox/auto_sort/undo", response_model=AutoSortUndoResponse)
 async def api_inbox_auto_sort_undo(
     body: AutoSortUndoBody | None = None,
@@ -360,6 +396,21 @@ async def api_inbox_auto_sort_undo(
 ):
     payload = body or AutoSortUndoBody()
     return await undo_autosort_run(user_id, payload.run_id)
+
+
+@app.post("/api/inbox/auto_sort/ignore", response_model=OkResponse)
+async def api_inbox_auto_sort_ignore(
+    body: AutoSortIgnoreBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        if body.ignored:
+            await add_tag_to_note(user_id, body.note_id, "autosort_ignored")
+        else:
+            await remove_tag_from_note(user_id, body.note_id, "autosort_ignored")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return OkResponse(ok=True)
 
 
 @app.post("/api/inbox/auto_sort", response_model=AutoSortQuickApplyResponse)
@@ -510,10 +561,10 @@ async def api_purge_deleted(user_id: int = Depends(current_user_id)):
     cnt = await purge_deleted(user_id)
     return {"ok": True, "purged": cnt}
 
-@app.post("/api/me/delete_all", response_model=OkResponse)
+@app.post("/api/me/delete_all", response_model=DeleteAllResponse)
 async def api_delete_all(user_id: int = Depends(current_user_id)):
-    await delete_all_user_data(user_id)
-    return OkResponse(ok=True)
+    deleted = await delete_all_user_data(user_id)
+    return DeleteAllResponse(ok=True, deleted=deleted)
 
 if __name__ == "__main__":
     import uvicorn

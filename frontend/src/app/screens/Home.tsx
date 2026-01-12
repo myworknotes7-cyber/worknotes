@@ -18,19 +18,27 @@ function Tile(props: { title: string; count: number; hint: string; onClick: () =
 }
 
 const LAST_AUTOSORT_RUN_KEY = "lastAutoSortRunId";
-const RULE_ORDER = ["Google Docs", "YouTube"];
 
-function formatAutoSortMessage(appliedTotal: number, byRule?: Record<string, number> | null) {
+function formatAutoSortMessage(
+  appliedTotal: number,
+  stats?: { video?: number; audio?: number; photo?: number; document?: number; linkfile?: number } | null
+) {
   const total = Number.isFinite(appliedTotal) ? appliedTotal : 0;
   const base = `Применено к ${total} заметкам.`;
-  if (!byRule || Object.keys(byRule).length === 0) return base;
+  if (!stats) return base;
 
-  const preferred = RULE_ORDER.filter((key) => Object.prototype.hasOwnProperty.call(byRule, key));
-  const rest = Object.keys(byRule)
-    .filter((key) => !RULE_ORDER.includes(key))
-    .sort((a, b) => a.localeCompare(b, "ru"));
-  const ordered = [...preferred, ...rest];
-  const parts = ordered.map((key) => `+${key}: ${Number(byRule[key] ?? 0)}`);
+  const pairs: Array<[string, number | undefined]> = [
+    ["#video", stats.video],
+    ["#audio", stats.audio],
+    ["#photo", stats.photo],
+    ["#doc", stats.document],
+    ["#linkfile", stats.linkfile],
+  ];
+  const parts = pairs
+    .map(([label, raw]) => [label, Number(raw ?? 0)] as const)
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => `+${label}: ${count}`);
+  if (parts.length === 0) return base;
   return `${base} ${parts.join(", ")}`;
 }
 
@@ -80,9 +88,9 @@ async function refresh() {
     setMenuOpen(false);
     try {
       const res = await inboxAutoSort(props.token);
-      const appliedTotalRaw = res.applied_total ?? res.applied_count ?? res.total ?? 0;
+      const appliedTotalRaw = res.applied_count ?? res.total ?? 0;
       const appliedTotal = Number.isFinite(Number(appliedTotalRaw)) ? Number(appliedTotalRaw) : 0;
-      const message = formatAutoSortMessage(appliedTotal, res.by_rule);
+      const message = formatAutoSortMessage(appliedTotal, res);
       setToastMsg(message);
       setToastOpen(true);
       setLastAutoMsg(message);

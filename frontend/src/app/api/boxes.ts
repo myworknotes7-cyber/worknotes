@@ -24,6 +24,10 @@ let summaryCache: { value?: BoxesSummary; ts: number; token?: string; inflight?:
   ts: 0,
 };
 
+export function invalidateSummaryCache() {
+  summaryCache = { ts: 0 };
+}
+
 export async function getSummary(token: string) {
   const now = Date.now();
   if (summaryCache.token !== token) {

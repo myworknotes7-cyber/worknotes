@@ -58,6 +58,10 @@ class PinToggleResponse(BaseModel):
 class OkResponse(BaseModel):
     ok: bool = True
 
+class DeleteAllResponse(BaseModel):
+    ok: bool = True
+    deleted: int
+
 class AddTagBody(BaseModel):
     tag_name: str
 
@@ -87,14 +91,33 @@ class AutoSortPlanItemRule(BaseModel):
     domain: Optional[str] = None
 
 
+class AutoSortCandidateRule(BaseModel):
+    rule_id: str
+    title: Optional[str] = None
+    match_domain: str
+    tags: list[str] = Field(default_factory=list)
+
+
 class AutoSortPlanItem(BaseModel):
     note_id: Optional[int] = None
+    links: Optional[list[str]] = None
     detected_urls: Optional[list[str]] = None
+    domains_raw: list[str] = Field(default_factory=list)
+    domains_norm: list[str] = Field(default_factory=list)
     primary_domain: Optional[str] = None
+    candidates_domains: list[str] = Field(default_factory=list)
+    candidate_rules: list[AutoSortCandidateRule] = Field(default_factory=list)
     matched_rule: Optional[AutoSortPlanItemRule] = None
+    selected_rule_id: Optional[str] = None
     tags_to_add: list[str] = Field(default_factory=list)
+    system_tags_to_add: list[str] = Field(default_factory=list)
+    domain_tags_to_add: list[str] = Field(default_factory=list)
+    confidence: float = 0.0
+    conflict_reason: Optional[Literal["MULTI_DOMAIN", "MULTI_RULE", "CONFLICT_TAGS"]] = None
+    explanations: list[str] = Field(default_factory=list)
     needs_review: bool = False
     reason: str = ""
+    ignored: bool = False
 
 
 class AutoSortPreviewSummary(BaseModel):
@@ -106,6 +129,7 @@ class AutoSortPreviewSummary(BaseModel):
 
 class AutoSortPreviewBody(BaseModel):
     include_tagged: bool = False
+    include_ignored: bool = False
     limit: Optional[int] = None
 
 
@@ -130,6 +154,22 @@ class AutoSortApplyResponse(BaseModel):
     by_tag: dict[str, int] = Field(default_factory=dict)
 
 
+class AutoSortResolveApplyBody(BaseModel):
+    note_id: int
+    chosen_domain: str
+    chosen_rule_id: Optional[str] = None
+    apply_system_tags: bool = True
+    remember_primary_domain: bool = False
+
+
+class AutoSortResolveApplyResponse(BaseModel):
+    run_id: str
+    applied: bool
+    added_tags: list[str] = Field(default_factory=list)
+    already_present: list[str] = Field(default_factory=list)
+    note_id: int
+
+
 class AutoSortUndoBody(BaseModel):
     run_id: Optional[str] = None
 
@@ -137,6 +177,11 @@ class AutoSortUndoBody(BaseModel):
 class AutoSortUndoResponse(BaseModel):
     undone_count: int
     by_tag: dict[str, int] = Field(default_factory=dict)
+
+
+class AutoSortIgnoreBody(BaseModel):
+    note_id: int
+    ignored: bool = True
 
 
 class AutoSortQuickApplyResponse(AutoSortStats):

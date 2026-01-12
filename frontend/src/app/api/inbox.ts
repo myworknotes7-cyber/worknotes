@@ -14,15 +14,14 @@ export type Note = {
 };
 export type InboxNextResponse = { note: Note | null; remaining_count: number };
 export type AutoSortStats = { total: number; video: number; audio: number; photo: number; document: number; linkfile: number };
-export type AutoSortQuickApplyResponse = {
-  run_id?: string;
-  applied_total?: number;
-  applied_count?: number;
-  total?: number;
-  by_rule?: Record<string, number>;
+export type AutoSortQuickApplyResponse = AutoSortStats & {
+  run_id?: string | null;
+  applied_count: number;
+  skipped_count: number;
 };
 export type AutoSortPreviewBody = {
   include_tagged?: boolean;
+  include_ignored?: boolean;
   limit?: number;
 };
 export type AutoSortPreviewResponse = {
@@ -32,10 +31,22 @@ export type AutoSortPreviewResponse = {
     note_id?: number | null;
     detected_urls?: string[] | null;
     primary_domain?: string | null;
+    candidates_domains?: string[];
+    candidate_rules?: Array<{
+      rule_id?: string | null;
+      title?: string | null;
+      match_domain?: string | null;
+      tags?: string[];
+    }>;
+    selected_rule_id?: string | number | null;
     matched_rule?: { rule_id?: number | null; name?: string | null; domain?: string | null } | null;
     tags_to_add?: string[];
+    confidence?: number;
+    conflict_reason?: "MULTI_DOMAIN" | "MULTI_RULE" | "CONFLICT_TAGS" | null;
+    explanations?: string[];
     needs_review?: boolean;
     reason?: string;
+    ignored?: boolean;
   }>;
   summary: {
     ready: number;
@@ -56,6 +67,27 @@ export type AutoSortApplyResponse = {
   by_rule?: Record<string, number>;
   by_tag?: Record<string, number>;
 };
+export type AutoSortResolveApplyBody = {
+  note_id: number;
+  chosen_domain: string;
+  chosen_rule_id?: string | null;
+  apply_system_tags?: boolean;
+  remember_primary_domain?: boolean;
+};
+export type AutoSortResolveApplyResponse = {
+  run_id?: string;
+  applied?: boolean;
+  added_tags?: string[];
+  already_present?: string[];
+  note_id?: number;
+};
+export type AutoSortIgnoreBody = {
+  note_id: number;
+  ignored: boolean;
+};
+export type AutoSortIgnoreResponse = {
+  ok?: boolean;
+};
 
 export async function inboxNext(token: string, excludeIds: number[]) {
   const qs = excludeIds.length ? `?exclude=${excludeIds.join(",")}` : "";
@@ -67,9 +99,11 @@ export async function inboxAutoSort(token: string) {
 }
 
 export async function previewAutoSort(token: string, body: AutoSortPreviewBody) {
+  const { include_ignored, ...payload } = body;
+  const qs = include_ignored ? "?include_ignored=true" : "";
   return http<AutoSortPreviewResponse>(
-    `/api/inbox/auto_sort/preview`,
-    { method: "POST", body: JSON.stringify(body) },
+    `/api/inbox/auto_sort/preview${qs}`,
+    { method: "POST", body: JSON.stringify(payload) },
     token
   );
 }
@@ -82,10 +116,26 @@ export async function applyAutoSort(token: string, body: AutoSortApplyBody) {
   );
 }
 
+export async function resolveAutoSortApply(token: string, body: AutoSortResolveApplyBody) {
+  return http<AutoSortResolveApplyResponse>(
+    `/api/inbox/auto_sort/resolve_apply`,
+    { method: "POST", body: JSON.stringify(body) },
+    token
+  );
+}
+
 export async function undoAutoSort(token: string, runId: string) {
   return http<{ undone_count?: number }>(
     `/api/inbox/auto_sort/undo`,
     { method: "POST", body: JSON.stringify({ run_id: runId }) },
+    token
+  );
+}
+
+export async function ignoreAutoSort(token: string, body: AutoSortIgnoreBody) {
+  return http<AutoSortIgnoreResponse>(
+    `/api/inbox/auto_sort/ignore`,
+    { method: "POST", body: JSON.stringify(body) },
     token
   );
 }

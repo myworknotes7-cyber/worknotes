@@ -127,7 +127,7 @@ export async function unarchiveNote(token: string, noteId: number): Promise<void
 }
 
 export async function deleteNote(token: string, noteId: number): Promise<void> {
-  await http<void>(`/api/notes/${noteId}/delete`, { method: "POST" }, token);
+  await http<void>(`/api/notes/${noteId}`, { method: "DELETE" }, token);
 }
 
 export async function restoreNote(token: string, noteId: number): Promise<void> {

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { devSeed } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
@@ -10,20 +11,27 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+function uniqueTgUserId(): number {
+  return Date.now() + Math.floor(Math.random() * 1000);
+}
+
+async function fetchToken(request, label: string) {
+  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const body = await resp.text();
+  console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
+  expect(resp.ok()).toBeTruthy();
+  return JSON.parse(body) as { access_token: string };
+}
+
 async function authAndSeed(page, request) {
-  const tokenResp = await request.post("/api/dev/token");
-  expect(tokenResp.ok()).toBeTruthy();
-  const tokenJson = await tokenResp.json();
+  const tokenJson = await fetchToken(request, "home");
   const token = tokenJson.access_token as string;
 
   await page.addInitScript(({ token }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  const seedResp = await request.post("/api/dev/seed?reset=1", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(seedResp.ok()).toBeTruthy();
+  await devSeed(request, token, { reset: true, label: "home" });
 
   await page.goto("/#/");
   await expect(page.getByTestId("tile-inbox")).toBeVisible();
