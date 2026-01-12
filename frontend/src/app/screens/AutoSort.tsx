@@ -56,7 +56,7 @@ function groupItems(items: PreviewItem[]): Group[] {
     const key =
       item.matched_rule?.name ||
       item.primary_domain ||
-      "Р вЂР ВµР В· Р С—РЎР‚Р В°Р Р†Р С‘Р В»Р В°";
+      "Без правила";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
@@ -130,7 +130,7 @@ export default function AutoSort({ token }: { token: string }) {
       setPreview(res as PreviewResponse);
       setSelected({});
     } catch (e: any) {
-      setPreviewError(e?.message ?? "Р СњР Вµ РЎС“Р Т‘Р В°Р В»Р С•РЎРѓРЎРЉ Р В·Р В°Р С–РЎР‚РЎС“Р В·Р С‘РЎвЂљРЎРЉ Р С—РЎР‚Р ВµР Т‘Р С—РЎР‚Р С•РЎРѓР СР С•РЎвЂљРЎР‚");
+      setPreviewError(e?.message ?? "Не удалось загрузить предпросмотр");
     } finally {
       setPreviewBusy(false);
     }
@@ -153,7 +153,7 @@ export default function AutoSort({ token }: { token: string }) {
         apply_needs_review: false,
       });
       const applied = Number(res.applied_count ?? 0);
-      setToastMsg(`Р СџРЎР‚Р С‘Р СР ВµР Р…Р ВµР Р…Р С• Р С” ${applied} Р В·Р В°Р СР ВµРЎвЂљР С”Р В°Р С.`);
+      setToastMsg(`Применено к ${applied} заметкам.`);
       setToastOpen(true);
       if (res.run_id) syncRunId(res.run_id);
       await loadPreview();
@@ -169,7 +169,7 @@ export default function AutoSort({ token }: { token: string }) {
       const res = await undoAutoSort(token, runId);
       if (runId === lastRunId) syncRunId(null);
       const undone = Number(res.undone_count ?? 0);
-      setToastMsg(`Р С›РЎвЂљР С”Р В°РЎвЂљ Р Р†РЎвЂ№Р С—Р С•Р В»Р Р…Р ВµР Р…: ${undone}`);
+      setToastMsg(`Откат выполнен: ${undone}`);
       setToastOpen(true);
     } finally {
       setUndoBusy(false);
@@ -248,12 +248,12 @@ export default function AutoSort({ token }: { token: string }) {
       });
       if (res.run_id) syncRunId(res.run_id);
       const addedCount = res.added_tags?.length ?? 0;
-      setToastMsg(`Р”РѕР±Р°РІР»РµРЅРѕ ${addedCount} С‚РµРіРѕРІ`);
+      setToastMsg(`Добавлено ${addedCount} тегов`);
       setToastOpen(true);
       closeResolve();
       await loadPreview();
     } catch (e: any) {
-      setResolveError(e?.detail || e?.message || "РќРµ СѓРґР°Р»РѕСЃСЊ РїСЂРёРјРµРЅРёС‚СЊ РІС‹Р±РѕСЂ");
+      setResolveError(e?.detail || e?.message || "Не удалось применить выбор");
     } finally {
       setResolveLoading(false);
     }
@@ -269,7 +269,7 @@ export default function AutoSort({ token }: { token: string }) {
       await ignoreAutoSort(token, { note_id: noteId, ignored });
       await loadPreview();
     } catch (e: any) {
-      setPreviewError(e?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ РѕР±РЅРѕРІРёС‚СЊ СЃС‚Р°С‚СѓСЃ РїСЂРѕРїСѓСЃРєР°");
+      setPreviewError(e?.message ?? "Не удалось обновить статус пропуска");
     } finally {
       setIgnoreBusyId(null);
     }
@@ -281,16 +281,16 @@ export default function AutoSort({ token }: { token: string }) {
   let resolveDisabledReason: string | null = null;
   if (resolveOpen && resolveItem) {
     if (!resolveNoteId) {
-      resolveDisabledReason = "РќРµРІРѕР·РјРѕР¶РЅРѕ СЂР°Р·СЂСѓР»РёС‚СЊ: РЅРµС‚ РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂР° Р·Р°РјРµС‚РєРё.";
+      resolveDisabledReason = "Невозможно разрулить: нет идентификатора заметки.";
     } else if (!resolveDomains.length) {
-      resolveDisabledReason = "РќРµРІРѕР·РјРѕР¶РЅРѕ СЂР°Р·СЂСѓР»РёС‚СЊ: СЃРµСЂРІРµСЂ РЅРµ РІРµСЂРЅСѓР» СЃРїРёСЃРѕРє РґРѕРјРµРЅРѕРІ. РћР±РЅРѕРІРёС‚Рµ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ.";
+      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список доменов. Обновите предпросмотр.";
     } else if (!resolveChoice.domain) {
-      resolveDisabledReason = "Р’С‹Р±РµСЂРёС‚Рµ РґРѕРјРµРЅ.";
+      resolveDisabledReason = "Выберите домен.";
     } else if (
       resolveItem.conflict_reason === "MULTI_RULE" &&
       !(resolveItem.candidate_rules ?? []).length
     ) {
-      resolveDisabledReason = "РќРµРІРѕР·РјРѕР¶РЅРѕ СЂР°Р·СЂСѓР»РёС‚СЊ: СЃРµСЂРІРµСЂ РЅРµ РІРµСЂРЅСѓР» СЃРїРёСЃРѕРє РїСЂР°РІРёР». РћР±РЅРѕРІРёС‚Рµ РїСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ.";
+      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список правил. Обновите предпросмотр.";
     }
   }
 
@@ -301,30 +301,30 @@ export default function AutoSort({ token }: { token: string }) {
   const grouped = useMemo(() => groupItems(preview?.items ?? []), [preview]);
 
   return (
-    <AppShell title="Р С’Р Р†РЎвЂљР С•РЎР‚Р В°Р В·Р В±Р С•РЎР‚" back backFallback="/">
-      <div className="row">
+    <AppShell title="Авторазбор" back backFallback="/">
+      <div className="row autoSortTabs">
         <button
           className={`btn ${section === "preview" ? "btnPrimary" : ""}`}
           onClick={() => setSection("preview")}
         >
-          Р СџРЎР‚Р ВµР Т‘Р С—РЎР‚Р С•РЎРѓР СР С•РЎвЂљРЎР‚
+          Предпросмотр
         </button>
         <button
           className={`btn ${section === "history" ? "btnPrimary" : ""}`}
           onClick={() => setSection("history")}
         >
-          Р ВРЎРѓРЎвЂљР С•РЎР‚Р С‘РЎРЏ
+          История
         </button>
       </div>
 
       {section === "preview" ? (
         <div className="card" style={{ padding: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+          <div className="autoSortHeader">
             <div>
-              <div style={{ fontWeight: 800 }}>Р СџРЎР‚Р ВµР Т‘Р С—РЎР‚Р С•РЎРѓР СР С•РЎвЂљРЎР‚</div>
+              <div style={{ fontWeight: 800 }}>Предпросмотр</div>
               {preview?.summary ? (
                 <div className="small" style={{ marginTop: 6 }}>
-                  Р вЂњР С•РЎвЂљР С•Р Р†Р С•: {preview.summary.ready}, Р Р…РЎС“Р В¶Р Р…Р В° Р С—РЎР‚Р С•Р Р†Р ВµРЎР‚Р С”Р В°: {preview.summary.needs_review}, Р В±Р ВµР В· Р С‘Р В·Р СР ВµР Р…Р ВµР Р…Р С‘Р в„–: {preview.summary.no_changes}
+                  Готово: {preview.summary.ready}, нужна проверка: {preview.summary.needs_review}, без изменений: {preview.summary.no_changes}
                 </div>
               ) : null}
               <label className="small" style={{ marginTop: 6, display: "flex", gap: 6, alignItems: "center" }}>
@@ -336,20 +336,20 @@ export default function AutoSort({ token }: { token: string }) {
                 Показывать пропущенные
               </label>
             </div>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="autoSortActions">
               <button className="btn" onClick={() => onApply(selectedIds)} disabled={!selectedIds.length || applyBusy}>
-                Р СџРЎР‚Р С‘Р СР ВµР Р…Р С‘РЎвЂљРЎРЉ Р Р†РЎвЂ№Р В±РЎР‚Р В°Р Р…Р Р…Р С•Р Вµ
+                Применить выбранное
               </button>
               <button className="btn btnPrimary" onClick={() => onApply()} disabled={applyBusy || !preview?.items?.length}>
-                Р СџРЎР‚Р С‘Р СР ВµР Р…Р С‘РЎвЂљРЎРЉ Р Р†РЎРѓР Вµ
+                Применить все
               </button>
             </div>
           </div>
 
-          {previewBusy ? <div className="small" style={{ marginTop: 10 }}>Р вЂ”Р В°Р С–РЎР‚РЎС“Р В·Р С”Р В°...</div> : null}
+          {previewBusy ? <div className="small" style={{ marginTop: 10 }}>Загрузка...</div> : null}
           {previewError ? <div className="small" style={{ marginTop: 10, color: "#b00" }}>{previewError}</div> : null}
           {!previewBusy && !previewError && !preview?.items?.length ? (
-            <div className="small" style={{ marginTop: 10 }}>Р СњР ВµРЎвЂЎР ВµР С–Р С• Р С—РЎР‚Р С‘Р СР ВµР Р…РЎРЏРЎвЂљРЎРЉ.</div>
+            <div className="small" style={{ marginTop: 10 }}>Нечего применять.</div>
           ) : null}
 
           <div className="col" style={{ marginTop: 12 }}>
@@ -360,7 +360,7 @@ export default function AutoSort({ token }: { token: string }) {
                   {group.items.map((item) => {
                     const noteId = item.note_id ?? 0;
                     const checked = !!selected[noteId];
-                    const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "РІР‚вЂќ";
+                    const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "—";
                     const url = item.detected_urls?.[0] ?? "";
                     const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
                     const conflictReason = item.conflict_reason;
@@ -371,7 +371,7 @@ export default function AutoSort({ token }: { token: string }) {
                     const ignoreBusy = ignoreBusyId === noteId;
                     const canIgnore = !!noteId && !ignoreBusyId;
                     return (
-                      <label key={noteId} className="row" style={{ alignItems: "center" }}>
+                      <label key={noteId} className="row autoSortItem">
                         <input
                           type="checkbox"
                           checked={checked}
@@ -385,12 +385,12 @@ export default function AutoSort({ token }: { token: string }) {
                         />
                         <div>
                           <div>
-                            <b>#{noteId}</b> {item.primary_domain ? `Р’В· ${item.primary_domain}` : ""}
+                            <b>#{noteId}</b> {item.primary_domain ? `в ${item.primary_domain}` : ""}
                           </div>
-                          <div className="small">Р СћР ВµР С–Р С‘: {tags}</div>
+                          <div className="small">Теги: {tags}</div>
                           {url ? <div className="small muted">{url}</div> : null}
                           {item.needs_review ? (
-                            <div className="small" style={{ color: "#b85b00" }}>Р Р…РЎС“Р В¶Р Р…Р В° Р С—РЎР‚Р С•Р Р†Р ВµРЎР‚Р С”Р В°</div>
+                            <div className="small" style={{ color: "#b85b00" }}>Нужна проверка</div>
                           ) : null}
                           {isIgnored ? (
                             <div className="small muted">пропущено</div>
@@ -406,7 +406,7 @@ export default function AutoSort({ token }: { token: string }) {
                                   openResolve(item);
                                 }}
                               >
-                                Р Р°Р·СЂСѓР»РёС‚СЊ
+                                Разрулить
                               </button>
                             ) : null}
                             <button
@@ -442,12 +442,12 @@ export default function AutoSort({ token }: { token: string }) {
         </div>
       ) : (
         <div className="card" style={{ padding: 14 }}>
-          <div style={{ fontWeight: 800 }}>Р ВРЎРѓРЎвЂљР С•РЎР‚Р С‘РЎРЏ</div>
+          <div style={{ fontWeight: 800 }}>История</div>
           <div className="small" style={{ marginTop: 6 }}>
-            {runId ? `Р СџР С•РЎРѓР В»Р ВµР Т‘Р Р…Р С‘Р в„– Р В·Р В°Р С—РЎС“РЎРѓР С”: ${runId}` : "Р СџР С•РЎРѓР В»Р ВµР Т‘Р Р…Р С‘Р в„– Р В·Р В°Р С—РЎС“РЎРѓР С”: РІР‚вЂќ"}
+            {runId ? `Последний запуск: ${runId}` : "Последний запуск: —"}
           </div>
           <button className="btn btnPrimary" onClick={onUndo} disabled={!runId || undoBusy || !token} style={{ marginTop: 10 }}>
-            Р С›РЎвЂљР С”Р В°РЎвЂљР С‘РЎвЂљРЎРЉ Р С—Р С•РЎРѓР В»Р ВµР Т‘Р Р…Р С‘Р в„– Р В·Р В°Р С—РЎС“РЎРѓР С”
+            Откатить последний запуск
           </button>
         </div>
       )}

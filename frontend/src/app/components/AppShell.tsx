@@ -62,7 +62,7 @@ export default function AppShell(props: Props) {
         <div className="topbarLeft">
           {props.back ? (
             <button className="btn" onClick={goBack} aria-label="Back">
-              тЖР
+              {"\u2190"}
             </button>
           ) : null}
         </div>
@@ -76,3 +76,4 @@ export default function AppShell(props: Props) {
     </div>
   );
 }
+
