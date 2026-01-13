@@ -9,12 +9,15 @@ import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { HttpError } from "../api/http";
 import NotesSearchBar from "../components/NotesSearchBar";
 
+import { Button, Card } from "../../ui/primitives";
+
 const SEARCH_DEBOUNCE_MS = 400;
-const TEXT_LOADING = "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430...";
-const TEXT_REFRESH = "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435...";
-const TEXT_EMPTY_TITLE = "\u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e";
-const TEXT_EMPTY_HINT = "\u041f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0438\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u0437\u0430\u043f\u0440\u043e\u0441";
-const TEXT_LOAD_MORE = "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0435\u0449\u0451";
+const TEXT_LOADING = "Загрузка...";
+const TEXT_REFRESH = "Обновление...";
+const TEXT_EMPTY_TITLE = "Ничего не найдено";
+const TEXT_EMPTY_HINT = "Попробуйте изменить запрос";
+const TEXT_LOAD_MORE = "Показать ещё";
+
 function titleFor(id: string) {
   const map: Record<string, string> = {
     inbox: "Инбокс",
@@ -33,13 +36,11 @@ function isStatusBox(id: string) {
   return id === "inbox" || id === "archived" || id === "deleted";
 }
 
-
 export default function Box(props: { token: string }) {
   const { id } = useParams();
   const boxId = id ?? "inbox";
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-
 
   // Live search input state (kept in sync with URL `?q=`).
   const qFromUrl = searchParams.get("q") ?? "";
@@ -143,8 +144,8 @@ export default function Box(props: { token: string }) {
   const right = (
     <div className="row" style={{ gap: 8 }}>
       {bulkAvailable ? (
-        <button
-          className="btn"
+        <Button
+          variant="ghost"
           onClick={async () => {
             const next = !selectMode;
             setSelectMode(next);
@@ -153,16 +154,19 @@ export default function Box(props: { token: string }) {
           disabled={busy}
           title="Bulk"
           style={{ width: 44 }}
+          aria-label="Bulk mode"
         >
           {selectMode ? "[x]" : "[ ]"}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
+
   const filtersKey = useMemo(() => {
     // Only parameters that affect backend listing (FTS-only).
     return [boxId, searchParams.get("q") ?? "", searchParams.get("status") ?? ""].join("|");
   }, [boxId, searchParams]);
+
   function buildListParams(nextPage: number) {
     const q = (searchParams.get("q") ?? "").trim();
 
@@ -360,23 +364,17 @@ export default function Box(props: { token: string }) {
   return (
     <AppShell title={titleFor(boxId)} right={right} back backFallback="/">
       <div className="col">
-        <NotesSearchBar
-          value={qInput}
-          onChange={setQInput}
-          busy={busy}
-          placeholder="Search (FTS)…"
-        />
+        <NotesSearchBar value={qInput} onChange={setQInput} busy={busy} placeholder="Search (FTS)…" />
 
         <div className="small muted" style={{ minHeight: 18 }}>
           {listBusy ? (listMode === "more" ? TEXT_LOADING : items.length ? TEXT_REFRESH : TEXT_LOADING) : null}
         </div>
 
         {error ? (
-          <div className="card" style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}>
+          <Card style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}>
             <div>{error}</div>
             {canRetry ? (
-              <button
-                className="btn"
+              <Button
                 style={{ marginTop: 10 }}
                 onClick={async () => {
                   const controller = new AbortController();
@@ -385,32 +383,30 @@ export default function Box(props: { token: string }) {
                 disabled={busy}
               >
                 Retry
-              </button>
+              </Button>
             ) : null}
-          </div>
+          </Card>
         ) : null}
 
         {!listBusy && !error && items.length === 0 ? (
-          <div className="card" style={{ padding: 12 }}>
+          <Card style={{ padding: 12 }}>
             <div style={{ fontWeight: 700 }}>{TEXT_EMPTY_TITLE}</div>
             <div className="small muted" style={{ marginTop: 6 }}>
               {TEXT_EMPTY_HINT}
             </div>
-          </div>
+          </Card>
         ) : null}
 
-
         {selectMode && selectedCount > 0 ? (
-          <div className="card" style={{ padding: 12 }}>
+          <Card style={{ padding: 12 }}>
             <div className="row" style={{ alignItems: "center" }}>
               <div style={{ fontWeight: 800 }}>Выбрано: {selectedCount}</div>
-              <button className="btn" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>
+              <Button variant="ghost" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>
                 Снять
-              </button>
+              </Button>
             </div>
             <div className="row" style={{ marginTop: 10 }}>
-              <button
-                className="btn"
+              <Button
                 style={{ flex: 1 }}
                 onClick={async () => {
                   await ensureRecentTags();
@@ -419,104 +415,110 @@ export default function Box(props: { token: string }) {
                 disabled={busy}
               >
                 Тег
-              </button>
-              <button className="btn" style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>
+              </Button>
+              <Button style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>
                 Архив
-              </button>
+              </Button>
             </div>
             <div className="small muted" style={{ marginTop: 8 }}>
               Bulk-действия доступны в Pro.
             </div>
-          </div>
+          </Card>
         ) : null}
 
         <div data-testid="notes-results">
           {viewItems.map((n) => {
-          const checked = !!selected[n.id];
-          const rowStyle: any = { alignItems: "center" };
-          return (
-            <div key={n.id} className="card" style={{ padding: 14 }}>
-              <div className="row" style={rowStyle}>
-                {selectMode ? (
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() =>
-                      setSelected((prev) => {
-                        const copy = { ...prev };
-                        if (copy[n.id]) delete copy[n.id];
-                        else copy[n.id] = true;
-                        return copy;
-                      })
-                    }
-                  />
-                ) : null}
-                <div className="small" style={{ marginLeft: selectMode ? 10 : 0 }}>
-                  {new Date(n.created_at).toLocaleString()}
-                </div>
-                <div style={{ marginLeft: "auto" }} className="small muted">
-                  {n.status}
-                </div>
-              </div>
-
-              <div style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{n.text_preview}</div>
-
-              {n.url ? (
-                <a href={n.url} target="_blank" rel="noreferrer" className="small muted" style={{ display: "block", marginTop: 8 }}>
-                  {n.url}
-                </a>
-              ) : null}
-
-              <div className="chips" style={{ marginTop: 10 }}>
-                {n.tags?.map((t) => (
-                  <span key={t} className="chip">
-                    {t}
-                  </span>
-                ))}
-              </div>
-
-              {!selectMode ? (
-                <div className="row" style={{ marginTop: 10 }}>
-                  {boxId !== "archived" && boxId !== "deleted" ? (
-                    <button
-                      className="btn"
-                      style={{ width: 44 }}
-                      title={n.is_pinned ? "Открепить" : "Закрепить"}
-                      onClick={() => actTogglePin(n)}
-                      disabled={busy}
-                    >
-                      {n.is_pinned ? "📌" : "📍"}
-                    </button>
+            const checked = !!selected[n.id];
+            const rowStyle: any = { alignItems: "center" };
+            return (
+              <Card key={n.id} style={{ padding: 14 }}>
+                <div className="row" style={rowStyle}>
+                  {selectMode ? (
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setSelected((prev) => {
+                          const copy = { ...prev };
+                          if (copy[n.id]) delete copy[n.id];
+                          else copy[n.id] = true;
+                          return copy;
+                        })
+                      }
+                    />
                   ) : null}
-
-                  {boxId === "archived" ? (
-                    <button className="btn" style={{ flex: 1 }} onClick={() => actUnarchive(n)} disabled={busy}>
-                      Вернуть
-                    </button>
-                  ) : boxId === "deleted" ? (
-                    <button className="btn" style={{ flex: 1 }} onClick={() => actRestore(n)} disabled={busy}>
-                      Восстановить
-                    </button>
-                  ) : (
-                    <button className="btn" style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>
-                      Архив
-                    </button>
-                  )}
-
-                  <button className="btn" style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>
-                    Удалить
-                  </button>
+                  <div className="small" style={{ marginLeft: selectMode ? 10 : 0 }}>
+                    {new Date(n.created_at).toLocaleString()}
+                  </div>
+                  <div style={{ marginLeft: "auto" }} className="small muted">
+                    {n.status}
+                  </div>
                 </div>
-              ) : null}
-            </div>
-          );
-        })}
+
+                <div style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{n.text_preview}</div>
+
+                {n.url ? (
+                  <a
+                    href={n.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="small muted"
+                    style={{ display: "block", marginTop: 8 }}
+                  >
+                    {n.url}
+                  </a>
+                ) : null}
+
+                <div className="chips" style={{ marginTop: 10 }}>
+                  {n.tags?.map((t) => (
+                    <span key={t} className="chip">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+
+                {!selectMode ? (
+                  <div className="row" style={{ marginTop: 10 }}>
+                    {boxId !== "archived" && boxId !== "deleted" ? (
+                      <Button
+                        variant="ghost"
+                        style={{ width: 44 }}
+                        title={n.is_pinned ? "Открепить" : "Закрепить"}
+                        onClick={() => actTogglePin(n)}
+                        disabled={busy}
+                        aria-label={n.is_pinned ? "Unpin" : "Pin"}
+                      >
+                        {n.is_pinned ? "📌" : "📍"}
+                      </Button>
+                    ) : null}
+
+                    {boxId === "archived" ? (
+                      <Button style={{ flex: 1 }} onClick={() => actUnarchive(n)} disabled={busy}>
+                        Вернуть
+                      </Button>
+                    ) : boxId === "deleted" ? (
+                      <Button style={{ flex: 1 }} onClick={() => actRestore(n)} disabled={busy}>
+                        Восстановить
+                      </Button>
+                    ) : (
+                      <Button style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>
+                        Архив
+                      </Button>
+                    )}
+
+                    <Button style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>
+                      Удалить
+                    </Button>
+                  </div>
+                ) : null}
+              </Card>
+            );
+          })}
         </div>
 
         {items.length ? (
           <div>
-            <button
-              className="btn"
+            <Button
               data-testid="notes-load-more"
               onClick={async () => {
                 if (busy) return;
@@ -525,10 +527,10 @@ export default function Box(props: { token: string }) {
                 await load(next, false);
               }}
               disabled={busy || !canLoadMore}
-              style={{ opacity: canLoadMore ? 1 : 0.5 }}
+              style={{ opacity: canLoadMore ? 1 : 0.5, width: "100%" }}
             >
               {TEXT_LOAD_MORE}
-            </button>
+            </Button>
             <div className="small muted" style={{ minHeight: 18, marginTop: 6 }}>
               {listBusy && listMode === "more" ? TEXT_LOADING : null}
             </div>
@@ -540,7 +542,9 @@ export default function Box(props: { token: string }) {
           token={props.token}
           recent={tags}
           onClose={() => setTagOpen(false)}
-          onPick={(tag) => { void onPickBulkTag(tag); }}
+          onPick={(tag) => {
+            void onPickBulkTag(tag);
+          }}
         />
 
         <ToastUndo

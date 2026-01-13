@@ -58,3 +58,7 @@ coverage/
 **/blob-report/
 **/codex_autosort_plan
 reales/
+
+dev.ps1
+cleanup-start.ps1
+dev-start.ps1
