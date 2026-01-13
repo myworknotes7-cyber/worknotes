@@ -1,4 +1,6 @@
+
 @import "./tokens.css";
+
 
 *{ box-sizing: border-box; }
 html, body { height: 100%; }
@@ -259,3 +261,5 @@ a{ color: inherit; text-decoration: none; }
 .toastBtn:disabled{
   opacity: 0.6;
 }
+.__tw_sanity { color: red; }
+

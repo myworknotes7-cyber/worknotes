@@ -1,30 +1,41 @@
+import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { useAuth } from "./state/authStore";
+
 import Home from "./screens/Home";
 import ProcessInbox from "./screens/ProcessInbox";
+import ManualInbox from "./screens/ManualInbox";
 import Settings from "./screens/Settings";
 import Pro from "./screens/Pro";
 import Box from "./screens/Box";
 import TagBox from "./screens/TagBox";
-import ManualInbox from "./screens/ManualInbox";
-import AutoSort from "./screens/AutoSort";
+
+import { useAuth } from "./state/authStore";
 
 export default function App() {
-  const { token, loading } = useAuth();
+  const { token } = useAuth();
 
-  if (loading) return <div className="safe">Загрузка...</div>;
-  if (!token) return <div className="safe">Нужно войти</div>;
+  // Если токена нет — отправляем в Settings
+  if (!token) {
+    return (
+      <Routes>
+        <Route path="/settings" element={<Settings token={token ?? ""} />} />
+        <Route path="*" element={<Navigate to="/settings" replace />} />
+      </Routes>
+    );
+  }
 
   return (
     <Routes>
       <Route path="/" element={<Home token={token} />} />
       <Route path="/process" element={<ProcessInbox token={token} />} />
-      <Route path="/auto-sort" element={<AutoSort token={token} />} />
-      <Route path="/inbox/manual" element={<ManualInbox token={token} />} />
+      <Route path="/manual" element={<ManualInbox token={token} />} />
+
+      <Route path="/box/:boxId" element={<Box token={token} />} />
+      <Route path="/tag/:tag" element={<TagBox token={token} />} />
+
       <Route path="/settings" element={<Settings token={token} />} />
       <Route path="/pro" element={<Pro token={token} />} />
-      <Route path="/box/:id" element={<Box token={token} />} />
-      <Route path="/box/tag/:tag" element={<TagBox token={token} />} />
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
