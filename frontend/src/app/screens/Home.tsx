@@ -7,6 +7,8 @@ import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
 import { useNavigate } from "react-router-dom";
 import ToastUndo from "../components/ToastUndo";
 
+import { Button, Card, Input } from "../../ui/primitives";
+
 function Tile(props: { title: string; count: number; hint: string; onClick: () => void; testId?: string }) {
   return (
     <button className="tile" data-testid={props.testId} onClick={props.onClick} style={{ textAlign: "left" }}>
@@ -53,6 +55,7 @@ export default function Home(props: { token: string }) {
   const [undoBusy, setUndoBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
   const [lastRunId, setLastRunId] = useState<string | null>(() => {
     try {
       return localStorage.getItem(LAST_AUTOSORT_RUN_KEY);
@@ -61,15 +64,18 @@ export default function Home(props: { token: string }) {
     }
   });
 
-  
   const [globalQ, setGlobalQ] = useState<string>("");
-async function refresh() {
+  const [domainsExpanded, setDomainsExpanded] = useState(false);
+
+  async function refresh() {
     const [s, d] = await Promise.all([getSummary(props.token), pinnedDomains(props.token)]);
     setSum(s);
     setDomains(d);
   }
 
-  useEffect(() => { refresh(); }, [props.token]);
+  useEffect(() => {
+    refresh();
+  }, [props.token]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -162,12 +168,28 @@ async function refresh() {
     nav(`/box/all?${qs.toString()}`);
   }
 
+  const DOMAINS_COLLAPSED_COUNT = 2;
+  const visibleDomains = domainsExpanded ? domains : domains.slice(0, DOMAINS_COLLAPSED_COUNT);
+  const hiddenCount = Math.max(0, domains.length - DOMAINS_COLLAPSED_COUNT);
+
   return (
-    <AppShell title="WorkNotes" right={<button className="btn" onClick={() => nav("/settings")}>⚙</button>}>
+    <AppShell
+      title="WorkNotes"
+      right={
+        <Button
+          variant="ghost"
+          aria-label="Settings"
+          onClick={() => nav("/settings")}
+          className="h-9 w-10 justify-center px-0"
+        >
+          ⚙
+        </Button>
+      }
+    >
       <div className="col">
+        {/* Global search */}
         <div className="row" style={{ gap: 10 }}>
-          <input
-            className="input"
+          <Input
             id="global-search-input"
             name="global-search"
             placeholder="Поиск по всем заметкам…"
@@ -178,11 +200,12 @@ async function refresh() {
               if (e.key === "Enter") goSearch();
             }}
           />
-          <button className="btn" onClick={goSearch} disabled={!globalQ.trim()}>
+          <Button onClick={goSearch} disabled={!globalQ.trim()}>
             Найти
-          </button>
+          </Button>
         </div>
 
+        {/* Main tiles (kept as-is to avoid changing layout CSS) */}
         <div className="grid">
           <Tile title="Инбокс" count={sum?.inbox ?? 0} hint="Без тегов" onClick={() => nav("/box/inbox")} testId="tile-inbox" />
           <Tile title="Видео" count={sum?.video ?? 0} hint="#video" onClick={() => nav("/box/video")} testId="tile-video" />
@@ -192,18 +215,14 @@ async function refresh() {
           <Tile title="LinkFiles" count={sum?.linkfile ?? 0} hint="#linkfile" onClick={() => nav("/box/linkfile")} testId="tile-linkfile" />
         </div>
 
+        {/* Auto-sort split button */}
         <div className="splitBtn" ref={menuRef}>
-          <button
-            className="btn splitBtnMain"
-            data-testid="autosort-run"
-            onClick={runAuto}
-            disabled={busy}
-            type="button"
-          >
+          <Button className="splitBtnMain" data-testid="autosort-run" onClick={runAuto} disabled={busy} type="button">
             {busy ? "Разбираю…" : "Авторазобрать сейчас"}
-          </button>
-          <button
-            className="btn splitBtnCaret"
+          </Button>
+          <Button
+            className="splitBtnCaret"
+            variant="ghost"
             onClick={() => setMenuOpen((v) => !v)}
             disabled={busy}
             type="button"
@@ -212,7 +231,7 @@ async function refresh() {
             aria-label="Открыть меню авторазбора"
           >
             ▼
-          </button>
+          </Button>
           {menuOpen ? (
             <div className="splitMenu" role="menu">
               <button className="splitMenuItem" role="menuitem" onClick={goAutoSortPreview} type="button">
@@ -224,35 +243,81 @@ async function refresh() {
             </div>
           ) : null}
         </div>
+
         {lastAutoMsg ? <div className="small">{lastAutoMsg}</div> : null}
 
-{domains.length ? (
-  <div className="card" style={{ padding: 14 }}>
-    <div style={{ fontWeight: 800 }}>Доменные папки</div>
-    <div className="small" style={{ marginTop: 6 }}>Закреплённые правила доменов. Открытие — это фильтр по тегу.</div>
-    <div className="col" style={{ marginTop: 10 }}>
-      {domains.slice(0, 8).map(d => (
-        <button key={d.id} className="btn" onClick={() => nav(`/box/tag/${encodeURIComponent(d.tag_name)}`)} style={{ textAlign: "left" }}>
-          <b>{d.domain}</b> · {d.tag_name} <span className="muted">({d.count})</span>
-        </button>
-      ))}
-      <button className="btn" onClick={() => nav("/settings#domains")}>Управлять правилами доменов</button>
-    </div>
-  </div>
-) : null}
+        {/* Domain folders (compact + expandable with internal scroll) */}
+        {domains.length ? (
+          <Card className="p-4">
+            <div className="row" style={{ alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+              <div style={{ fontWeight: 800 }}>Доменные папки</div>
+              <Button
+                variant="ghost"
+                aria-label="Настройки доменных правил"
+                className="h-9 w-10 justify-center px-0"
+                onClick={() => nav("/settings#domains")}
+              >
+                ⚙
+              </Button>
+            </div>
+
+            <div className="small" style={{ marginTop: 6 }}>
+              Закреплённые правила доменов. Открытие — это фильтр по тегу.
+            </div>
+
+            <div
+              className="col"
+              style={{
+                marginTop: 10,
+                maxHeight: domainsExpanded ? 320 : undefined,
+                overflowY: domainsExpanded ? "auto" : "visible",
+                paddingRight: domainsExpanded ? 2 : 0,
+              }}
+            >
+              {visibleDomains.map((d) => (
+                <Button
+                  key={d.id}
+                  variant="secondary"
+                  onClick={() => nav(`/box/tag/${encodeURIComponent(d.tag_name)}`)}
+                  style={{ textAlign: "left", justifyContent: "flex-start" }}
+                >
+                  <b>{d.domain}</b> · {d.tag_name} <span className="muted">({d.count})</span>
+                </Button>
+              ))}
+            </div>
+
+            {hiddenCount > 0 ? (
+              <div style={{ marginTop: 10 }}>
+                <Button
+                  variant="ghost"
+                  onClick={() => setDomainsExpanded((v) => !v)}
+                  style={{ justifyContent: "flex-start" }}
+                >
+                  {domainsExpanded ? "Свернуть ▴" : `Показать ещё ${hiddenCount} ▾`}
+                </Button>
+              </div>
+            ) : null}
+          </Card>
+        ) : null}
+
+        {/* Manual processing CTA (stays right under domains section) */}
         <PrimaryButton onClick={() => nav("/process")} disabled={(sum?.inbox ?? 0) === 0 || busy}>
           Разобрать вручную
         </PrimaryButton>
 
+        {/* Archive / Trash */}
         <div className="row">
-          <button className="btn" data-testid="tile-archived" style={{ flex: 1 }} onClick={() => nav("/box/archived")}>Архив ({sum?.archived ?? 0})</button>
-          <button className="btn" data-testid="tile-deleted" style={{ flex: 1 }} onClick={() => nav("/box/deleted")}>Корзина ({sum?.deleted ?? 0})</button>
+          <Button data-testid="tile-archived" style={{ flex: 1 }} onClick={() => nav("/box/archived")} variant="secondary">
+            Архив ({sum?.archived ?? 0})
+          </Button>
+          <Button data-testid="tile-deleted" style={{ flex: 1 }} onClick={() => nav("/box/deleted")} variant="secondary">
+            Корзина ({sum?.deleted ?? 0})
+          </Button>
         </div>
 
-        <div className="small">
-          Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
-        </div>
+        <div className="small">Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.</div>
       </div>
+
       <ToastUndo
         open={toastOpen}
         message={toastMsg}

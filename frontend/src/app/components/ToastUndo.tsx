@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Button } from "../../ui/primitives";
 
 type Props = {
   open: boolean;
@@ -25,19 +26,31 @@ export default function ToastUndo(props: Props) {
   const showSecondary = !!props.onSecondary && !!props.secondaryLabel;
 
   return (
-    <div className="toast">
+    <div className="toast" role="status" aria-live="polite">
       <div style={{ fontSize: 13, flex: 1 }}>{props.message}</div>
+
       {showUndo || showSecondary ? (
         <div className="toastActions">
           {showUndo ? (
-            <button className="toastBtn" onClick={props.onUndo} disabled={props.disableUndo}>
+            <Button
+              variant="ghost"
+              className="toastBtn"
+              style={{ border: "none", boxShadow: "none" }}
+              onClick={props.onUndo}
+              disabled={props.disableUndo}
+            >
               {props.undoLabel ?? "Отменить"}
-            </button>
+            </Button>
           ) : null}
           {showSecondary ? (
-            <button className="toastBtn" onClick={props.onSecondary}>
+            <Button
+              variant="ghost"
+              className="toastBtn"
+              style={{ border: "none", boxShadow: "none" }}
+              onClick={props.onSecondary}
+            >
               {props.secondaryLabel}
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}

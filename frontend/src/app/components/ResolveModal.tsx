@@ -1,3 +1,5 @@
+import { Button, Input } from "../../ui/primitives";
+
 export type ResolveRule = {
   rule_id?: string | number | null;
   title?: string | null;
@@ -27,9 +29,7 @@ type Props = {
 };
 
 function formatDomainOption(primaryDomain: string | null | undefined, domain: string): string {
-  if (primaryDomain && primaryDomain === domain) {
-    return `${domain} (основной)`;
-  }
+  if (primaryDomain && primaryDomain === domain) return `${domain} (основной)`;
   return domain;
 }
 
@@ -51,18 +51,19 @@ export default function ResolveModal(props: Props) {
   const applyDisabled = props.busy || !!props.applyDisabledReason;
 
   return (
-    <div className="sheetBackdrop" onClick={props.onClose}>
+    <div className="sheetBackdrop" onClick={props.onClose} role="dialog" aria-modal="true">
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div style={{ fontWeight: 700, marginBottom: 10 }}>
+        <div style={{ fontWeight: 800, marginBottom: 10 }}>
           Разрулить{props.noteId ? ` #${props.noteId}` : ""}
         </div>
 
-        <div className="col" style={{ gap: 8 }}>
-          <label htmlFor="resolve-domain" className="small" style={{ color: "#111" }}>
+        <div className="col" style={{ gap: 10 }}>
+          <label htmlFor="resolve-domain" className="small">
             Основной домен
           </label>
           <select
             id="resolve-domain"
+            className="input"
             value={props.choice.domain}
             onChange={(e) => props.onChange({ domain: e.target.value })}
             disabled={props.busy || !props.domains.length}
@@ -78,11 +79,12 @@ export default function ResolveModal(props: Props) {
             )}
           </select>
 
-          <label htmlFor="resolve-rule" className="small" style={{ color: "#111", marginTop: 6 }}>
+          <label htmlFor="resolve-rule" className="small" style={{ marginTop: 2 }}>
             Правило
           </label>
           <select
             id="resolve-rule"
+            className="input"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
             disabled={props.busy || !props.domains.length}
@@ -98,14 +100,14 @@ export default function ResolveModal(props: Props) {
             })}
           </select>
 
-          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
+          <label style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4 }}>
             <input
               type="checkbox"
               checked={props.choice.applySystemTags}
               onChange={(e) => props.onChange({ applySystemTags: e.target.checked })}
               disabled={props.busy}
             />
-            Применять системные теги
+            <span>Применять системные теги</span>
           </label>
         </div>
 
@@ -121,17 +123,12 @@ export default function ResolveModal(props: Props) {
         ) : null}
 
         <div className="row" style={{ marginTop: 14 }}>
-          <button className="btn" style={{ flex: 1 }} onClick={props.onClose} disabled={props.busy}>
+          <Button style={{ flex: 1 }} onClick={props.onClose} disabled={props.busy}>
             Отмена
-          </button>
-          <button
-            className="btn btnPrimary"
-            style={{ flex: 1 }}
-            onClick={props.onApply}
-            disabled={applyDisabled}
-          >
+          </Button>
+          <Button variant="primary" style={{ flex: 1 }} onClick={props.onApply} disabled={applyDisabled}>
             {props.busy ? "Применяю..." : "Применить выбор"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

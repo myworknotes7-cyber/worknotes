@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { Button } from "../../ui/primitives";
+
 type Props = {
   title: string;
   right?: React.ReactNode;
@@ -34,7 +36,11 @@ export default function AppShell(props: Props) {
     if (!bb) return;
 
     if (!props.back) {
-      try { bb.hide(); } catch { /* no-op */ }
+      try {
+        bb.hide();
+      } catch {
+        /* no-op */
+      }
       return;
     }
 
@@ -61,9 +67,17 @@ export default function AppShell(props: Props) {
       <div className="topbar topbar3">
         <div className="topbarLeft">
           {props.back ? (
-            <button className="btn" onClick={goBack} aria-label="Back">
-              тЖР
-            </button>
+            <Button
+              variant="ghost"
+              onClick={goBack}
+              aria-label="Back"
+              title="Назад"
+              className="h-9 w-10 justify-center px-0"
+              // Make icon buttons visually lighter even if base .btn has border/shadow.
+              style={{ border: "none", boxShadow: "none" }}
+            >
+              ←
+            </Button>
           ) : null}
         </div>
 

@@ -10,18 +10,15 @@ import {
   DomainRule,
   invalidatePinnedDomainsCache,
 } from "../api/domains";
-import {
-  getSubscription,
-  getTributeLinks,
-  Subscription,
-  TributeLinks,
-} from "../api/subscription";
+import { getSubscription, getTributeLinks, Subscription, TributeLinks } from "../api/subscription";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import ConfirmSheet from "../components/ConfirmSheet";
 import Toggle from "../components/Toggle";
 import { HttpError } from "../api/http";
 import { devSeed } from "../api/dev";
+
+import { Button, Card, Input } from "../../ui/primitives";
 
 export default function Settings(props: { token: string }) {
   const nav = useNavigate();
@@ -110,17 +107,22 @@ export default function Settings(props: { token: string }) {
       back
       backFallback="/"
       right={
-        <button className="btn" onClick={() => nav("/")}>
+        <Button
+          variant="ghost"
+          onClick={() => nav("/")}
+          aria-label="Close settings"
+          className="h-9 w-10 justify-center px-0"
+          style={{ border: "none", boxShadow: "none" }}
+        >
           ✕
-        </button>
+        </Button>
       }
     >
       <div className="col" aria-hidden={confirm}>
-        <div className="card" style={{ padding: 14 }}>
+        <Card className="p-4">
           <div style={{ fontWeight: 800 }}>Подписка Pro</div>
           <div className="small" style={{ marginTop: 6 }}>
-            Pro включает: правила доменов, авторазбор (по типам/правилам), быстрые
-            папки на Home.
+            Pro включает: правила доменов, авторазбор (по типам/правилам), быстрые папки на Home.
           </div>
 
           {!sub ? (
@@ -131,35 +133,30 @@ export default function Settings(props: { token: string }) {
             <div style={{ marginTop: 10 }}>
               <div className="row" style={{ alignItems: "center" }}>
                 <div style={{ fontWeight: 800 }}>
-                  {sub.plan === "pro" &&
-                  (sub.status === "active" || sub.status === "canceled")
-                    ? "Pro активен"
-                    : "Free"}
+                  {sub.plan === "pro" && (sub.status === "active" || sub.status === "canceled") ? "Pro активен" : "Free"}
                 </div>
                 <div className="muted small" style={{ marginLeft: "auto" }}>
-                  {sub.current_period_end
-                    ? `до ${new Date(sub.current_period_end).toLocaleDateString()}`
-                    : ""}
+                  {sub.current_period_end ? `до ${new Date(sub.current_period_end).toLocaleDateString()}` : ""}
                 </div>
               </div>
 
               <div className="row" style={{ marginTop: 10 }}>
-                <button
-                  className="btn btnPrimary"
+                <Button
+                  variant="primary"
                   disabled={!links?.telegram_url && !links?.web_url}
                   onClick={() => {
                     const url = links?.telegram_url || links?.web_url;
                     if (!url) return;
                     const tg = (window as any).Telegram?.WebApp;
-                    if (tg?.openTelegramLink && url.startsWith("https://t.me/"))
-                      tg.openTelegramLink(url);
+                    if (tg?.openTelegramLink && url.startsWith("https://t.me/")) tg.openTelegramLink(url);
                     else window.open(url, "_blank");
                   }}
                 >
                   Получить Pro
-                </button>
-                <button
-                  className="btn"
+                </Button>
+
+                <Button
+                  variant="secondary"
                   onClick={async () => {
                     const s = await getSubscription(props.token);
                     setSub(s);
@@ -168,7 +165,7 @@ export default function Settings(props: { token: string }) {
                   }}
                 >
                   Обновить
-                </button>
+                </Button>
               </div>
 
               {subMsg ? (
@@ -179,19 +176,17 @@ export default function Settings(props: { token: string }) {
 
               {!links?.telegram_url && !links?.web_url ? (
                 <div className="small" style={{ marginTop: 8 }}>
-                  Ссылка оплаты не настроена (нужны TRIBUTE_* переменные на
-                  backend).
+                  Ссылка оплаты не настроена (нужны TRIBUTE_* переменные на backend).
                 </div>
               ) : null}
             </div>
           )}
-        </div>
+        </Card>
 
-        <div className="card" style={{ padding: 14 }}>
+        <Card className="p-4">
           <div style={{ fontWeight: 800 }}>Авторазбор</div>
           <div className="small" style={{ marginTop: 6 }}>
-            Выберите, что можно разбирать автоматически по типу контента. Ссылки
-            на посты обычно лучше разбирать вручную.
+            Выберите, что можно разбирать автоматически по типу контента. Ссылки на посты обычно лучше разбирать вручную.
           </div>
 
           {!rules ? (
@@ -205,10 +200,7 @@ export default function Settings(props: { token: string }) {
                   <div className="switchTitle">Видео</div>
                   <div className="switchHint">Авто-тег: #video</div>
                 </div>
-                <Toggle
-                  value={rules.auto_video}
-                  onChange={(v) => save({ ...rules, auto_video: v })}
-                />
+                <Toggle value={rules.auto_video} onChange={(v) => save({ ...rules, auto_video: v })} />
               </div>
 
               <div className="switchRow">
@@ -216,10 +208,7 @@ export default function Settings(props: { token: string }) {
                   <div className="switchTitle">Аудио / Voice</div>
                   <div className="switchHint">Авто-тег: #audio</div>
                 </div>
-                <Toggle
-                  value={rules.auto_audio}
-                  onChange={(v) => save({ ...rules, auto_audio: v })}
-                />
+                <Toggle value={rules.auto_audio} onChange={(v) => save({ ...rules, auto_audio: v })} />
               </div>
 
               <div className="switchRow">
@@ -227,10 +216,7 @@ export default function Settings(props: { token: string }) {
                   <div className="switchTitle">Фото</div>
                   <div className="switchHint">Авто-тег: #photo</div>
                 </div>
-                <Toggle
-                  value={rules.auto_photo}
-                  onChange={(v) => save({ ...rules, auto_photo: v })}
-                />
+                <Toggle value={rules.auto_photo} onChange={(v) => save({ ...rules, auto_photo: v })} />
               </div>
 
               <div className="switchRow">
@@ -238,10 +224,7 @@ export default function Settings(props: { token: string }) {
                   <div className="switchTitle">Документы</div>
                   <div className="switchHint">Авто-тег: #doc</div>
                 </div>
-                <Toggle
-                  value={rules.auto_document}
-                  onChange={(v) => save({ ...rules, auto_document: v })}
-                />
+                <Toggle value={rules.auto_document} onChange={(v) => save({ ...rules, auto_document: v })} />
               </div>
 
               <div className="switchRow">
@@ -249,10 +232,7 @@ export default function Settings(props: { token: string }) {
                   <div className="switchTitle">Ссылки на файлы</div>
                   <div className="switchHint">pdf/zip/mp3/mp4 → #linkfile</div>
                 </div>
-                <Toggle
-                  value={rules.auto_link_files}
-                  onChange={(v) => save({ ...rules, auto_link_files: v })}
-                />
+                <Toggle value={rules.auto_link_files} onChange={(v) => save({ ...rules, auto_link_files: v })} />
               </div>
 
               {saved ? (
@@ -267,27 +247,25 @@ export default function Settings(props: { token: string }) {
               ) : null}
             </div>
           )}
-        </div>
+        </Card>
 
-        <div className="card" id="domains" style={{ padding: 14 }}>
+        <Card id="domains" className="p-4">
           <div style={{ fontWeight: 800 }}>Правила доменов</div>
           <div className="small" style={{ marginTop: 6 }}>
-            Добавьте домен (например, test.ru) и выберите режим: auto —
-            автоматически ставить тег; suggest — предлагать тег в ручном разборе;
-            manual — только вручную.
+            Добавьте домен (например, test.ru) и выберите режим: auto — автоматически ставить тег; suggest — предлагать тег
+            в ручном разборе; manual — только вручную.
             <br />
             <span className="muted">
-              Free лимиты: до 2 правил, auto запрещён, на Home — 1 закрепление.
-              Остальное — Pro.
+              Free лимиты: до 2 правил, auto запрещён, на Home — 1 закрепление. Остальное — Pro.
             </span>
           </div>
 
           <div className="col" style={{ marginTop: 10 }}>
-            <input
-              className="input"
+            <Input
               placeholder="domain.ru"
               value={newDomain}
               onChange={(e) => setNewDomain(e.target.value)}
+              aria-label="New domain"
             />
 
             <div className="row">
@@ -296,46 +274,46 @@ export default function Settings(props: { token: string }) {
                 value={newMode}
                 onChange={(e) => setNewMode(e.target.value as any)}
                 style={{ flex: 1 }}
+                aria-label="Mode"
+                disabled={busy}
               >
                 <option value="auto">auto</option>
                 <option value="suggest">suggest</option>
                 <option value="manual">manual</option>
               </select>
 
-              <input
-                className="input"
+              <Input
                 placeholder="#tag"
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
-                style={{ flex: 1 }}
+                style={{ flex: 1 } as any}
+                aria-label="New tag"
               />
             </div>
 
             <div className="row">
-              <button
-                className="btn"
-                style={{ flex: 1, textAlign: "left" }}
+              <Button
+                variant="secondary"
+                style={{ flex: 1, textAlign: "left", justifyContent: "flex-start" }}
                 onClick={() => setNewSub(!newSub)}
+                disabled={busy}
               >
                 Поддомены: <b>{newSub ? "да" : "нет"}</b>
-              </button>
+              </Button>
 
-              <button
-                className="btn"
-                style={{ flex: 1, textAlign: "left" }}
+              <Button
+                variant="secondary"
+                style={{ flex: 1, textAlign: "left", justifyContent: "flex-start" }}
                 onClick={() => setNewPinned(!newPinned)}
+                disabled={busy}
               >
                 На Home: <b>{newPinned ? "да" : "нет"}</b>
-              </button>
+              </Button>
             </div>
 
-            <button
-              className="btn btnPrimary"
-              disabled={busy}
-              onClick={addDomainRule}
-            >
+            <Button variant="primary" disabled={busy} onClick={addDomainRule}>
               Добавить правило
-            </button>
+            </Button>
           </div>
 
           {saved ? (
@@ -347,43 +325,29 @@ export default function Settings(props: { token: string }) {
           <div className="col" style={{ marginTop: 12 }}>
             {domainRules.length ? (
               domainRules.map((r) => (
-                <div
-                  key={r.id}
-                  className="card"
-                  style={{ padding: 12, boxShadow: "none" }}
-                >
+                <Card key={r.id} style={{ padding: 12, boxShadow: "none" }}>
                   <div style={{ fontWeight: 800 }}>
                     {r.domain} <span className="muted">· {r.mode}</span>
                   </div>
 
                   <div className="small" style={{ marginTop: 6 }}>
-                    Тег: <b>{r.tag_name}</b> · Поддомены:{" "}
-                    {r.include_subdomains ? "да" : "нет"} · На Home:{" "}
+                    Тег: <b>{r.tag_name}</b> · Поддомены: {r.include_subdomains ? "да" : "нет"} · На Home:{" "}
                     {r.is_pinned ? "да" : "нет"}
                   </div>
 
                   <div className="row" style={{ marginTop: 10 }}>
-                    <button
-                      className="btn"
+                    <Button
+                      variant="secondary"
                       style={{ flex: 1 }}
                       disabled={busy}
                       onClick={async () => {
                         setBusy(true);
                         try {
-                          const upd = await updateDomainRule(props.token, r.id, {
-                            ...r,
-                            is_pinned: !r.is_pinned,
-                          } as any);
-                          setDomainRules(
-                            domainRules.map((x) => (x.id === r.id ? upd : x))
-                          );
+                          const upd = await updateDomainRule(props.token, r.id, { ...r, is_pinned: !r.is_pinned } as any);
+                          setDomainRules(domainRules.map((x) => (x.id === r.id ? upd : x)));
                         } catch (e: any) {
                           if (e instanceof HttpError && e.status === 402) {
-                            nav(
-                              `/pro?reason=${encodeURIComponent(
-                                e.detail || e.message
-                              )}`
-                            );
+                            nav(`/pro?reason=${encodeURIComponent(e.detail || e.message)}`);
                             return;
                           }
                           throw e;
@@ -393,10 +357,10 @@ export default function Settings(props: { token: string }) {
                       }}
                     >
                       {r.is_pinned ? "Убрать с Home" : "Показать на Home"}
-                    </button>
+                    </Button>
 
-                    <button
-                      className="btn"
+                    <Button
+                      variant="secondary"
                       style={{ flex: 1 }}
                       disabled={busy}
                       onClick={async () => {
@@ -410,9 +374,9 @@ export default function Settings(props: { token: string }) {
                       }}
                     >
                       Удалить
-                    </button>
+                    </Button>
                   </div>
-                </div>
+                </Card>
               ))
             ) : (
               <div className="small" style={{ marginTop: 8 }}>
@@ -420,17 +384,16 @@ export default function Settings(props: { token: string }) {
               </div>
             )}
           </div>
-        </div>
+        </Card>
 
-        <div className="card" style={{ padding: 14 }}>
+        <Card className="p-4">
           <div style={{ fontWeight: 800 }}>Данные</div>
           <div className="small" style={{ marginTop: 6 }}>
-            В MVP “Удалить” отправляет в корзину (чтобы можно было отменить).
-            Здесь можно очистить корзину полностью.
+            В MVP “Удалить” отправляет в корзину (чтобы можно было отменить). Здесь можно очистить корзину полностью.
           </div>
 
-          <button
-            className="btn"
+          <Button
+            variant="secondary"
             onClick={async () => {
               const res = await purgeDeleted(props.token);
               invalidateSummaryCache();
@@ -440,27 +403,26 @@ export default function Settings(props: { token: string }) {
             }}
           >
             Очистить корзину
-          </button>
+          </Button>
 
           {purged ? <div className="small">{purged}</div> : null}
-        </div>
+        </Card>
 
-        <div className="card" style={{ padding: 14 }}>
+        <Card className="p-4">
           <div style={{ fontWeight: 800 }}>Приватность</div>
           <div className="small" style={{ marginTop: 6 }}>
-            Мы не храним файлы, только указатели (file_id) и текст/подписи заметок,
-            чтобы вы могли разбирать инбокс.
+            Мы не храним файлы, только указатели (file_id) и текст/подписи заметок, чтобы вы могли разбирать инбокс.
           </div>
-        </div>
+        </Card>
 
         {import.meta.env.DEV ? (
-          <div className="card" style={{ padding: 14 }}>
+          <Card className="p-4">
             <div style={{ fontWeight: 800 }}>DEV</div>
             <div className="small" style={{ marginTop: 6 }}>
               Заполнение тестовыми данными для разработки.
             </div>
-            <button
-              className="btn btnPrimary"
+            <Button
+              variant="primary"
               disabled={devBusy}
               onClick={async () => {
                 setDevBusy(true);
@@ -471,10 +433,7 @@ export default function Settings(props: { token: string }) {
                   nav("/");
                   setTimeout(() => window.location.reload(), 100);
                 } catch (e: any) {
-                  const msg =
-                    e instanceof HttpError
-                      ? e.detail || e.message
-                      : "Seed failed";
+                  const msg = e instanceof HttpError ? e.detail || e.message : "Seed failed";
                   setDevMsg(msg);
                 } finally {
                   setDevBusy(false);
@@ -482,18 +441,18 @@ export default function Settings(props: { token: string }) {
               }}
             >
               DEV: заполнить тестовыми данными (reset)
-            </button>
+            </Button>
             {devMsg ? (
               <div className="small" style={{ marginTop: 8 }}>
                 {devMsg}
               </div>
             ) : null}
-          </div>
+          </Card>
         ) : null}
 
-        <button className="btn" onClick={() => setConfirm(true)} hidden={confirm}>
+        <Button variant="secondary" onClick={() => setConfirm(true)} hidden={confirm}>
           Удалить все данные
-        </button>
+        </Button>
 
         <div className="small" hidden={confirm}>
           Удаляет все заметки и теги. Правила доменов, авторазбор и подписка/биллинг не трогаются.

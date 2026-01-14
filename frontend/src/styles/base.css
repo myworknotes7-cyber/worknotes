@@ -2,11 +2,14 @@
 
 *{ box-sizing: border-box; }
 html, body { height: 100%; }
+
 body{
   margin: 0;
   font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;
   background: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 a{ color: inherit; text-decoration: none; }
@@ -41,7 +44,31 @@ a{ color: inherit; text-decoration: none; }
   border-radius: var(--radius-md);
   padding: 12px 14px;
   font-size: 14px;
+  cursor: pointer;
+  transition: transform var(--ease), box-shadow var(--ease), background var(--ease), border-color var(--ease), opacity var(--ease);
+  user-select: none;
 }
+.btn:hover{
+  background: #fff;
+  box-shadow: var(--shadow-xs);
+}
+.btn:active{
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.btn:disabled{
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btnPrimary{
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.btnPrimary:hover{ box-shadow: var(--shadow-sm); }
+.btnPrimary:active{ transform: translateY(1px); box-shadow: none; }
+
 .splitBtn{
   display: flex;
   position: relative;
@@ -78,15 +105,10 @@ a{ color: inherit; text-decoration: none; }
   padding: 10px 12px;
   border-radius: 10px;
   font-size: 14px;
+  cursor: pointer;
 }
 .splitMenuItem:hover{
   background: var(--surface2);
-}
-
-.btnPrimary{
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: #fff;
 }
 
 .row{ display:flex; gap: 10px; }
@@ -103,7 +125,11 @@ a{ color: inherit; text-decoration: none; }
   border-radius: 999px;
   padding: 8px 10px;
   font-size: 13px;
+  cursor: pointer;
+  transition: background var(--ease), transform var(--ease), box-shadow var(--ease);
 }
+.chip:hover{ background: #fff; box-shadow: var(--shadow-xs); }
+.chip:active{ transform: translateY(1px); box-shadow: none; }
 
 .topbar{
   display:flex;
@@ -135,14 +161,22 @@ a{ color: inherit; text-decoration: none; }
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface2);
+  background: var(--surface);
   outline: none;
+  transition: box-shadow var(--ease), border-color var(--ease), background var(--ease);
+}
+.input:hover{ background: #fff; }
+.input:focus{
+  border-color: rgba(17,17,17,0.30);
+  box-shadow: var(--ring);
 }
 
 .sheetBackdrop{
   position: fixed;
   inset: 0;
   background: rgba(0,0,0,0.25);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display:flex;
   align-items:flex-end;
   justify-content:center;
@@ -154,6 +188,7 @@ a{ color: inherit; text-decoration: none; }
   border-top-right-radius: 18px;
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow);
   padding: 14px;
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
 }
@@ -170,6 +205,7 @@ a{ color: inherit; text-decoration: none; }
 .switchLabel{ display:flex; flex-direction: column; gap: 2px; }
 .switchTitle{ font-weight: 700; }
 .switchHint{ font-size: 12px; color: var(--muted); }
+
 .toggle{
   width: 46px;
   height: 28px;
@@ -177,6 +213,7 @@ a{ color: inherit; text-decoration: none; }
   border: 1px solid var(--border);
   background: var(--surface2);
   position: relative;
+  transition: background var(--ease), border-color var(--ease);
 }
 .toggleOn{ background: #111111; border-color: #111111; }
 .toggleKnob{
@@ -202,7 +239,10 @@ a{ color: inherit; text-decoration: none; }
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow);
+  transition: transform var(--ease), box-shadow var(--ease), background var(--ease);
 }
+.tile:hover{ box-shadow: var(--shadow-sm); }
+.tile:active{ transform: translateY(1px); box-shadow: var(--shadow); }
 .tileTitle{ font-weight: 800; }
 .tileCount{ font-size: 22px; font-weight: 900; margin-top: 4px; }
 .tileHint{ font-size: 12px; color: var(--muted); margin-top: 6px; }
@@ -215,6 +255,8 @@ a{ color: inherit; text-decoration: none; }
   width: calc(100% - 24px);
   max-width: 560px;
   background: rgba(17,17,17,0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #fff;
   padding: 12px 14px;
   border-radius: 14px;
