@@ -1,7 +1,13 @@
-export default function PrimaryButton(props: { children: string; onClick: () => void; disabled?: boolean }) {
+import { Button } from "../../ui/primitives";
+
+export default function PrimaryButton(props: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
-    <button className={"btn btnPrimary"} onClick={props.onClick} disabled={props.disabled} style={{ width: "100%", opacity: props.disabled ? 0.6 : 1 }}>
+    <Button variant="primary" onClick={props.onClick} disabled={props.disabled} style={{ width: "100%" }}>
       {props.children}
-    </button>
+    </Button>
   );
 }
