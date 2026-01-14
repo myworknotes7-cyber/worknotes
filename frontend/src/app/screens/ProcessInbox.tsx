@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import AppShell from "../components/AppShell";
 import ProgressPill from "../components/ProgressPill";
 import NoteCardFocus from "../components/NoteCardFocus";
-import PrimaryButton from "../components/PrimaryButton";
 import ActionBar from "../components/ActionBar";
 import TagPickerSheet from "../components/TagPickerSheet";
 import ConfirmSheet from "../components/ConfirmSheet";
@@ -11,6 +10,7 @@ import { inboxNext, Note } from "../api/inbox";
 import { recentTags, addTag, removeTag, Tag } from "../api/tags";
 import { togglePin, archiveNote, unarchiveNote, deleteNote, restoreNote } from "../api/notes";
 import { useNavigate } from "react-router-dom";
+import { Button, Card } from "../../ui/primitives";
 
 type Undo =
   | { kind: "tag"; noteId: number; tagName: string }
@@ -41,10 +41,7 @@ export default function ProcessInbox(props: { token: string }) {
 
   useEffect(() => {
     (async () => {
-      const [t] = await Promise.all([
-        recentTags(props.token, 10),
-        loadNext([])
-      ]);
+      const [t] = await Promise.all([recentTags(props.token, 10), loadNext([])]);
       setTags(t);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,41 +128,74 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   return (
-    <AppShell title="Разобрать вручную" right={<button className="btn" onClick={() => nav("/")}>✕</button>} back backFallback="/">
+    <AppShell
+      title="Разобрать вручную"
+      right={
+        <Button
+          variant="ghost"
+          onClick={() => nav("/")}
+          aria-label="Close"
+          className="h-9 w-10 justify-center px-0"
+          style={{ border: "none", boxShadow: "none" }}
+          disabled={busy}
+        >
+          ✕
+        </Button>
+      }
+      back
+      backFallback="/"
+    >
       <div className="col">
         <ProgressPill remaining={remaining} />
 
         {!note ? (
-          <div className="card" style={{ padding: 14 }}>
+          <Card style={{ padding: 14 }}>
             <div style={{ fontWeight: 800, fontSize: 18 }}>Инбокс пуст</div>
-            <div className="small" style={{ marginTop: 8 }}>Все заметки получили теги или были убраны в архив.</div>
-            <div style={{ marginTop: 12 }}>
-              <button className="btn btnPrimary" style={{ width: "100%" }} onClick={() => nav("/")}>На главную</button>
+            <div className="small" style={{ marginTop: 8 }}>
+              Все заметки получили теги или были убраны в архив.
             </div>
-          </div>
+            <div style={{ marginTop: 12 }}>
+              <Button variant="primary" style={{ width: "100%" }} onClick={() => nav("/")}>
+                На главную
+              </Button>
+            </div>
+          </Card>
         ) : (
           <>
             <NoteCardFocus note={note} />
 
-{note.suggested_tag ? (
-  <div className="card" style={{ padding: 12 }}>
-    <div className="small">Обнаружен домен: <b>{note.suggested_domain}</b></div>
-    <div style={{ marginTop: 6, fontWeight: 800 }}>Предложение: {note.suggested_tag}</div>
-    <button className="btn btnPrimary" style={{ width: "100%", marginTop: 10 }} disabled={busy} onClick={() => onPickTag(note.suggested_tag!)}>
-      Применить тег
-    </button>
-  </div>
-) : null}
+            {note.suggested_tag ? (
+              <Card style={{ padding: 12 }}>
+                <div className="small">
+                  Обнаружен домен: <b>{note.suggested_domain}</b>
+                </div>
+                <div style={{ marginTop: 6, fontWeight: 800 }}>Предложение: {note.suggested_tag}</div>
+                <Button
+                  variant="primary"
+                  style={{ width: "100%", marginTop: 10 }}
+                  disabled={busy}
+                  onClick={() => onPickTag(note.suggested_tag!)}
+                >
+                  Применить тег
+                </Button>
+              </Card>
+            ) : null}
 
-            <div className="card" style={{ padding: 12 }}>
-              <div className="small" style={{ marginBottom: 8 }}>Быстрые теги</div>
-              <div className="chips">
-                {tags.slice(0, 8).map(t => (
-                  <button key={t.id} className="chip" disabled={busy} onClick={() => onPickTag(t.name)}>{t.name}</button>
-                ))}
-                <button className="chip" disabled={busy} onClick={() => setTagOpen(true)}>+</button>
+            <Card style={{ padding: 12 }}>
+              <div className="small" style={{ marginBottom: 8 }}>
+                Быстрые теги
               </div>
-            </div>
+              <div className="chips">
+                {tags.slice(0, 8).map((t) => (
+                  <button key={t.id} className="chip" disabled={busy} onClick={() => onPickTag(t.name)}>
+                    {t.name}
+                  </button>
+                ))}
+                <button className="chip" disabled={busy} onClick={() => setTagOpen(true)}>
+                  +
+                </button>
+              </div>
+            </Card>
 
             <ActionBar
               busy={busy}
@@ -175,7 +205,9 @@ export default function ProcessInbox(props: { token: string }) {
               onDelete={() => setConfirmDelete(true)}
             />
 
-            <PrimaryButton onClick={onNext} disabled={busy}>Далее</PrimaryButton>
+            <Button variant="primary" onClick={onNext} disabled={busy}>
+              Далее
+            </Button>
           </>
         )}
       </div>
@@ -193,7 +225,10 @@ export default function ProcessInbox(props: { token: string }) {
       <ToastUndo
         open={toastOpen}
         message={toastMsg}
-        onUndo={async () => { await doUndo(); setToastOpen(false); }}
+        onUndo={async () => {
+          await doUndo();
+          setToastOpen(false);
+        }}
         onClose={() => setToastOpen(false)}
       />
     </AppShell>

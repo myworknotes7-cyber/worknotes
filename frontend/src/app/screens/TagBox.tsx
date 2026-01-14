@@ -8,6 +8,7 @@ import { deleteNote, restoreNote, archiveNote, unarchiveNote } from "../api/note
 import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
+import { Button, Card } from "../../ui/primitives";
 
 type NotesPage = { items: Note[]; total: number; offset: number; limit: number };
 
@@ -28,7 +29,10 @@ export default function TagBox(props: { token: string }) {
   // bulk mode
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Record<number, true>>({});
-  const selectedIds = useMemo(() => Object.keys(selected).map(x => parseInt(x, 10)).filter(n => Number.isFinite(n)), [selected]);
+  const selectedIds = useMemo(
+    () => Object.keys(selected).map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n)),
+    [selected]
+  );
   const selectedCount = selectedIds.length;
 
   const [tagOpen, setTagOpen] = useState(false);
@@ -43,13 +47,17 @@ export default function TagBox(props: { token: string }) {
     setBusy(true);
     try {
       const off = reset ? 0 : offset;
-      const res = await http<NotesPage>(`/api/boxes/tag/${encodeURIComponent(tagName)}?limit=20&offset=${off}`, {}, props.token);
+      const res = await http<NotesPage>(
+        `/api/boxes/tag/${encodeURIComponent(tagName)}?limit=20&offset=${off}`,
+        {},
+        props.token
+      );
       setTotal(res.total);
       if (reset) {
         setItems(res.items);
         setOffset(res.items.length);
       } else {
-        setItems(prev => [...prev, ...res.items]);
+        setItems((prev) => [...prev, ...res.items]);
         setOffset(offset + res.items.length);
       }
     } finally {
@@ -58,7 +66,9 @@ export default function TagBox(props: { token: string }) {
   }
 
   useEffect(() => {
-    setItems([]); setTotal(0); setOffset(0);
+    setItems([]);
+    setTotal(0);
+    setOffset(0);
     resetSelection();
     load(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,7 +77,10 @@ export default function TagBox(props: { token: string }) {
   async function actDelete(n: Note) {
     await deleteNote(props.token, n.id);
     setToastMsg("Удалено (в корзину)");
-    setUndo(() => async () => { await restoreNote(props.token, n.id); await load(true); });
+    setUndo(() => async () => {
+      await restoreNote(props.token, n.id);
+      await load(true);
+    });
     setToastOpen(true);
     await load(true);
   }
@@ -75,7 +88,10 @@ export default function TagBox(props: { token: string }) {
   async function actArchive(n: Note) {
     await archiveNote(props.token, n.id);
     setToastMsg("Отправлено в архив");
-    setUndo(() => async () => { await unarchiveNote(props.token, n.id); await load(true); });
+    setUndo(() => async () => {
+      await unarchiveNote(props.token, n.id);
+      await load(true);
+    });
     setToastOpen(true);
     await load(true);
   }
@@ -129,15 +145,29 @@ export default function TagBox(props: { token: string }) {
 
   const right = (
     <div className="row" style={{ gap: 8 }}>
-      <button className="btn" onClick={async () => {
-        const next = !selectMode;
-        setSelectMode(next);
-        setSelected({});
-        if (next) await ensureRecentTags();
-      }} disabled={busy}>
+      <Button
+        variant={selectMode ? "primary" : "secondary"}
+        onClick={async () => {
+          const next = !selectMode;
+          setSelectMode(next);
+          setSelected({});
+          if (next) await ensureRecentTags();
+        }}
+        disabled={busy}
+      >
         {selectMode ? "Готово" : "Выбрать"}
-      </button>
-      <button className="btn" onClick={() => nav("/")}>✕</button>
+      </Button>
+
+      <Button
+        variant="ghost"
+        onClick={() => nav("/")}
+        aria-label="Close"
+        className="h-9 w-10 justify-center px-0"
+        style={{ border: "none", boxShadow: "none" }}
+        disabled={busy}
+      >
+        ✕
+      </Button>
     </div>
   );
 
@@ -145,33 +175,52 @@ export default function TagBox(props: { token: string }) {
     <AppShell title={tagName} right={right} back backFallback="/">
       <div className="col">
         {selectMode && selectedCount > 0 ? (
-          <div className="card" style={{ padding: 12 }}>
+          <Card style={{ padding: 12 }}>
             <div className="row" style={{ alignItems: "center" }}>
               <div style={{ fontWeight: 800 }}>Выбрано: {selectedCount}</div>
-              <button className="btn" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>Снять</button>
+              <Button variant="ghost" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>
+                Снять
+              </Button>
             </div>
+
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn" style={{ flex: 1 }} onClick={async () => { await ensureRecentTags(); setTagOpen(true); }} disabled={busy}>Тег</button>
-              <button className="btn" style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>Архив</button>
+              <Button
+                style={{ flex: 1 }}
+                onClick={async () => {
+                  await ensureRecentTags();
+                  setTagOpen(true);
+                }}
+                disabled={busy}
+              >
+                Тег
+              </Button>
+              <Button variant="secondary" style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>
+                Архив
+              </Button>
             </div>
-            <div className="small muted" style={{ marginTop: 8 }}>Bulk-действия доступны в Pro.</div>
-          </div>
+            <div className="small muted" style={{ marginTop: 8 }}>
+              Bulk-действия доступны в Pro.
+            </div>
+          </Card>
         ) : null}
 
-        {items.map(n => {
+        {items.map((n) => {
           const checked = !!selected[n.id];
           return (
-            <div key={n.id} className="card" style={{ padding: 14 }}>
+            <Card key={n.id} style={{ padding: 14 }}>
               <div className="row" style={{ alignItems: "center" }}>
                 {selectMode ? (
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={() => setSelected(prev => {
-                      const copy = { ...prev };
-                      if (copy[n.id]) delete copy[n.id]; else copy[n.id] = true;
-                      return copy;
-                    })}
+                    onChange={() =>
+                      setSelected((prev) => {
+                        const copy = { ...prev };
+                        if (copy[n.id]) delete copy[n.id];
+                        else copy[n.id] = true;
+                        return copy;
+                      })
+                    }
                   />
                 ) : null}
                 <div className="small" style={{ marginLeft: selectMode ? 10 : 0 }}>
@@ -180,21 +229,33 @@ export default function TagBox(props: { token: string }) {
               </div>
 
               <div style={{ marginTop: 8, fontWeight: 800 }}>{n.text_preview || "(без текста)"}</div>
-              {n.tags?.length ? <div className="small" style={{ marginTop: 8 }}>Теги: {n.tags.join(" ")}</div> : null}
+              {n.tags?.length ? (
+                <div className="small" style={{ marginTop: 8 }}>
+                  Теги: {n.tags.join(" ")}
+                </div>
+              ) : null}
 
               {!selectMode ? (
                 <div className="row" style={{ marginTop: 10 }}>
-                  <button className="btn" style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>Архив</button>
-                  <button className="btn" style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>Удалить</button>
+                  <Button variant="secondary" style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>
+                    Архив
+                  </Button>
+                  <Button style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>
+                    Удалить
+                  </Button>
                 </div>
               ) : null}
-            </div>
+            </Card>
           );
         })}
 
-        <button className="btn" onClick={() => load(false)} disabled={busy || offset >= total} style={{ opacity: offset < total ? 1 : 0.5 }}>
+        <Button
+          onClick={() => load(false)}
+          disabled={busy || offset >= total}
+          style={{ opacity: offset < total ? 1 : 0.5 }}
+        >
           Загрузить ещё ({offset}/{total})
-        </button>
+        </Button>
       </div>
 
       <TagPickerSheet open={tagOpen} token={props.token} recent={tags} onClose={() => setTagOpen(false)} onPick={onPickBulkTag} />
@@ -202,7 +263,10 @@ export default function TagBox(props: { token: string }) {
       <ToastUndo
         open={toastOpen}
         message={toastMsg}
-        onUndo={async () => { if (undo) await undo(); setToastOpen(false); }}
+        onUndo={async () => {
+          if (undo) await undo();
+          setToastOpen(false);
+        }}
         onClose={() => setToastOpen(false)}
       />
     </AppShell>

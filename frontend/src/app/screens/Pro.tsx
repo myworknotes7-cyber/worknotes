@@ -2,6 +2,7 @@ import AppShell from "../components/AppShell";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getSubscription, getTributeLinks, Subscription, TributeLinks } from "../api/subscription";
+import { Button, Card } from "../../ui/primitives";
 
 function reasonText(reason?: string) {
   switch (reason) {
@@ -50,12 +51,24 @@ export default function ProScreen(props: { token: string }) {
       title="WorkNotes Pro"
       back
       backFallback="/"
-      right={<button className="btn" onClick={() => nav("/")} aria-label="Close">✕</button>}
+      right={
+        <Button
+          variant="ghost"
+          onClick={() => nav("/")}
+          aria-label="Close"
+          className="h-9 w-10 justify-center px-0"
+          style={{ border: "none", boxShadow: "none" }}
+        >
+          ✕
+        </Button>
+      }
     >
       <div className="col">
-        <div className="card" style={{ padding: 14 }}>
+        <Card style={{ padding: 14 }}>
           <div style={{ fontWeight: 900, fontSize: 18 }}>Pro</div>
-          <div className="small" style={{ marginTop: 8 }}>{reasonText(reason)}</div>
+          <div className="small" style={{ marginTop: 8 }}>
+            {reasonText(reason)}
+          </div>
 
           {sub ? (
             <div className="row" style={{ marginTop: 12, alignItems: "center" }}>
@@ -65,41 +78,58 @@ export default function ProScreen(props: { token: string }) {
               </div>
             </div>
           ) : (
-            <div className="small" style={{ marginTop: 12 }}>Загрузка статуса…</div>
+            <div className="small" style={{ marginTop: 12 }}>
+              Загрузка статуса…
+            </div>
           )}
 
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn btnPrimary" onClick={openPay} disabled={!links?.telegram_url && !links?.web_url}>
+            <Button variant="primary" onClick={openPay} disabled={!links?.telegram_url && !links?.web_url}>
               Получить Pro
-            </button>
-            <button className="btn" onClick={async () => {
-              const s = await getSubscription(props.token);
-              setSub(s);
-              setMsg("Статус обновлён");
-              setTimeout(() => setMsg(""), 1200);
-            }}>
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                const s = await getSubscription(props.token);
+                setSub(s);
+                setMsg("Статус обновлён");
+                setTimeout(() => setMsg(""), 1200);
+              }}
+            >
               Обновить статус
-            </button>
+            </Button>
           </div>
 
-          {msg ? <div className="small" style={{ marginTop: 8 }}>{msg}</div> : null}
+          {msg ? (
+            <div className="small" style={{ marginTop: 8 }}>
+              {msg}
+            </div>
+          ) : null}
           {!links?.telegram_url && !links?.web_url ? (
             <div className="small" style={{ marginTop: 8 }}>
               Ссылка оплаты не настроена (нужны TRIBUTE_* переменные на backend).
             </div>
           ) : null}
-        </div>
+        </Card>
 
-        <div className="card" style={{ padding: 14 }}>
+        <Card style={{ padding: 14 }}>
           <div style={{ fontWeight: 800 }}>Что даёт Pro</div>
           <ul className="small" style={{ marginTop: 10, paddingLeft: 18 }}>
-            <li><b>Bulk-действия</b>: выбрать несколько заметок → тег/архив.</li>
-            <li><b>Правила доменов</b>: больше правил, больше закреплений на Home.</li>
-            <li><b>Авто-режим домена</b>: тег ставится автоматически при сохранении ссылки.</li>
+            <li>
+              <b>Bulk-действия</b>: выбрать несколько заметок → тег/архив.
+            </li>
+            <li>
+              <b>Правила доменов</b>: больше правил, больше закреплений на Home.
+            </li>
+            <li>
+              <b>Авто-режим домена</b>: тег ставится автоматически при сохранении ссылки.
+            </li>
             <li>Дальше по плану: поиск по заметкам.</li>
           </ul>
-          <button className="btn" style={{ marginTop: 10 }} onClick={() => nav("/settings")}>Открыть настройки</button>
-        </div>
+          <Button variant="secondary" style={{ marginTop: 10 }} onClick={() => nav("/settings")}>
+            Открыть настройки
+          </Button>
+        </Card>
       </div>
     </AppShell>
   );
