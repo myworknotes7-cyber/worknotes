@@ -10,6 +10,7 @@ import { HttpError } from "../api/http";
 import NotesSearchBar from "../components/NotesSearchBar";
 
 import { Button, Card } from "../../ui/primitives";
+import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
 const SEARCH_DEBOUNCE_MS = 400;
 const TEXT_LOADING = "Загрузка...";
@@ -377,33 +378,28 @@ export default function Box(props: { token: string }) {
 
         <div className="small muted" style={{ minHeight: 18 }}>
           {listBusy ? (listMode === "more" ? TEXT_LOADING : items.length ? TEXT_REFRESH : TEXT_LOADING) : null}
+        {listBusy && !error && items.length === 0 ? <LoadingCard message="Загрузка списка..." /> : null}
         </div>
 
         {error ? (
-          <Card style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}>
-            <div>{error}</div>
-            {canRetry ? (
-              <Button
-                style={{ marginTop: 10 }}
-                onClick={async () => {
-                  const controller = new AbortController();
-                  await load(1, true, controller.signal);
-                }}
-                disabled={busy}
-              >
-                Retry
-              </Button>
-            ) : null}
-          </Card>
+          <ErrorState
+            title="Ошибка"
+            message={error}
+            actionLabel={canRetry ? "Повторить" : undefined}
+            onAction={
+              canRetry
+                ? () => {
+                    const controller = new AbortController();
+                    void load(1, true, controller.signal);
+                  }
+                : undefined
+            }
+            disabled={busy}
+          />
         ) : null}
 
         {!listBusy && !error && items.length === 0 ? (
-          <Card style={{ padding: 12 }}>
-            <div style={{ fontWeight: 700 }}>{TEXT_EMPTY_TITLE}</div>
-            <div className="small muted" style={{ marginTop: 6 }}>
-              {TEXT_EMPTY_HINT}
-            </div>
-          </Card>
+          <EmptyState title={TEXT_EMPTY_TITLE} hint={TEXT_EMPTY_HINT} />
         ) : null}
 
         {selectMode && selectedCount > 0 ? (

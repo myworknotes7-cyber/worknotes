@@ -6,6 +6,7 @@ import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveM
 import { applyAutoSort, ignoreAutoSort, previewAutoSort, resolveAutoSortApply, undoAutoSort } from "../api/inbox";
 
 import { Button, Card } from "../../ui/primitives";
+import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
 type Section = "preview" | "history";
 
@@ -334,10 +335,12 @@ export default function AutoSort({ token }: { token: string }) {
               </div>
             </div>
 
-            {previewBusy ? <div className="small muted" style={{ marginTop: 12 }}>Загрузка...</div> : null}
-            {previewError ? <div className="small" style={{ marginTop: 12, color: "#b00" }}>{previewError}</div> : null}
+            {previewBusy ? <LoadingCard message="Загрузка предпросмотра..." /> : null}
+            {!previewBusy && previewError ? (
+              <ErrorState title="Не удалось загрузить" message={previewError} actionLabel="Повторить" onAction={() => void loadPreview()} />
+            ) : null}
             {!previewBusy && !previewError && !preview?.items?.length ? (
-              <div className="small muted" style={{ marginTop: 12 }}>Нечего применять.</div>
+              <EmptyState title="Нечего применять" hint="Нет новых заметок для авторазбора." actionLabel="Обновить" onAction={() => void loadPreview()} />
             ) : null}
 
             <div className="col" style={{ marginTop: 12 }}>
@@ -427,6 +430,12 @@ export default function AutoSort({ token }: { token: string }) {
             <div className="small muted" style={{ marginTop: 6 }}>
               {runId ? `Последний запуск: ${runId}` : "Последний запуск: —"}
             </div>
+
+            {!runId ? (
+              <div style={{ marginTop: 12 }}>
+                <EmptyState title="Нет запусков" hint="Сначала выполните авторазбор на главном экране или в предпросмотре." />
+              </div>
+            ) : null}
 
             <Button variant="primary" onClick={onUndo} disabled={!runId || undoBusy || !token} style={{ marginTop: 12 }}>
               Откатить последний запуск
