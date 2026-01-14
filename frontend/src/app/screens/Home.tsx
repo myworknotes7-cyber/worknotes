@@ -181,6 +181,7 @@ export default function Home(props: { token: string }) {
           aria-label="Settings"
           onClick={() => nav("/settings")}
           className="h-9 w-10 justify-center px-0"
+          data-testid="settings-open"
         >
           ⚙
         </Button>
