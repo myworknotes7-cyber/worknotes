@@ -168,6 +168,7 @@ export default function AutoSort({ token }: { token: string }) {
       const undone = Number(res.undone_count ?? 0);
       setToastMsg(`Откат выполнен: ${undone}`);
       setToastOpen(true);
+      await loadPreview();
     } finally {
       setUndoBusy(false);
     }
