@@ -28,6 +28,11 @@ export function invalidateSummaryCache() {
   summaryCache = { ts: 0 };
 }
 
+export async function refreshSummary(token: string) {
+  invalidateSummaryCache();
+  return getSummary(token);
+}
+
 export async function getSummary(token: string) {
   const now = Date.now();
   if (summaryCache.token !== token) {

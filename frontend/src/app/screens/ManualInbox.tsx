@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getSummary } from "../api/boxes";
+import { getSummary, refreshSummary } from "../api/boxes";
 import { http } from "../api/http";
 import NotesFiltersBar, { NotesFiltersDraft, parseCsv, normalizeCsv } from "../components/NotesFiltersBar";
 import { listNotes, NoteItem } from "../api/notes";
@@ -157,7 +157,7 @@ export default function ManualInbox({ token }: { token: string }) {
         token
       );
 
-      const s = await getSummary(token);
+      const s = await refreshSummary(token);
       setSummary(s);
 
       // reload list with current filters

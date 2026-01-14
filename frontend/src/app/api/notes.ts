@@ -1,4 +1,5 @@
 import { http } from "./http";
+import { refreshSummary } from "./boxes";
 
 export type NoteItem = {
   id: number;
@@ -89,7 +90,7 @@ export async function patchNote(
   payload: { tags?: string[] },
   token: string
 ): Promise<NoteItem> {
-  return http<NoteItem>(
+  const res = await http<NoteItem>(
     `/api/notes/${noteId}`,
     {
       method: "PATCH",
@@ -98,6 +99,8 @@ export async function patchNote(
     },
     token
   );
+  await refreshSummary(token);
+  return res;
 }
 
 /**
@@ -111,35 +114,45 @@ export async function togglePin(
   token: string,
   noteId: number
 ): Promise<{ is_pinned: boolean }> {
-  return http<{ is_pinned: boolean }>(
+  const res = await http<{ is_pinned: boolean }>(
     `/api/notes/${noteId}/pin/toggle`,
     { method: "POST" },
     token
   );
+  await refreshSummary(token);
+  return res;
 }
 
 export async function archiveNote(token: string, noteId: number): Promise<void> {
   await http<void>(`/api/notes/${noteId}/archive`, { method: "POST" }, token);
+  await refreshSummary(token);
 }
 
 export async function unarchiveNote(token: string, noteId: number): Promise<void> {
   await http<void>(`/api/notes/${noteId}/unarchive`, { method: "POST" }, token);
+  await refreshSummary(token);
 }
 
 export async function deleteNote(token: string, noteId: number): Promise<void> {
   await http<void>(`/api/notes/${noteId}`, { method: "DELETE" }, token);
+  await refreshSummary(token);
 }
 
 export async function restoreNote(token: string, noteId: number): Promise<void> {
   await http<void>(`/api/notes/${noteId}/restore`, { method: "POST" }, token);
+  await refreshSummary(token);
 }
 
 export async function deleteAll(token: string): Promise<{ deleted: number }> {
-  return http<{ deleted: number }>(`/api/me/delete_all`, { method: "POST" }, token);
+  const res = await http<{ deleted: number }>(`/api/me/delete_all`, { method: "POST" }, token);
+  await refreshSummary(token);
+  return res;
 }
 
 export type PurgeDeletedResponse = { purged: number };
 
 export async function purgeDeleted(token: string): Promise<PurgeDeletedResponse> {
-  return http<PurgeDeletedResponse>(`/api/me/purge_deleted`, { method: "POST" }, token);
+  const res = await http<PurgeDeletedResponse>(`/api/me/purge_deleted`, { method: "POST" }, token);
+  await refreshSummary(token);
+  return res;
 }
