@@ -137,6 +137,7 @@ export default function ProcessInbox(props: { token: string }) {
           aria-label="Close"
           className="h-9 w-10 justify-center px-0"
           style={{ border: "none", boxShadow: "none" }}
+          disabled={busy}
         >
           ✕
         </Button>
