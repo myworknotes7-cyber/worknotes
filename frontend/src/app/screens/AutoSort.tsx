@@ -53,6 +53,12 @@ type Group = {
   items: PreviewItem[];
 };
 
+function groupTestId(key: string) {
+  const enc = encodeURIComponent(key || "");
+  const safe = enc.replace(/%/g, "_");
+  return safe ? `autosort-group-${safe}` : "autosort-group";
+}
+
 function groupItems(items: PreviewItem[]): Group[] {
   const groups = new Map<string, PreviewItem[]>();
   for (const item of items) {
@@ -313,7 +319,7 @@ export default function AutoSort({ token }: { token: string }) {
         {section === "preview" ? (
           <Card className="p-4">
             <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-              <div>
+              <div data-testid="autosort-summary">
                 <div style={{ fontWeight: 800 }}>Предпросмотр</div>
                 {preview?.summary ? (
                   <div className="small muted" style={{ marginTop: 6 }}>
@@ -327,10 +333,10 @@ export default function AutoSort({ token }: { token: string }) {
               </div>
 
               <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                <Button onClick={() => onApply(selectedIds)} disabled={!selectedIds.length || applyBusy || previewBusy}>
+                <Button data-testid="autosort-apply-selected" onClick={() => onApply(selectedIds)} disabled={!selectedIds.length || applyBusy || previewBusy}>
                   Применить выбранное
                 </Button>
-                <Button variant="primary" onClick={() => onApply()} disabled={applyBusy || previewBusy || !preview?.items?.length}>
+                <Button data-testid="autosort-apply-all" variant="primary" onClick={() => onApply()} disabled={applyBusy || previewBusy || !preview?.items?.length}>
                   Применить всё
                 </Button>
               </div>
@@ -346,7 +352,7 @@ export default function AutoSort({ token }: { token: string }) {
 
             <div className="col" style={{ marginTop: 12 }}>
               {grouped.map((group) => (
-                <Card key={group.key} className="p-3">
+                <Card key={group.key} className="p-3" data-testid={groupTestId(group.key)}>
                   <div style={{ fontWeight: 700 }}>{group.key}</div>
 
                   <div className="col" style={{ marginTop: 10 }}>
@@ -365,7 +371,7 @@ export default function AutoSort({ token }: { token: string }) {
                       const canIgnore = !!noteId && !ignoreBusyId;
 
                       return (
-                        <div key={noteId} className="row" style={{ gap: 10, alignItems: "flex-start" }}>
+                        <div key={noteId} className="row" style={{ gap: 10, alignItems: "flex-start" }} data-testid={`autosort-item-${noteId}`}>
                           <input
                             type="checkbox"
                             checked={checked}
@@ -438,7 +444,7 @@ export default function AutoSort({ token }: { token: string }) {
               </div>
             ) : null}
 
-            <Button variant="primary" onClick={onUndo} disabled={!runId || undoBusy || !token} style={{ marginTop: 12 }}>
+            <Button data-testid="autosort-undo" variant="primary" onClick={onUndo} disabled={!runId || undoBusy || !token} style={{ marginTop: 12 }}>
               Откатить последний запуск
             </Button>
           </Card>
