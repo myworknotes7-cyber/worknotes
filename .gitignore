@@ -62,3 +62,15 @@ reales/
 dev.ps1
 cleanup-start.ps1
 dev-start.ps1
+
+# --- generated bundles / artifacts ---
+_artifacts/
+archive/
+*.zip
+
+# --- local / cache ---
+node_modules/
+.pytest_cache/
+test-results/
+releases/
+.env

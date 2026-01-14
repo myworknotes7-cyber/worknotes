@@ -326,10 +326,10 @@ export default function AutoSort({ token }: { token: string }) {
               </div>
 
               <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                <Button onClick={() => onApply(selectedIds)} disabled={!selectedIds.length || applyBusy}>
+                <Button onClick={() => onApply(selectedIds)} disabled={!selectedIds.length || applyBusy || previewBusy}>
                   Применить выбранное
                 </Button>
-                <Button variant="primary" onClick={() => onApply()} disabled={applyBusy || !preview?.items?.length}>
+                <Button variant="primary" onClick={() => onApply()} disabled={applyBusy || previewBusy || !preview?.items?.length}>
                   Применить всё
                 </Button>
               </div>
@@ -458,7 +458,14 @@ export default function AutoSort({ token }: { token: string }) {
           onChange={updateResolveChoice}
         />
 
-        <ToastUndo open={toastOpen} message={toastMsg} onClose={() => setToastOpen(false)} />
+        <ToastUndo
+          open={toastOpen}
+          message={toastMsg}
+          onClose={() => setToastOpen(false)}
+          onUndo={runId ? () => void onUndo() : undefined}
+          undoLabel="Undo"
+          disableUndo={!runId || undoBusy}
+        />
       </div>
     </AppShell>
   );
