@@ -54,6 +54,7 @@ type Group = {
 };
 
 function groupTestId(key: string) {
+  if (key === "Без правила") return "autosort-group-no_rule";
   const enc = encodeURIComponent(key || "");
   const safe = enc.replace(/%/g, "_");
   return safe ? `autosort-group-${safe}` : "autosort-group";
@@ -62,7 +63,8 @@ function groupTestId(key: string) {
 function groupItems(items: PreviewItem[]): Group[] {
   const groups = new Map<string, PreviewItem[]>();
   for (const item of items) {
-    const key = item.matched_rule?.name || item.primary_domain || "Без правила";
+    const hasRule = item.matched_rule?.rule_id != null || item.selected_rule_id != null;
+    const key = hasRule ? (item.matched_rule?.name || item.primary_domain || "Без правила") : "Без правила";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
@@ -182,7 +184,9 @@ export default function AutoSort({ token }: { token: string }) {
 
   function candidateDomains(item: PreviewItem): string[] {
     const domains = item.candidates_domains ?? [];
-    return domains.filter((d): d is string => !!d);
+    const primary = item.primary_domain ?? "";
+    const combined = primary && !domains.includes(primary) ? [primary, ...domains] : domains;
+    return combined.filter((d): d is string => !!d);
   }
 
   function rulesForDomain(item: PreviewItem, domain: string): PreviewCandidateRule[] {
@@ -365,7 +369,8 @@ export default function AutoSort({ token }: { token: string }) {
                       const conflictReason = item.conflict_reason;
                       const explanations = item.explanations ?? [];
                       const showDiagnostics = Boolean(confidenceValue || conflictReason || explanations.length);
-                      const shouldResolve = item.needs_review || item.conflict_reason != null;
+                      const noRule = item.matched_rule?.rule_id == null && item.selected_rule_id == null;
+                      const shouldResolve = item.needs_review || item.conflict_reason != null || noRule;
                       const isIgnored = !!item.ignored;
                       const ignoreBusy = ignoreBusyId === noteId;
                       const canIgnore = !!noteId && !ignoreBusyId;

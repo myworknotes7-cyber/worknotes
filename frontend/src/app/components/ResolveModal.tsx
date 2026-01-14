@@ -64,6 +64,7 @@ export default function ResolveModal(props: Props) {
           <select
             id="resolve-domain"
             className="input"
+            data-testid="resolve-domain"
             value={props.choice.domain}
             onChange={(e) => props.onChange({ domain: e.target.value })}
             disabled={props.busy || !props.domains.length}
@@ -85,6 +86,7 @@ export default function ResolveModal(props: Props) {
           <select
             id="resolve-rule"
             className="input"
+            data-testid="resolve-rule"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
             disabled={props.busy || !props.domains.length}
@@ -126,7 +128,7 @@ export default function ResolveModal(props: Props) {
           <Button style={{ flex: 1 }} onClick={props.onClose} disabled={props.busy}>
             Отмена
           </Button>
-          <Button variant="primary" style={{ flex: 1 }} onClick={props.onApply} disabled={applyDisabled}>
+          <Button variant="primary" style={{ flex: 1 }} data-testid="resolve-apply" onClick={props.onApply} disabled={applyDisabled}>
             {props.busy ? "Применяю..." : "Применить выбор"}
           </Button>
         </div>
