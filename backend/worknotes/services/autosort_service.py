@@ -380,7 +380,7 @@ async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:
 
         items = list((run.payload or {}).get("items") or [])
         by_tag: dict[str, int] = defaultdict(int)
-        removed_total = 0
+        removed_notes = 0
 
         for item in items:
             note_id = int(item.get("note_id") or 0)
@@ -398,17 +398,20 @@ async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:
                 continue
 
             remaining = []
+            removed_any = False
             for tag in note.tags:
                 norm = _normalize_tag(tag.name)
                 if norm and norm in tags_to_remove:
                     by_tag[norm] += 1
-                    removed_total += 1
+                    removed_any = True
                 else:
                     remaining.append(tag)
             note.tags = remaining
+            if removed_any:
+                removed_notes += 1
 
         await s.commit()
-        return {"undone_count": removed_total, "by_tag": dict(by_tag)}
+        return {"undone_count": removed_notes, "by_tag": dict(by_tag)}
 
 
 async def quick_apply_autosort(user_id: int) -> dict:
