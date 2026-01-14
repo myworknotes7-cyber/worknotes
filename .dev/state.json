@@ -1,0 +1,10 @@
+﻿{
+    "chromePid":  13612,
+    "backendPsPid":  2528,
+    "chromeProfileMode":  "persistent",
+    "frontendPsPid":  14216,
+    "startedAt":  "2026-01-14T03:06:44",
+    "backendPort":  8000,
+    "chromeProfileDir":  "F:\\Work Notes\\.dev\\chrome-profile",
+    "frontendPort":  5173
+}
