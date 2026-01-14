@@ -1,4 +1,5 @@
 import { http } from "./http";
+import { refreshSummary } from "./boxes";
 
 export type Tag = { id: number; name: string };
 export type TagsPage = { items: Tag[]; total: number; limit: number; offset: number };
@@ -16,15 +17,19 @@ export async function listTags(token: string, q: string, limit = 30, offset = 0)
 }
 
 export async function addTag(token: string, noteId: number, tagName: string) {
-  return http<{ok:boolean}>(`/api/notes/${noteId}/tags`, {
+  const res = await http<{ok:boolean}>(`/api/notes/${noteId}/tags`, {
     method: "POST",
     body: JSON.stringify({ tag_name: tagName })
   }, token);
+  await refreshSummary(token);
+  return res;
 }
 
 export async function removeTag(token: string, noteId: number, tagName: string) {
-  return http<{ok:boolean}>(`/api/notes/${noteId}/tags/remove`, {
+  const res = await http<{ok:boolean}>(`/api/notes/${noteId}/tags/remove`, {
     method: "POST",
     body: JSON.stringify({ tag_name: tagName })
   }, token);
+  await refreshSummary(token);
+  return res;
 }

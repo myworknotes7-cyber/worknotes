@@ -75,25 +75,35 @@ export default function TagBox(props: { token: string }) {
   }, [tagName, props.token]);
 
   async function actDelete(n: Note) {
-    await deleteNote(props.token, n.id);
-    setToastMsg("Удалено (в корзину)");
-    setUndo(() => async () => {
-      await restoreNote(props.token, n.id);
+    setBusy(true);
+    try {
+      await deleteNote(props.token, n.id);
+      setToastMsg("Удалено (в корзину)");
+      setUndo(() => async () => {
+        await restoreNote(props.token, n.id);
+        await load(true);
+      });
+      setToastOpen(true);
       await load(true);
-    });
-    setToastOpen(true);
-    await load(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function actArchive(n: Note) {
-    await archiveNote(props.token, n.id);
-    setToastMsg("Отправлено в архив");
-    setUndo(() => async () => {
-      await unarchiveNote(props.token, n.id);
+    setBusy(true);
+    try {
+      await archiveNote(props.token, n.id);
+      setToastMsg("Отправлено в архив");
+      setUndo(() => async () => {
+        await unarchiveNote(props.token, n.id);
+        await load(true);
+      });
+      setToastOpen(true);
       await load(true);
-    });
-    setToastOpen(true);
-    await load(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function ensureRecentTags() {
@@ -264,9 +274,16 @@ export default function TagBox(props: { token: string }) {
         open={toastOpen}
         message={toastMsg}
         onUndo={async () => {
-          if (undo) await undo();
-          setToastOpen(false);
+          if (!undo || busy) return;
+          setBusy(true);
+          try {
+            await undo();
+            setToastOpen(false);
+          } finally {
+            setBusy(false);
+          }
         }}
+        disableUndo={busy}
         onClose={() => setToastOpen(false)}
       />
     </AppShell>

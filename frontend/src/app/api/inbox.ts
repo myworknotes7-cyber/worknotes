@@ -1,4 +1,5 @@
 import { http } from "./http";
+import { refreshSummary } from "./boxes";
 
 export type Note = {
   id: number;
@@ -95,7 +96,9 @@ export async function inboxNext(token: string, excludeIds: number[]) {
 }
 
 export async function inboxAutoSort(token: string) {
-  return http<AutoSortQuickApplyResponse>(`/api/inbox/auto_sort`, { method: "POST" }, token);
+  const res = await http<AutoSortQuickApplyResponse>(`/api/inbox/auto_sort`, { method: "POST" }, token);
+  await refreshSummary(token);
+  return res;
 }
 
 export async function previewAutoSort(token: string, body: AutoSortPreviewBody) {
@@ -109,33 +112,41 @@ export async function previewAutoSort(token: string, body: AutoSortPreviewBody) 
 }
 
 export async function applyAutoSort(token: string, body: AutoSortApplyBody) {
-  return http<AutoSortApplyResponse>(
+  const res = await http<AutoSortApplyResponse>(
     `/api/inbox/auto_sort/apply`,
     { method: "POST", body: JSON.stringify(body) },
     token
   );
+  await refreshSummary(token);
+  return res;
 }
 
 export async function resolveAutoSortApply(token: string, body: AutoSortResolveApplyBody) {
-  return http<AutoSortResolveApplyResponse>(
+  const res = await http<AutoSortResolveApplyResponse>(
     `/api/inbox/auto_sort/resolve_apply`,
     { method: "POST", body: JSON.stringify(body) },
     token
   );
+  await refreshSummary(token);
+  return res;
 }
 
 export async function undoAutoSort(token: string, runId: string) {
-  return http<{ undone_count?: number }>(
+  const res = await http<{ undone_count?: number }>(
     `/api/inbox/auto_sort/undo`,
     { method: "POST", body: JSON.stringify({ run_id: runId }) },
     token
   );
+  await refreshSummary(token);
+  return res;
 }
 
 export async function ignoreAutoSort(token: string, body: AutoSortIgnoreBody) {
-  return http<AutoSortIgnoreResponse>(
+  const res = await http<AutoSortIgnoreResponse>(
     `/api/inbox/auto_sort/ignore`,
     { method: "POST", body: JSON.stringify(body) },
     token
   );
+  await refreshSummary(token);
+  return res;
 }

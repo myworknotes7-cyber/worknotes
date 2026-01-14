@@ -2,9 +2,11 @@ from fastapi import FastAPI, Depends, HTTPException, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from datetime import date
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from worknotes.core.settings import settings
 from worknotes.db.init_db import init_db
-from worknotes.db.session import engine
+from worknotes.db.session import engine, SessionLocal
 from worknotes.db.fts5 import ensure_notes_fts5_async, rebuild_notes_fts5_async
 from worknotes.core.security import verify_telegram_webapp_init_data, issue_jwt, decode_jwt
 from worknotes.schemas import (
@@ -34,6 +36,8 @@ from worknotes.services.note_service import (
     note_to_out, delete_all_user_data,
     boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, list_notes_filtered
 )
+
+from worknotes.db.models import Note, Tag
 
 from worknotes.services.note_service import replace_note_tags
 from worknotes.services.autosort_service import (
@@ -271,6 +275,22 @@ async def api_delete_domain_rule(rule_id: int, user_id: int = Depends(current_us
     await delete_domain_rule(user_id, rule_id)
     return OkResponse(ok=True)
 
+@app.get("/api/domain_rules", response_model=list[DomainRuleOut])
+async def api_list_domain_rules_alias(user_id: int = Depends(current_user_id)):
+    return await api_list_domain_rules(user_id)
+
+@app.post("/api/domain_rules", response_model=DomainRuleOut)
+async def api_create_domain_rule_alias(body: DomainRuleIn, user_id: int = Depends(current_user_id)):
+    return await api_create_domain_rule(body, user_id)
+
+@app.patch("/api/domain_rules/{rule_id}", response_model=DomainRuleOut)
+async def api_update_domain_rule_alias(rule_id: int, body: DomainRuleIn, user_id: int = Depends(current_user_id)):
+    return await api_update_domain_rule(rule_id, body, user_id)
+
+@app.delete("/api/domain_rules/{rule_id}", response_model=OkResponse)
+async def api_delete_domain_rule_alias(rule_id: int, user_id: int = Depends(current_user_id)):
+    return await api_delete_domain_rule(rule_id, user_id)
+
 @app.get("/api/domains/pinned", response_model=list[PinnedDomainFolder])
 async def api_pinned_domains(user_id: int = Depends(current_user_id)):
     rules = await list_domain_rules(user_id)
@@ -467,6 +487,19 @@ async def api_notes_list(
 
     return NotesListResponse(items=pg.items, total=pg.total, page=page, page_size=page_size)
 
+@app.get("/api/notes/{note_id}", response_model=NoteOut)
+async def api_note_get(note_id: int, user_id: int = Depends(current_user_id)):
+    async with SessionLocal() as s:
+        res = await s.execute(
+            select(Note)
+            .where(Note.user_id == user_id, Note.id == note_id)
+            .options(selectinload(Note.tags))
+        )
+        note = res.scalar_one_or_none()
+    if not note:
+        raise HTTPException(status_code=404, detail="not found")
+    return note_to_out(note)
+
 
 @app.patch("/api/notes/{note_id}", response_model=NoteOut)
 async def api_note_patch(note_id: int, body: NotePatchBody, user_id: int = Depends(current_user_id)):
@@ -515,6 +548,15 @@ async def api_tags(query: str | None = None, limit: int = 30, offset: int = 0, u
     offset = max(offset, 0)
     items, total = await list_tags(user_id, query=query, limit=limit, offset=offset)
     return {"items": [TagOut(id=t.id, name=t.name) for t in items], "total": total, "limit": limit, "offset": offset}
+
+@app.get("/api/tags/{tag_id}/notes", response_model=NotesPage)
+async def api_tag_notes(tag_id: int, limit: int = 20, offset: int = 0, user_id: int = Depends(current_user_id)):
+    async with SessionLocal() as s:
+        res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.id == tag_id))
+        tag = res.scalar_one_or_none()
+    if not tag:
+        raise HTTPException(status_code=404, detail="tag not found")
+    return await list_notes_by_tag(user_id, tag.name, limit=limit, offset=offset)
 
 @app.post("/api/notes/{note_id}/tags", response_model=OkResponse)
 async def api_add_tag(note_id: int, body: AddTagBody, user_id: int = Depends(current_user_id)):

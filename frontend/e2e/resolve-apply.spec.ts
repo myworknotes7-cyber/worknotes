@@ -95,7 +95,7 @@ test("resolve_apply updates preview and undo restores tags", async ({ page, requ
   console.log(`[resolve] pick note_id=${noteId} domain=${chosenDomain} rule_id=${chosenRuleId}`);
 
   await page.goto("/#/auto-sort");
-  const card = page.locator("label", { hasText: `#${noteId}` });
+  const card = page.getByTestId(`autosort-item-${noteId}`);
   await expect(card).toBeVisible();
 
   await page.getByTestId(`resolve-${noteId}`).click();
