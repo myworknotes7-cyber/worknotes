@@ -115,15 +115,20 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function doUndo() {
     if (!undo) return;
-    if (undo.kind === "tag") {
-      await removeTag(props.token, undo.noteId, undo.tagName);
-      await loadNext(excludeIds);
-    } else if (undo.kind === "archive") {
-      await unarchiveNote(props.token, undo.noteId);
-      await loadNext(excludeIds);
-    } else if (undo.kind === "delete") {
-      await restoreNote(props.token, undo.noteId);
-      await loadNext(excludeIds);
+    setBusy(true);
+    try {
+      if (undo.kind === "tag") {
+        await removeTag(props.token, undo.noteId, undo.tagName);
+        await loadNext(excludeIds);
+      } else if (undo.kind === "archive") {
+        await unarchiveNote(props.token, undo.noteId);
+        await loadNext(excludeIds);
+      } else if (undo.kind === "delete") {
+        await restoreNote(props.token, undo.noteId);
+        await loadNext(excludeIds);
+      }
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -229,6 +234,7 @@ export default function ProcessInbox(props: { token: string }) {
           await doUndo();
           setToastOpen(false);
         }}
+        disableUndo={busy}
         onClose={() => setToastOpen(false)}
       />
     </AppShell>
