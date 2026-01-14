@@ -145,20 +145,29 @@ export default function Box(props: { token: string }) {
     <div className="row" style={{ gap: 8 }}>
       {bulkAvailable ? (
         <Button
-          variant="ghost"
-          onClick={async () => {
+          variant={selectMode ? "primary" : "secondary"}
+          onClick={() => {
             const next = !selectMode;
             setSelectMode(next);
             if (!next) setSelected({});
           }}
           disabled={busy}
-          title="Bulk"
-          style={{ width: 44 }}
-          aria-label="Bulk mode"
+          aria-label={selectMode ? "Готово" : "Выбрать"}
         >
-          {selectMode ? "[x]" : "[ ]"}
+          {selectMode ? "Готово" : "Выбрать"}
         </Button>
       ) : null}
+
+      <Button
+        variant="ghost"
+        onClick={() => nav("/")}
+        aria-label="Close"
+        className="h-9 w-10 justify-center px-0"
+        style={{ border: "none", boxShadow: "none" }}
+        disabled={busy}
+      >
+        ✕
+      </Button>
     </div>
   );
 
