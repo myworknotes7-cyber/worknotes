@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getSummary } from "../api/boxes";
 import { http } from "../api/http";
 import NotesFiltersBar, { NotesFiltersDraft, parseCsv, normalizeCsv } from "../components/NotesFiltersBar";
 import { listNotes, NoteItem } from "../api/notes";
+import AppShell from "../components/AppShell";
+import { Button, Card } from "../../ui/primitives";
 
 type NotesListResponse = {
   items: NoteItem[];
@@ -43,6 +45,7 @@ function writeDraftToSearchParams(sp: URLSearchParams, draft: NotesFiltersDraft)
 }
 
 export default function ManualInbox({ token }: { token: string }) {
+  const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [items, setItems] = useState<NoteItem[]>([]);
@@ -138,7 +141,7 @@ export default function ManualInbox({ token }: { token: string }) {
     setBusyId(noteId);
     setError(null);
 
-    // оптимистично: inbox = заметки без тегов
+    // optimistic: inbox = notes without tags
     const prevItems = items;
     setItems((x) => x.filter((n) => n.id !== noteId));
     setTotal((t) => Math.max(0, t - 1));
@@ -157,10 +160,10 @@ export default function ManualInbox({ token }: { token: string }) {
       const s = await getSummary(token);
       setSummary(s);
 
-      // перезагрузим список с учётом текущих фильтров
+      // reload list with current filters
       await load();
     } catch (e: any) {
-      // откат
+      // rollback
       setItems(prevItems);
       setTotal(prevItems.length);
       setError(e?.message ?? "Failed to tag note");
@@ -169,133 +172,137 @@ export default function ManualInbox({ token }: { token: string }) {
     }
   }
 
-  return (
-    <div style={{ padding: 16, maxWidth: 1000, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h2 style={{ margin: 0 }}>{title}</h2>
-        <div style={{ display: "flex", gap: 12 }}>
-          <button onClick={() => void load()} disabled={loading}>
-            Обновить
-          </button>
-          <Link to="/">Назад</Link>
-        </div>
-      </div>
-
-      <div style={{ marginTop: 12 }}>
-        <NotesFiltersBar value={draft} onChange={setDraft} onApply={applyDraft} onReset={resetFilters} busy={loading || busyId !== null} />
-      </div>
-
-      {summary && (
-        <div style={{ marginTop: 12, padding: 12, border: "1px solid rgba(255,255,255,0.12)", borderRadius: 8 }}>
-          <div style={{ fontSize: 12, opacity: 0.8 }}>Сводка</div>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 6 }}>
-            <span>
-              inbox: <b>{summary.inbox}</b>
-            </span>
-            <span>
-              doc: <b>{summary.doc}</b>
-            </span>
-            <span>
-              video: <b>{summary.video}</b>
-            </span>
-            <span>
-              audio: <b>{summary.audio}</b>
-            </span>
-            <span>
-              photo: <b>{summary.photo}</b>
-            </span>
-            <span>
-              linkfile: <b>{summary.linkfile}</b>
-            </span>
-            <span>
-              archived: <b>{summary.archived}</b>
-            </span>
-            <span>
-              deleted: <b>{summary.deleted}</b>
-            </span>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div style={{ marginTop: 12, padding: 12, border: "1px solid rgba(255,0,0,0.35)", borderRadius: 8 }}>
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div style={{ marginTop: 16 }}>Загрузка…</div>
-      ) : (
-        <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
-          {items.length === 0 ? (
-            <div style={{ opacity: 0.8 }}>Inbox пуст (нет заметок без тегов или фильтры не совпали).</div>
-          ) : (
-            items.map((n) => (
-              <div
-                key={n.id}
-                style={{
-                  padding: 12,
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  borderRadius: 10,
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 12, opacity: 0.8 }}>
-                      #{n.id} • {n.type} • {new Date(n.created_at).toLocaleString()}
-                      {n.is_pinned ? " • pinned" : ""}
-                    </div>
-                    <div style={{ marginTop: 6, whiteSpace: "pre-wrap" }}>{n.text_preview}</div>
-                    {n.url && (
-                      <a href={n.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, opacity: 0.85 }}>
-                        {n.url}
-                      </a>
-                    )}
-                  </div>
-
-                  <div style={{ display: "grid", gap: 8, alignContent: "start" }}>
-                    <div style={{ fontSize: 12, opacity: 0.8 }}>Предложения</div>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                      {n.suggested_tag && (
-                        <button
-                          disabled={busyId === n.id}
-                          onClick={() => void onTag(n.id, n.suggested_tag!)}
-                          style={{ padding: "6px 10px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.2)", background: "transparent" }}
-                        >
-                          {n.suggested_tag}
-                        </button>
-                      )}
-                      {n.suggested_domain && (
-                        <button
-                          disabled
-                          style={{ padding: "6px 10px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)", background: "transparent", opacity: 0.7 }}
-                          title="domain suggestion (read-only)"
-                        >
-                          {n.suggested_domain}
-                        </button>
-                      )}
-                    </div>
-
-                    <div style={{ fontSize: 12, opacity: 0.8, marginTop: 4 }}>Быстрые теги</div>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                      {QUICK_TAGS.map((t) => (
-                        <button
-                          key={t}
-                          disabled={busyId === n.id}
-                          onClick={() => void onTag(n.id, t)}
-                          style={{ padding: "6px 10px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.2)", background: "transparent" }}
-                        >
-                          {t}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+  const right = (
+    <div className="row" style={{ gap: 8 }}>
+      <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+        Обновить
+      </Button>
+      <Button
+        variant="ghost"
+        onClick={() => nav("/")}
+        aria-label="Close"
+        className="h-9 w-10 justify-center px-0"
+        style={{ border: "none", boxShadow: "none" }}
+      >
+        ✕
+      </Button>
     </div>
+  );
+
+  return (
+    <AppShell title={title} right={right} back backFallback="/">
+      <div className="col">
+        <NotesFiltersBar
+          value={draft}
+          onChange={setDraft}
+          onApply={applyDraft}
+          onReset={resetFilters}
+          busy={loading || busyId !== null}
+        />
+
+        {summary ? (
+          <Card style={{ padding: 12 }}>
+            <div className="small muted">Сводка</div>
+            <div className="row" style={{ gap: 12, flexWrap: "wrap", marginTop: 6 }}>
+              <span>
+                inbox: <b>{summary.inbox}</b>
+              </span>
+              <span>
+                doc: <b>{summary.doc}</b>
+              </span>
+              <span>
+                video: <b>{summary.video}</b>
+              </span>
+              <span>
+                audio: <b>{summary.audio}</b>
+              </span>
+              <span>
+                photo: <b>{summary.photo}</b>
+              </span>
+              <span>
+                linkfile: <b>{summary.linkfile}</b>
+              </span>
+              <span>
+                archived: <b>{summary.archived}</b>
+              </span>
+              <span>
+                deleted: <b>{summary.deleted}</b>
+              </span>
+            </div>
+          </Card>
+        ) : null}
+
+        {error ? (
+          <Card style={{ padding: 12, borderColor: "rgba(255,0,0,0.35)" }}>
+            {error}
+          </Card>
+        ) : null}
+
+        {loading ? (
+          <div style={{ marginTop: 6 }}>Загрузка…</div>
+        ) : (
+          <div className="col" style={{ marginTop: 6 }}>
+            {items.length === 0 ? (
+              <div className="muted small">Inbox пуст (нет заметок без тегов или фильтры не совпали).</div>
+            ) : (
+              items.map((n) => (
+                <Card key={n.id} style={{ padding: 12 }}>
+                  <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="small muted">
+                        #{n.id} • {n.type} • {new Date(n.created_at).toLocaleString()}
+                        {n.is_pinned ? " • pinned" : ""}
+                      </div>
+                      <div style={{ marginTop: 6, whiteSpace: "pre-wrap" }}>{n.text_preview}</div>
+                      {n.url ? (
+                        <a href={n.url} target="_blank" rel="noreferrer" className="small" style={{ opacity: 0.85 }}>
+                          {n.url}
+                        </a>
+                      ) : null}
+                    </div>
+
+                    <div style={{ display: "grid", gap: 8, alignContent: "start" }}>
+                      <div className="small muted">Предложения</div>
+                      <div className="chips" style={{ justifyContent: "flex-end" }}>
+                        {n.suggested_tag ? (
+                          <button
+                            className="chip"
+                            disabled={busyId === n.id}
+                            onClick={() => void onTag(n.id, n.suggested_tag!)}
+                          >
+                            {n.suggested_tag}
+                          </button>
+                        ) : null}
+                        {n.suggested_domain ? (
+                          <button className="chip" disabled title="domain suggestion (read-only)" style={{ opacity: 0.7 }}>
+                            {n.suggested_domain}
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <div className="small muted" style={{ marginTop: 4 }}>
+                        Быстрые теги
+                      </div>
+                      <div className="chips" style={{ justifyContent: "flex-end" }}>
+                        {QUICK_TAGS.map((t) => (
+                          <button
+                            key={t}
+                            className="chip"
+                            disabled={busyId === n.id}
+                            onClick={() => void onTag(n.id, t)}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </AppShell>
   );
 }

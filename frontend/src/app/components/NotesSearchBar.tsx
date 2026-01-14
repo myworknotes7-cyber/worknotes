@@ -1,4 +1,5 @@
 import React from "react";
+import { Button, Input } from "../../ui/primitives";
 
 export default function NotesSearchBar(props: {
   value: string;
@@ -18,9 +19,9 @@ export default function NotesSearchBar(props: {
   const clearTestId = props.clearTestId ?? "notes-search-clear";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-        <input
+    <div className="col" style={{ gap: 10 }}>
+      <div className="row" style={{ gap: 10, alignItems: "center" }}>
+        <Input
           id={inputId}
           name={inputName}
           data-testid={inputTestId}
@@ -29,33 +30,22 @@ export default function NotesSearchBar(props: {
           aria-label={props.placeholder ?? "Search"}
           placeholder={props.placeholder ?? "Поиск..."}
           disabled={disabled}
-          style={{
-            flex: 1,
-            height: 42,
-            borderRadius: 12,
-            border: "1px solid #ddd",
-            padding: "0 12px",
-            outline: "none",
-          }}
+          style={{ flex: 1, height: 42 }}
         />
+
         {v ? (
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => props.onChange("")}
             disabled={disabled}
             data-testid={clearTestId}
             title="Очистить"
-            style={{
-              width: 44,
-              height: 42,
-              borderRadius: 12,
-              border: "1px solid #ddd",
-              background: "white",
-              cursor: disabled ? "default" : "pointer",
-            }}
+            className="h-11 w-11 justify-center px-0"
+            style={{ border: "none", boxShadow: "none" }}
           >
             ×
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
