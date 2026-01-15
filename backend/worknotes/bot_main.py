@@ -27,7 +27,7 @@ async def on_start(message: Message):
 
 def _extract(message: Message):
     if message.video:
-        return "video", message.caption, message.video.file_id, message.video.file_name, message.video.mime_type
+        return "video", message.caption, message.video.file_id, getattr(message.video, "file_name", None), message.video.mime_type
     if message.audio:
         return "audio", message.caption or message.audio.file_name, message.audio.file_id, message.audio.file_name, message.audio.mime_type
     if message.photo:
@@ -35,7 +35,7 @@ def _extract(message: Message):
     if message.document:
         return "document", message.caption or message.document.file_name, message.document.file_id, message.document.file_name, message.document.mime_type
     if message.voice:
-        return "voice", message.caption, message.voice.file_id, None, message.voice.mime_type
+        return "voice", message.caption, message.voice.file_id, getattr(message.voice, "file_name", None), message.voice.mime_type
     return "text", message.text or message.caption, None, None, None
 
 async def on_any_message(message: Message):

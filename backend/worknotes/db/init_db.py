@@ -4,6 +4,7 @@ from worknotes.core.settings import settings
 from worknotes.db.session import engine
 from worknotes.db.models import Base
 from worknotes.db.fts5 import ensure_notes_fts5_async
+from sqlalchemy import text
 
 
 def _is_sqlite(url: str) -> bool:
@@ -19,5 +20,22 @@ async def init_db() -> None:
         await conn.run_sync(Base.metadata.create_all)
 
         if _is_sqlite(settings.database_url):
+            cols = await conn.execute(text("PRAGMA table_info(notes)"))
+            names = {row[1] for row in cols.fetchall()}
+            if "file_name" not in names:
+                await conn.execute(text("ALTER TABLE notes ADD COLUMN file_name VARCHAR"))
+            if "mime" not in names:
+                await conn.execute(text("ALTER TABLE notes ADD COLUMN mime VARCHAR"))
+            await conn.execute(text("""
+                UPDATE notes
+                SET file_name = text
+                WHERE file_name IS NULL
+                  AND text IS NOT NULL
+                  AND (
+                    text LIKE '%.pdf' OR text LIKE '%.mp3' OR text LIKE '%.mp4' OR text LIKE '%.wav'
+                    OR text LIKE '%.png' OR text LIKE '%.jpg' OR text LIKE '%.jpeg' OR text LIKE '%.doc'
+                    OR text LIKE '%.docx' OR text LIKE '%.xls' OR text LIKE '%.xlsx' OR text LIKE '%.zip'
+                  )
+            """))
             # Create FTS table + triggers and rebuild once if created now
             await ensure_notes_fts5_async(conn, rebuild_if_created=True)

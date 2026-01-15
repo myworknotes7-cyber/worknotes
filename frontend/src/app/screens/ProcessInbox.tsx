@@ -393,7 +393,7 @@ export default function ProcessInbox(props: { token: string }) {
   }, [inboxItems]);
   const focusTitle = useMemo(() => {
     if (!focusId) return "";
-    const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : null);
+    const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : { id: focusId });
     return getNoteLabel(note);
   }, [focusId, focusItem, focusNote, noteById]);
   const showFocusBack = focusIds.length > 1 && focusView === "player" && focusReturnView === "list";
@@ -565,6 +565,47 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusNote(null);
     setFocusBusy(false);
     setFocusReturnView(null);
+  }
+
+  function clearFocusList() {
+    closeFocus();
+  }
+
+  function removeFromFocus(noteId: number) {
+    const currentView = focusView;
+    const currentIndex = focusIndex;
+    const currentFocusId = focusId;
+
+    setFocusIds((prev) => {
+      const index = prev.indexOf(noteId);
+      if (index === -1) return prev;
+
+      const nextIds = prev.filter((id) => id !== noteId);
+      if (!nextIds.length) {
+        setFocusIndex(0);
+        setFocusView("player");
+        setFocusNote(null);
+        setFocusBusy(false);
+        setFocusReturnView(null);
+        return [];
+      }
+
+      if (currentView === "player") {
+        if (noteId === currentFocusId) {
+          const nextIndex = Math.min(currentIndex, nextIds.length - 1);
+          setFocusIndex(nextIndex);
+        } else if (index < currentIndex) {
+          setFocusIndex(Math.max(0, currentIndex - 1));
+        }
+      } else if (currentIndex >= nextIds.length) {
+        setFocusIndex(Math.max(0, nextIds.length - 1));
+      }
+
+      if (nextIds.length <= 1) {
+        setFocusReturnView(null);
+      }
+      return nextIds;
+    });
   }
 
   function advanceFocusAfterRemoval(removedId: number) {
@@ -936,17 +977,21 @@ export default function ProcessInbox(props: { token: string }) {
 
             {focusView === "list" ? (
               <>
-                <div className="small" style={{ marginTop: 8 }} data-testid="manual-focus-list-count">
-                  Selected: {focusCount}
+                <div className="row" style={{ marginTop: 8, alignItems: "center", gap: 8 }}>
+                  <div className="small" data-testid="manual-focus-list-count">
+                    Selected: {focusCount}
+                  </div>
+                  <Button data-testid="focus-clear-list" variant="ghost" onClick={clearFocusList}>
+                    Clear focus list
+                  </Button>
                 </div>
                 <div className="focusList" data-testid="focus-list">
                   {focusIds.map((id, index) => {
                     const item = previewItems.find((entry) => entry.note_id === id);
                     const title = getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
                     return (
-                      <button
+                      <div
                         key={id}
-                        type="button"
                         className="focusListItem"
                         data-testid={`manual-focus-list-item-${id}`}
                         onClick={() => {
@@ -955,9 +1000,25 @@ export default function ProcessInbox(props: { token: string }) {
                           setFocusView("player");
                         }}
                       >
-                        <span className="small">#{id}</span>
-                        <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>{title}</span>
-                      </button>
+                        <button
+                          type="button"
+                          className="focusListSelect"
+                          onClick={(event) => event.preventDefault()}
+                        >
+                          <span className="small">#{id}</span>
+                          <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>{title}</span>
+                        </button>
+                        <Button
+                          data-testid={`focus-remove-${id}`}
+                          variant="ghost"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            removeFromFocus(id);
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1057,6 +1118,9 @@ export default function ProcessInbox(props: { token: string }) {
                   </Button>
                   <Button data-testid="manual-focus-delete" variant="secondary" onClick={focusDelete} disabled={!focusId}>
                     Delete
+                  </Button>
+                  <Button data-testid="focus-remove-current" variant="ghost" onClick={() => removeFromFocus(focusId)} disabled={!focusId}>
+                    Remove
                   </Button>
                 </div>
               </>
