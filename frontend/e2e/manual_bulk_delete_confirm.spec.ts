@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
@@ -36,21 +36,21 @@ test("manual bulk delete confirm", async ({ page, request }) => {
 
   await page.goto("/#/process");
 
-  const firstItem = page.getByTestId(/inbox-item-/).first();
+  const firstItem = page.getByTestId(/manual-item-\d+$/).first();
   await expect(firstItem).toBeVisible();
   const testId = await firstItem.getAttribute("data-testid");
   expect(testId).toBeTruthy();
-  const noteId = (testId ?? "").replace("inbox-item-", "");
+  const noteId = (testId ?? "").replace("manual-item-", "");
 
-  await page.getByTestId(`inbox-select-${noteId}`).click();
+  await page.getByTestId(`manual-item-checkbox-${noteId}`).click();
   await page.getByTestId("selection-delete").click();
   await expect(page.getByTestId("manual-confirm-delete")).toBeVisible();
 
   await page.getByTestId("manual-confirm-delete-no").click();
-  await expect(page.getByTestId(`inbox-item-${noteId}`)).toBeVisible();
+  await expect(page.getByTestId(`manual-item-${noteId}`)).toBeVisible();
 
   await page.getByTestId("selection-delete").click();
   await page.getByTestId("manual-confirm-delete-yes").click();
 
-  await expect(page.getByTestId(`inbox-item-${noteId}`)).toHaveCount(0);
+  await expect(page.getByTestId(`manual-item-${noteId}`)).toHaveCount(0);
 });

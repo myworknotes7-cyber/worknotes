@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
@@ -36,19 +36,19 @@ test("manual search filters queue by note id", async ({ page, request }) => {
 
   await page.goto("/#/process");
 
-  const firstItem = page.getByTestId(/inbox-item-/).first();
+  const firstItem = page.getByTestId(/manual-item-\d+$/).first();
   await expect(firstItem).toBeVisible();
   const testId = await firstItem.getAttribute("data-testid");
   expect(testId).toBeTruthy();
-  const noteId = (testId ?? "").replace("inbox-item-", "");
+  const noteId = (testId ?? "").replace("manual-item-", "");
   expect(noteId).not.toEqual("");
 
-  const items = page.getByTestId(/inbox-item-/);
+  const items = page.getByTestId(/manual-item-\d+$/);
   const totalBefore = await items.count();
 
   await page.getByTestId("manual-search").fill(noteId);
 
-  await expect(page.getByTestId(`inbox-item-${noteId}`)).toBeVisible();
+  await expect(page.getByTestId(`manual-item-${noteId}`)).toBeVisible();
 
   await expect
     .poll(async () => items.count())

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
@@ -36,11 +36,11 @@ test("focus mode opens from list and ignore updates list", async ({ page, reques
 
   await page.goto("/#/process");
 
-  const firstItem = page.getByTestId(/inbox-item-/).first();
+  const firstItem = page.getByTestId(/manual-item-\d+$/).first();
   await expect(firstItem).toBeVisible();
   const testId = await firstItem.getAttribute("data-testid");
   expect(testId).toBeTruthy();
-  const noteId = (testId ?? "").replace("inbox-item-", "");
+  const noteId = (testId ?? "").replace("manual-item-", "");
 
   await page.getByTestId(`manual-open-focus-${noteId}`).click();
   await expect(page.getByTestId("focus-player")).toBeVisible();
@@ -48,5 +48,5 @@ test("focus mode opens from list and ignore updates list", async ({ page, reques
   await page.getByTestId("manual-focus-ignore").click();
 
   await expect(page.getByTestId("focus-player")).toHaveCount(0);
-  await expect(page.getByTestId(`inbox-item-${noteId}`)).toHaveCount(0);
+  await expect(page.getByTestId(`manual-item-${noteId}`)).toHaveCount(0);
 });

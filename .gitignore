@@ -43,6 +43,9 @@ frontend/test-results/
 # --- Docker ---
 *.log
 
+# --- Docs ---
+*.md
+
 # --- DB / runtime artifacts ---
 *.sqlite
 *.db

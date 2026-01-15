@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -89,7 +89,7 @@ test("file meta renders in inbox and focus views", async () => {
   expect(await screen.findByTestId("inbox-label-701")).toHaveTextContent("report.pdf (application/pdf)");
 
   for (const id of [701, 702, 703, 704, 705, 706]) {
-    await user.click(await screen.findByTestId(`inbox-select-${id}`));
+    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
   await user.click(screen.getByTestId("selection-focus"));

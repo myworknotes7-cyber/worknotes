@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
@@ -51,9 +51,9 @@ test("manual ignore updates list", async ({ page, request }) => {
 
   const noRuleGroup = page.getByTestId("manual-group-no_rule");
   await expect(noRuleGroup).toBeVisible();
-  await expect(page.getByTestId(`inbox-item-${noteId}`)).toBeVisible();
+  await expect(page.getByTestId(`manual-item-${noteId}`)).toBeVisible();
 
   await page.getByTestId(`manual-ignore-${noteId}`).click();
 
-  await expect(page.getByTestId(`inbox-item-${noteId}`)).toHaveCount(0);
+  await expect(page.getByTestId(`manual-item-${noteId}`)).toHaveCount(0);
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -84,9 +84,9 @@ test("focus from selection uses player for 5 or fewer", async () => {
   renderProcess();
 
   const user = userEvent.setup();
-  await user.click(await screen.findByTestId("inbox-select-1"));
-  await user.click(await screen.findByTestId("inbox-select-2"));
-  await user.click(await screen.findByTestId("inbox-select-3"));
+  await user.click(await screen.findByTestId("manual-item-checkbox-1"));
+  await user.click(await screen.findByTestId("manual-item-checkbox-2"));
+  await user.click(await screen.findByTestId("manual-item-checkbox-3"));
 
   await user.click(screen.getByTestId("selection-focus"));
 
@@ -100,7 +100,7 @@ test("focus from selection uses list for more than 5", async () => {
 
   const user = userEvent.setup();
   for (const id of [10, 11, 12, 13, 14, 15]) {
-    await user.click(await screen.findByTestId(`inbox-select-${id}`));
+    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
   await user.click(screen.getByTestId("selection-focus"));

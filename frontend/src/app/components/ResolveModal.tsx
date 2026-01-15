@@ -1,4 +1,5 @@
-import { Button, Input } from "../../ui/primitives";
+import { useEffect } from "react";
+import { Button } from "../../ui/primitives";
 
 export type ResolveRule = {
   rule_id?: string | number | null;
@@ -15,15 +16,23 @@ export type ResolveChoice = {
 
 type Props = {
   open: boolean;
+  mode: "single" | "bulk";
   noteId: number | null;
+  targetIds: number[];
   domains: string[];
+  domainsStatus: "idle" | "loading" | "error" | "ready";
+  domainsError?: string | null;
   rules: ResolveRule[];
   primaryDomain?: string | null;
+  previewTitle?: string;
+  previewSubtitle?: string;
+  domainsMessage?: string | null;
   choice: ResolveChoice;
   busy: boolean;
   error: string | null;
   applyDisabledReason: string | null;
   topAligned?: boolean;
+  onRetryDomains?: () => void;
   onClose: () => void;
   onApply: () => void;
   onChange: (patch: Partial<ResolveChoice>) => void;
@@ -47,18 +56,49 @@ function formatRuleLabel(rule: ResolveRule): string {
 }
 
 export default function ResolveModal(props: Props) {
+  useEffect(() => {
+    if (!props.open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") props.onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [props.open, props.onClose]);
+
   if (!props.open) return null;
 
-  const applyDisabled = props.busy || !!props.applyDisabledReason;
+  const isBulk = props.mode === "bulk";
+  const targetCount = props.targetIds.length;
+  const shownIds = props.targetIds.slice(0, 5);
+  const extraCount = Math.max(0, targetCount - shownIds.length);
+  const bulkList = shownIds.map((id) => `#${id}`).join(", ") + (extraCount ? ` и еще ${extraCount}` : "");
+  const domainsReady = props.domainsStatus === "ready";
+  const domainsMessage = domainsReady && !props.domains.length ? props.domainsMessage ?? "Нет доменов." : null;
+  const applyDisabled = props.busy || !domainsReady || !props.domains.length || !props.choice.domain;
+  const disabledMessage = props.applyDisabledReason && props.applyDisabledReason !== domainsMessage
+    ? props.applyDisabledReason
+    : null;
 
   const backdropClass = props.topAligned ? "sheetBackdrop sheetBackdropTop" : "sheetBackdrop";
 
   return (
-    <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true">
+    <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true" data-testid="resolve-modal">
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, marginBottom: 10 }}>
-          Разрулить{props.noteId ? ` #${props.noteId}` : ""}
+          {isBulk ? `Разрулить выбранные (${targetCount})` : `Разрулить${props.noteId ? ` #${props.noteId}` : ""}`}
         </div>
+
+        {isBulk ? (
+          <div className="small" style={{ marginBottom: 10 }} data-testid="resolve-bulk-ids">
+            {bulkList}
+          </div>
+        ) : (
+          <div className="col" style={{ gap: 4, marginBottom: 10 }} data-testid="resolve-preview">
+            <div className="small muted">Что это</div>
+            <div style={{ fontWeight: 600 }}>{props.previewTitle || (props.noteId ? `#${props.noteId}` : "")}</div>
+            {props.previewSubtitle ? <div className="small muted">{props.previewSubtitle}</div> : null}
+          </div>
+        )}
 
         <div className="col" style={{ gap: 10 }}>
           <label htmlFor="resolve-domain" className="small">
@@ -67,17 +107,22 @@ export default function ResolveModal(props: Props) {
           <select
             id="resolve-domain"
             className="input"
-            data-testid="resolve-domain"
+            data-testid="resolve-domain-select"
             value={props.choice.domain}
             onChange={(e) => props.onChange({ domain: e.target.value })}
-            disabled={props.busy || !props.domains.length}
+            disabled={props.busy || !domainsReady || !props.domains.length}
           >
             {props.domains.length ? (
-              props.domains.map((domain) => (
-                <option key={domain} value={domain}>
-                  {formatDomainOption(props.primaryDomain, domain)}
+              <>
+                <option value="" disabled>
+                  Выберите домен
                 </option>
-              ))
+                {props.domains.map((domain) => (
+                  <option key={domain} value={domain}>
+                    {formatDomainOption(props.primaryDomain, domain)}
+                  </option>
+                ))}
+              </>
             ) : (
               <option value="" data-testid="resolve-option-none">—</option>
             )}
@@ -89,10 +134,10 @@ export default function ResolveModal(props: Props) {
           <select
             id="resolve-rule"
             className="input"
-            data-testid="resolve-rule"
+            data-testid="resolve-rule-select"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
-            disabled={props.busy || !props.domains.length}
+            disabled={props.busy || !domainsReady}
           >
             <option value="" data-testid="resolve-option-none">Без правила (только системные)</option>
             {props.rules.map((rule) => {
@@ -111,6 +156,7 @@ export default function ResolveModal(props: Props) {
               checked={props.choice.applySystemTags}
               onChange={(e) => props.onChange({ applySystemTags: e.target.checked })}
               disabled={props.busy}
+              data-testid="resolve-apply-system-tags"
             />
             <span>Применять системные теги</span>
           </label>
@@ -121,17 +167,39 @@ export default function ResolveModal(props: Props) {
             {props.error}
           </div>
         ) : null}
-        {props.applyDisabledReason ? (
+        {props.domainsStatus === "loading" ? (
+          <div className="small muted" style={{ marginTop: 10 }}>
+            Загрузка доменов...
+          </div>
+        ) : null}
+        {props.domainsStatus === "error" ? (
+          <div className="row" style={{ marginTop: 10, gap: 10, alignItems: "center" }}>
+            <div className="small" style={{ color: "#b00" }}>
+              {props.domainsError ?? "Не удалось загрузить домены. Повторить?"}
+            </div>
+            {props.onRetryDomains ? (
+              <Button variant="secondary" onClick={props.onRetryDomains}>
+                Повторить
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {domainsMessage ? (
+          <div className="small" style={{ color: "#b85b00", marginTop: 10 }} data-testid="resolve-domains-empty">
+            {domainsMessage}
+          </div>
+        ) : null}
+        {disabledMessage ? (
           <div className="small" style={{ color: "#b00", marginTop: 10 }}>
-            {props.applyDisabledReason}
+            {disabledMessage}
           </div>
         ) : null}
 
         <div className="row" style={{ marginTop: 14 }}>
-          <Button style={{ flex: 1 }} data-testid="resolve-cancel" onClick={props.onClose} disabled={props.busy}>
+          <Button style={{ flex: 1 }} data-testid="resolve-cancel-button" onClick={props.onClose} disabled={props.busy}>
             Отмена
           </Button>
-          <Button variant="primary" style={{ flex: 1 }} data-testid="resolve-apply" onClick={props.onApply} disabled={applyDisabled}>
+          <Button variant="primary" style={{ flex: 1 }} data-testid="resolve-apply-button" onClick={props.onApply} disabled={applyDisabled}>
             {props.busy ? "Применяю..." : "Применить выбор"}
           </Button>
         </div>

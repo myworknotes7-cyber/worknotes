@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -84,7 +84,7 @@ test("bulk toolbar shows all required actions", async () => {
   renderProcess();
 
   const user = userEvent.setup();
-  await user.click(await screen.findByTestId("inbox-select-501"));
+  await user.click(await screen.findByTestId("manual-item-checkbox-501"));
 
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
   expect(screen.getByTestId("selection-select-all")).toBeInTheDocument();

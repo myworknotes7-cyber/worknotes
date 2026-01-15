@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -88,6 +88,6 @@ test("clicking Resolve opens modal with domain and rule controls", async () => {
   const resolveBtn = await screen.findByTestId("manual-resolve-202");
   await userEvent.setup().click(resolveBtn);
 
-  expect(await screen.findByTestId("resolve-domain")).toBeInTheDocument();
-  expect(screen.getByTestId("resolve-rule")).toBeInTheDocument();
+  expect(await screen.findByTestId("resolve-domain-select")).toBeInTheDocument();
+  expect(screen.getByTestId("resolve-rule-select")).toBeInTheDocument();
 });

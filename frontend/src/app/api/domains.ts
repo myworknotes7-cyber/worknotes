@@ -30,6 +30,12 @@ export async function listDomainRules(token: string) {
   return http<DomainRule[]>(`/api/me/domain_rules`, {}, token);
 }
 
+export async function listDomains(token: string): Promise<string[]> {
+  const rules = await listDomainRules(token);
+  const names = rules.map((rule) => rule.domain).filter(Boolean);
+  return Array.from(new Set(names)).sort();
+}
+
 export async function createDomainRule(token: string, body: Omit<DomainRule, "id" | "created_at">) {
   return http<DomainRule>(`/api/me/domain_rules`, { method: "POST", body: JSON.stringify(body) }, token);
 }

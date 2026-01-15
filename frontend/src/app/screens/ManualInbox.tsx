@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import { ignoreAutoSort, previewAutoSort, resolveAutoSortApply } from "../api/inbox";
+import { listDomains } from "../api/domains";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import ToastUndo from "../components/ToastUndo";
@@ -79,6 +80,9 @@ export default function ManualInbox({ token }: { token: string }) {
   });
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
+  const [domains, setDomains] = useState<string[]>([]);
+  const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
+  const [domainsError, setDomainsError] = useState<string | null>(null);
   const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -102,13 +106,6 @@ export default function ManualInbox({ token }: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, showIgnored]);
 
-  function candidateDomains(item: PreviewItem): string[] {
-    const domains = item.candidates_domains ?? [];
-    const primary = item.primary_domain ?? "";
-    const combined = primary && !domains.includes(primary) ? [primary, ...domains] : domains;
-    return combined.filter((d): d is string => !!d);
-  }
-
   function rulesForDomain(item: PreviewItem, domain: string): ResolveRule[] {
     const rules = item.candidate_rules ?? [];
     if (!domain) return rules;
@@ -119,18 +116,22 @@ export default function ManualInbox({ token }: { token: string }) {
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    const domains = candidateDomains(item);
-    const domain = domains[0] ?? "";
-    let ruleId = "";
-    const selectedRuleId = item.selected_rule_id;
-    if (selectedRuleId != null) {
-      const available = rulesForDomain(item, domain);
-      const selectedId = String(selectedRuleId);
-      if (available.some((rule) => String(rule.rule_id ?? "") === selectedId)) {
-        ruleId = selectedId;
-      }
+    return { domain: "", ruleId: "", applySystemTags: true };
+  }
+
+  async function loadDomains() {
+    if (!token || domainsStatus === "loading") return;
+    setDomainsStatus("loading");
+    setDomainsError(null);
+    try {
+      const list = await listDomains(token);
+      setDomains(list);
+      setDomainsStatus("ready");
+    } catch (e: any) {
+      setDomains([]);
+      setDomainsStatus("error");
+      setDomainsError("Не удалось загрузить домены. Повторить?");
     }
-    return { domain, ruleId, applySystemTags: true };
   }
 
   function openResolve(item: PreviewItem) {
@@ -160,22 +161,39 @@ export default function ManualInbox({ token }: { token: string }) {
     });
   }
 
-  const resolveDomains = resolveItem ? candidateDomains(resolveItem) : [];
   const resolveRules = resolveItem ? rulesForDomain(resolveItem, resolveChoice.domain) : [];
   const resolveNoteId = resolveItem?.note_id ?? null;
+  const resolvePreviewTitle = resolveNoteId ? `#${resolveNoteId}` : "";
+  const resolveDomainsMessage = "Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.";
 
   let resolveDisabledReason: string | null = null;
   if (resolveOpen && resolveItem) {
     if (!resolveNoteId) {
-      resolveDisabledReason = "Невозможно разрулить: нет идентификатора заметки.";
-    } else if (!resolveDomains.length) {
-      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список доменов. Обновите предпросмотр.";
+      resolveDisabledReason = "Не выбран элемент";
+    } else if (domainsStatus === "loading") {
+      resolveDisabledReason = "Домены загружаются";
+    } else if (domainsStatus === "error") {
+      resolveDisabledReason = "Не удалось загрузить домены. Повторить?";
+    } else if (domainsStatus === "ready" && !domains.length) {
+      resolveDisabledReason = resolveDomainsMessage;
     } else if (!resolveChoice.domain) {
-      resolveDisabledReason = "Выберите домен.";
-    } else if (resolveItem.conflict_reason === "MULTI_RULE" && !(resolveItem.candidate_rules ?? []).length) {
-      resolveDisabledReason = "Невозможно разрулить: сервер не вернул список правил. Обновите предпросмотр.";
+      resolveDisabledReason = "Выберите домен";
     }
   }
+
+  useEffect(() => {
+    if (!resolveOpen) return;
+    void loadDomains();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolveOpen, token]);
+
+  useEffect(() => {
+    if (domainsStatus !== "ready") return;
+    if (!resolveChoice.domain) return;
+    if (!domains.includes(resolveChoice.domain)) {
+      setResolveChoice((prev) => ({ ...prev, domain: "", ruleId: "" }));
+    }
+  }, [domains, domainsStatus, resolveChoice.domain]);
 
   async function onResolveApply() {
     if (!token || resolveLoading || !resolveItem) return;
@@ -359,14 +377,21 @@ export default function ManualInbox({ token }: { token: string }) {
 
       <ResolveModal
         open={resolveOpen}
+        mode="single"
         noteId={resolveNoteId}
-        domains={resolveDomains}
+        targetIds={resolveNoteId ? [resolveNoteId] : []}
+        domains={domains}
+        domainsStatus={domainsStatus}
+        domainsError={domainsError}
         rules={resolveRules}
         primaryDomain={resolveItem?.primary_domain}
+        previewTitle={resolvePreviewTitle}
+        domainsMessage={domainsStatus === "ready" && !domains.length ? resolveDomainsMessage : null}
         choice={resolveChoice}
         busy={resolveLoading}
         error={resolveError}
         applyDisabledReason={resolveDisabledReason}
+        onRetryDomains={loadDomains}
         onClose={closeResolve}
         onApply={onResolveApply}
         onChange={updateResolveChoice}

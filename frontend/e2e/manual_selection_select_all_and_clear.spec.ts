@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
@@ -36,13 +36,13 @@ test("manual selection select-all and clear", async ({ page, request }) => {
 
   await page.goto("/#/process");
 
-  const firstItem = page.getByTestId(/inbox-item-/).first();
+  const firstItem = page.getByTestId(/manual-item-\d+$/).first();
   await expect(firstItem).toBeVisible();
   const testId = await firstItem.getAttribute("data-testid");
   expect(testId).toBeTruthy();
-  const noteId = (testId ?? "").replace("inbox-item-", "");
+  const noteId = (testId ?? "").replace("manual-item-", "");
 
-  await page.getByTestId(`inbox-select-${noteId}`).click();
+  await page.getByTestId(`manual-item-checkbox-${noteId}`).click();
 
   await page.getByTestId("selection-select-all").click();
   const selectedCount = page.getByTestId("selection-count");

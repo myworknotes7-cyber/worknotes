@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
@@ -36,7 +36,7 @@ test("manual bulk tag adds tag indicator", async ({ page, request }) => {
 
   await page.goto("/#/process");
 
-  const items = page.getByTestId(/inbox-item-/);
+  const items = page.getByTestId(/manual-item-\d+$/);
   await expect(items.first()).toBeVisible();
   const total = await items.count();
   const pickCount = Math.min(6, total);
@@ -45,8 +45,8 @@ test("manual bulk tag adds tag indicator", async ({ page, request }) => {
   for (let i = 0; i < pickCount; i += 1) {
     const testId = await items.nth(i).getAttribute("data-testid");
     expect(testId).toBeTruthy();
-    const noteId = (testId ?? "").replace("inbox-item-", "");
-    await page.getByTestId(`inbox-select-${noteId}`).click();
+    const noteId = (testId ?? "").replace("manual-item-", "");
+    await page.getByTestId(`manual-item-checkbox-${noteId}`).click();
   }
 
   await page.getByTestId("selection-focus").click();

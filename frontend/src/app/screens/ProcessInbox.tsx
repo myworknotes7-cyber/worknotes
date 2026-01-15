@@ -4,6 +4,7 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort } from "../api/inbox";
+import { listDomains } from "../api/domains";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { deleteNote, archiveNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag } from "../api/tags";
@@ -124,6 +125,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [showIgnored, setShowIgnored] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Record<number, true>>({});
+  const [activeId, setActiveId] = useState<number | null>(null);
   const [selectionBarHidden, setSelectionBarHidden] = useState(false);
   const [localTags, setLocalTags] = useState<Record<number, string[]>>({});
   const [actionBusy, setActionBusy] = useState(false);
@@ -131,6 +133,8 @@ export default function ProcessInbox(props: { token: string }) {
 
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveItem, setResolveItem] = useState<PreviewItem | null>(null);
+  const [resolveMode, setResolveMode] = useState<"single" | "bulk">("single");
+  const [resolveTargetIds, setResolveTargetIds] = useState<number[]>([]);
   const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
     domain: "",
     ruleId: "",
@@ -138,6 +142,10 @@ export default function ProcessInbox(props: { token: string }) {
   });
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
+  const [resolveReport, setResolveReport] = useState<{ failed: Array<{ id: number; error: string }> } | null>(null);
+  const [domains, setDomains] = useState<string[]>([]);
+  const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
+  const [domainsError, setDomainsError] = useState<string | null>(null);
 
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
@@ -160,6 +168,15 @@ export default function ProcessInbox(props: { token: string }) {
     const detail = err?.detail || err?.message;
     if (detail === "NOTE_NOT_FOUND") return "Note not found";
     return detail || fallback;
+  }
+
+  function formatResolveError(err: any) {
+    const detail = err?.detail || err?.message || "";
+    if (detail === "note not found" || detail === "NOTE_NOT_FOUND") return "Элемент не найден";
+    if (detail === "plan has no items") return "Элемент уже разобран";
+    if (detail === "chosen_domain not in candidates_domains") return "Выбранный домен недоступен для элемента";
+    if (detail === "chosen_rule_id not in candidate_rules") return "Выбранное правило недоступно для элемента";
+    return detail || "Не удалось разрулить";
   }
 
   async function loadPreview() {
@@ -200,6 +217,7 @@ export default function ProcessInbox(props: { token: string }) {
         }
         return next;
       });
+      setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
     } catch (e: any) {
       setError(e?.message ?? "Failed to load manual queue");
     } finally {
@@ -212,13 +230,6 @@ export default function ProcessInbox(props: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.token, showIgnored]);
 
-  function candidateDomains(item: PreviewItem): string[] {
-    const domains = item.candidates_domains ?? [];
-    const primary = item.primary_domain ?? "";
-    const combined = primary && !domains.includes(primary) ? [primary, ...domains] : domains;
-    return combined.filter((d): d is string => !!d);
-  }
-
   function rulesForDomain(item: PreviewItem, domain: string): ResolveRule[] {
     const rules = item.candidate_rules ?? [];
     if (!domain) return rules;
@@ -229,41 +240,94 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    const domains = candidateDomains(item);
-    const domain = domains[0] ?? "";
-    let ruleId = "";
-    const selectedRuleId = item.selected_rule_id;
-    if (selectedRuleId != null) {
-      const available = rulesForDomain(item, domain);
-      const selectedId = String(selectedRuleId);
-      if (available.some((rule) => String(rule.rule_id ?? "") === selectedId)) {
-        ruleId = selectedId;
-      }
+    return { domain: "", ruleId: "", applySystemTags: true };
+  }
+
+  function defaultResolveChoiceForItems(items: PreviewItem[]): ResolveChoice {
+    return { domain: "", ruleId: "", applySystemTags: true };
+  }
+
+  function noteMeta(note: NoteItem | null): string {
+    if (!note) return "";
+    const parts: string[] = [];
+    if (note.type) parts.push(note.type);
+    if (note.file_name) {
+      const file = note.mime ? `${note.file_name} (${note.mime})` : note.file_name;
+      if (!parts.includes(file)) parts.push(file);
     }
-    return { domain, ruleId, applySystemTags: true };
+    return parts.join(" · ");
   }
 
   function openResolve(item: PreviewItem) {
+    const noteId = item.note_id ?? 0;
+    setResolveMode("single");
     setResolveItem(item);
+    setResolveTargetIds(noteId ? [noteId] : []);
     setResolveChoice(defaultResolveChoice(item));
     setResolveError(null);
     setResolveLoading(false);
+    setResolveReport(null);
+    setResolveOpen(true);
+  }
+
+  async function loadDomains() {
+    if (!props.token || domainsStatus === "loading") return;
+    setDomainsStatus("loading");
+    setDomainsError(null);
+    try {
+      const list = await listDomains(props.token);
+      setDomains(list);
+      setDomainsStatus("ready");
+    } catch (e: any) {
+      setDomains([]);
+      setDomainsStatus("error");
+      setDomainsError("Не удалось загрузить домены. Повторить?");
+    }
+  }
+
+  function openResolveBulk(ids: number[]) {
+    if (ids.length === 1) {
+      const item = previewItems.find((entry) => entry.note_id === ids[0]);
+      if (item) {
+        openResolve(item);
+        return;
+      }
+    }
+    const items = ids
+      .map((id) => previewItems.find((entry) => entry.note_id === id))
+      .filter((entry): entry is PreviewItem => Boolean(entry));
+    setResolveMode("bulk");
+    setResolveItem(null);
+    setResolveTargetIds(ids);
+    setResolveChoice(defaultResolveChoiceForItems(items));
+    setResolveError(null);
+    setResolveLoading(false);
+    setResolveReport(null);
     setResolveOpen(true);
   }
 
   function closeResolve() {
     setResolveOpen(false);
     setResolveItem(null);
+    setResolveMode("single");
+    setResolveTargetIds([]);
     setResolveError(null);
     setResolveLoading(false);
     setResumeFocus(null);
   }
 
+  function resolveTargetsSnapshot(): PreviewItem[] {
+    if (resolveMode === "single") return resolveItem ? [resolveItem] : [];
+    return resolveTargetIds
+      .map((id) => previewItems.find((entry) => entry.note_id === id))
+      .filter((entry): entry is PreviewItem => Boolean(entry));
+  }
+
   function updateResolveChoice(patch: Partial<ResolveChoice>) {
     setResolveChoice((prev) => {
       const next = { ...prev, ...patch };
-      if (patch.domain !== undefined && resolveItem) {
-        const available = rulesForDomain(resolveItem, patch.domain);
+      if (patch.domain !== undefined) {
+        const available = resolveItem ? rulesForDomain(resolveItem, patch.domain) : [];
         const hasRule = available.some((rule) => String(rule.rule_id ?? "") === next.ruleId);
         if (!hasRule) next.ruleId = "";
       }
@@ -271,27 +335,75 @@ export default function ProcessInbox(props: { token: string }) {
     });
   }
 
-  const resolveDomains = resolveItem ? candidateDomains(resolveItem) : [];
-  const resolveRules = resolveItem ? rulesForDomain(resolveItem, resolveChoice.domain) : [];
+  const resolveTargets = useMemo(() => resolveTargetsSnapshot(), [resolveMode, resolveItem, resolveTargetIds, previewItems]);
+  const resolveRules = resolveMode === "single" && resolveItem
+    ? rulesForDomain(resolveItem, resolveChoice.domain)
+    : [];
   const resolveNoteId = resolveItem?.note_id ?? null;
 
-  let resolveDisabledReason: string | null = null;
-  if (resolveOpen && resolveItem) {
-    if (!resolveNoteId) {
-      resolveDisabledReason = "Missing note id";
-    } else if (!resolveDomains.length) {
-      resolveDisabledReason = "No domains returned from server";
-    } else if (!resolveChoice.domain) {
-      resolveDisabledReason = "Choose domain";
-    } else if (resolveItem.conflict_reason === "MULTI_RULE" && !(resolveItem.candidate_rules ?? []).length) {
-      resolveDisabledReason = "No rules returned from server";
-    }
-  }
-
   async function onResolveApply() {
-    if (!props.token || resolveLoading || !resolveItem) return;
+    if (!props.token || resolveLoading) return;
+    if (resolveDisabledReason) return;
+
+    if (resolveMode === "bulk") {
+      const ids = resolveTargetIds.filter(Boolean);
+      if (!ids.length) return;
+      setResolveLoading(true);
+      setResolveError(null);
+      try {
+        const failed: Array<{ id: number; error: string }> = [];
+        const resolved: number[] = [];
+        const queue = [...ids];
+        const concurrency = Math.min(4, queue.length);
+        const runWorker = async () => {
+          while (queue.length) {
+            const id = queue.shift();
+            if (!id) continue;
+            try {
+              await resolveAutoSortApply(props.token, {
+                note_id: id,
+                chosen_domain: resolveChoice.domain,
+                chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
+                apply_system_tags: resolveChoice.applySystemTags,
+              });
+              resolved.push(id);
+            } catch (e: any) {
+              failed.push({ id, error: formatResolveError(e) });
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: concurrency }, runWorker));
+        setResolveReport(failed.length ? { failed } : null);
+        if (failed.length) {
+          setToastMsg(`Разрулено: ${resolved.length}, ошибки: ${failed.length}`);
+        } else {
+          setToastMsg(`Разрулено: ${resolved.length}`);
+        }
+        setToastOpen(true);
+        closeResolve();
+        await loadPreview();
+        if (failed.length) {
+          const failedIds = new Set(failed.map((entry) => entry.id));
+          setSelected((prev) => {
+            const next: Record<number, true> = {};
+            for (const id of Object.keys(prev)) {
+              const num = Number(id);
+              if (failedIds.has(num)) next[num] = true;
+            }
+            return next;
+          });
+        } else {
+          clearSelection();
+        }
+      } finally {
+        setResolveLoading(false);
+      }
+      return;
+    }
+
+    if (!resolveItem) return;
     const noteId = resolveItem.note_id ?? 0;
-    if (!noteId || resolveDisabledReason) return;
+    if (!noteId) return;
 
     setResolveLoading(true);
     setResolveError(null);
@@ -325,7 +437,7 @@ export default function ProcessInbox(props: { token: string }) {
         });
       }
     } catch (e: any) {
-      const msg = e?.detail || e?.message || "Resolve failed";
+      const msg = formatResolveError(e);
       setResolveError(msg);
       setToastMsg(msg);
       setToastOpen(true);
@@ -342,6 +454,12 @@ export default function ProcessInbox(props: { token: string }) {
     setIgnoreBusyId(noteId);
     try {
       await ignoreAutoSort(props.token, { note_id: noteId, ignored });
+      setPreviewItems((prev) => {
+        if (!showIgnored && ignored) {
+          return prev.filter((entry) => entry.note_id !== noteId);
+        }
+        return prev.map((entry) => (entry.note_id === noteId ? { ...entry, ignored } : entry));
+      });
       await loadPreview();
     } catch (e: any) {
       setToastMsg(formatErrorMessage(e, "Ignore failed"));
@@ -377,6 +495,17 @@ export default function ProcessInbox(props: { token: string }) {
   const selectedIds = Object.keys(selected)
     .map((x) => parseInt(x, 10))
     .filter((n) => Number.isFinite(n));
+  const hasSelection = selectedIds.length > 0;
+
+  function openResolveFromToolbar() {
+    if (!selectedIds.length) return;
+    if (selectedIds.length === 1) {
+      const item = previewItems.find((entry) => entry.note_id === selectedIds[0]);
+      if (item) openResolve(item);
+      return;
+    }
+    openResolveBulk(selectedIds);
+  }
 
   useEffect(() => {
     if (!selectedIds.length) setSelectionBarHidden(false);
@@ -395,6 +524,41 @@ export default function ProcessInbox(props: { token: string }) {
     }
     return map;
   }, [inboxItems]);
+
+  useEffect(() => {
+    if (!resolveOpen) return;
+    void loadDomains();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolveOpen, props.token]);
+
+  useEffect(() => {
+    if (domainsStatus !== "ready") return;
+    if (!resolveChoice.domain) return;
+    if (!domains.includes(resolveChoice.domain)) {
+      setResolveChoice((prev) => ({ ...prev, domain: "", ruleId: "" }));
+    }
+  }, [domains, domainsStatus, resolveChoice.domain]);
+  const resolveNote = resolveNoteId ? noteById.get(resolveNoteId) ?? null : null;
+  const resolvePreviewTitle = resolveNoteId
+    ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
+    : "";
+  const resolvePreviewSubtitle = noteMeta(resolveNote);
+  const resolveDomainsMessage = "Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.";
+
+  let resolveDisabledReason: string | null = null;
+  if (resolveOpen) {
+    if (!resolveTargets.length) {
+      resolveDisabledReason = "Не выбраны элементы";
+    } else if (domainsStatus === "loading") {
+      resolveDisabledReason = "Домены загружаются";
+    } else if (domainsStatus === "error") {
+      resolveDisabledReason = "Не удалось загрузить домены. Повторить?";
+    } else if (domainsStatus === "ready" && !domains.length) {
+      resolveDisabledReason = resolveDomainsMessage;
+    } else if (!resolveChoice.domain) {
+      resolveDisabledReason = "Выберите домен";
+    }
+  }
   const focusTitle = useMemo(() => {
     if (!focusId) return "";
     const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : { id: focusId });
@@ -802,7 +966,7 @@ export default function ProcessInbox(props: { token: string }) {
       back
       backFallback="/"
     >
-      <div className="col">
+      <div className="col" data-testid="manual-queue">
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
           <Input
             data-testid="manual-search"
@@ -819,7 +983,40 @@ export default function ProcessInbox(props: { token: string }) {
           </Button>
         </div>
 
-        {selectedIds.length && !selectionBarHidden ? (
+        <div className="row" style={{ gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+          <Button
+            data-testid="manual-actions-select-all"
+            onClick={selectAllVisible}
+            disabled={actionBusy || !filteredItems.length}
+          >
+            Select all
+          </Button>
+          <Button
+            data-testid="manual-actions-clear-selection"
+            variant="secondary"
+            onClick={clearSelection}
+            disabled={actionBusy || !hasSelection}
+          >
+            Clear selection
+          </Button>
+          <Button
+            data-testid="manual-actions-delete"
+            variant="secondary"
+            onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+            disabled={actionBusy || !hasSelection}
+          >
+            Delete
+          </Button>
+          <Button
+            data-testid="manual-actions-resolve"
+            onClick={openResolveFromToolbar}
+            disabled={actionBusy || !hasSelection}
+          >
+            Resolve selected
+          </Button>
+        </div>
+
+        {hasSelection && !selectionBarHidden ? (
           <div className="selectionOverlay" data-testid="selection-toolbar">
             <Card className="p-3 selectionCard">
               <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -829,6 +1026,9 @@ export default function ProcessInbox(props: { token: string }) {
                 </Button>
                 <Button data-testid="selection-clear" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
                   Clear
+                </Button>
+                <Button data-testid="selection-resolve" onClick={openResolveFromToolbar} disabled={actionBusy}>
+                  Resolve
                 </Button>
                 <Button data-testid="selection-ignore" onClick={applyBulkIgnore} disabled={actionBusy}>
                   Ignore
@@ -861,6 +1061,27 @@ export default function ProcessInbox(props: { token: string }) {
               </div>
             </Card>
           </div>
+        ) : null}
+
+        {resolveReport ? (
+          <Card className="p-3" style={{ marginTop: 10 }} data-testid="resolve-report">
+            <div style={{ fontWeight: 700 }}>Resolve errors</div>
+            <details style={{ marginTop: 8 }}>
+              <summary className="small">Show failed items</summary>
+              <div className="col" style={{ gap: 4, marginTop: 6 }}>
+                {resolveReport.failed.map((entry) => (
+                  <div key={entry.id} className="small">
+                    #{entry.id}: {entry.error}
+                  </div>
+                ))}
+              </div>
+            </details>
+            <div className="row" style={{ marginTop: 10 }}>
+              <Button variant="secondary" onClick={() => setResolveReport(null)}>
+                Dismiss
+              </Button>
+            </div>
+          </Card>
         ) : null}
 
         {loading ? <LoadingCard message="Loading manual queue..." /> : null}
@@ -898,26 +1119,42 @@ export default function ProcessInbox(props: { token: string }) {
                   const ignoreBusy = ignoreBusyId === noteId;
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
+                  const isActive = activeId === noteId;
                   const label = getNoteLabel({ ...item, ...(noteById.get(noteId) ?? {}), id: noteId });
+                  const meta = noteMeta(noteById.get(noteId) ?? null);
 
                   return (
-                    <div key={noteId} className="row" style={{ gap: 10, alignItems: "flex-start" }} data-testid={`inbox-item-${noteId}`}>
+                    <div
+                      key={noteId}
+                      className="row"
+                      style={{
+                        gap: 10,
+                        alignItems: "flex-start",
+                        padding: "6px 4px",
+                        borderRadius: 8,
+                        background: isActive ? "var(--surface2)" : "transparent",
+                      }}
+                      data-testid={`manual-item-${noteId}`}
+                      onClick={() => setActiveId(noteId)}
+                    >
                       <input
                         type="checkbox"
                         checked={checked}
-                        data-testid={`inbox-select-${noteId}`}
+                        data-testid={`manual-item-checkbox-${noteId}`}
+                        onClick={(event) => event.stopPropagation()}
                         onChange={(e) => setSelectedFor(noteId, e.target.checked)}
                       />
 
                       <div style={{ flex: 1 }}>
                         <div>
                           <b>#{noteId}</b>{" "}
-                          <span className="small muted" data-testid={`inbox-label-${noteId}`}>
+                          <span className="small" style={{ color: "var(--text)" }} data-testid={`inbox-label-${noteId}`}>
                             {label}
                           </span>
                         </div>
-                        <div className="small muted" style={{ marginTop: 4 }}>Tags: {tags}</div>
-                        {url ? <div className="small muted" style={{ marginTop: 4, wordBreak: "break-all" }}>{url}</div> : null}
+                        {meta ? <div className="small muted" style={{ marginTop: 4 }}>{meta}</div> : null}
+                        <div className="small" style={{ marginTop: 4, color: "#555" }}>Tags: {tags}</div>
+                        {url ? <div className="small" style={{ marginTop: 4, wordBreak: "break-all", color: "#555" }}>{url}</div> : null}
 
                         {item.needs_review ? (
                           <div className="small" style={{ marginTop: 6, color: "#b85b00" }}>Needs review</div>
@@ -949,7 +1186,7 @@ export default function ProcessInbox(props: { token: string }) {
                         </div>
 
                         {showDiagnostics ? (
-                          <div className="small muted" style={{ marginTop: 8 }}>
+                          <div className="small" style={{ marginTop: 8, color: "#555" }}>
                             {confidenceValue ? <div>confidence: {confidenceValue}</div> : null}
                             {conflictReason ? <div>reason: {conflictReason}</div> : null}
                             {explanations.length ? <div>explanations: {explanations.join("; ")}</div> : null}
@@ -967,15 +1204,23 @@ export default function ProcessInbox(props: { token: string }) {
 
       <ResolveModal
         open={resolveOpen}
+        mode={resolveMode}
         noteId={resolveNoteId}
-        domains={resolveDomains}
+        targetIds={resolveTargetIds}
+        domains={domains}
+        domainsStatus={domainsStatus}
+        domainsError={domainsError}
         rules={resolveRules}
         primaryDomain={resolveItem?.primary_domain}
+        previewTitle={resolvePreviewTitle}
+        previewSubtitle={resolvePreviewSubtitle}
+        domainsMessage={domainsStatus === "ready" && !domains.length ? resolveDomainsMessage : null}
         choice={resolveChoice}
         busy={resolveLoading}
         error={resolveError}
         applyDisabledReason={resolveDisabledReason}
         topAligned
+        onRetryDomains={loadDomains}
         onClose={closeResolve}
         onApply={onResolveApply}
         onChange={updateResolveChoice}
@@ -998,12 +1243,14 @@ export default function ProcessInbox(props: { token: string }) {
                     Back
                   </Button>
                 ) : null}
-                <div style={{ fontWeight: 800 }} data-testid="focus-title">
-                  {focusId
-                    ? focusView === "player" && focusCount > 1
-                      ? `Focus #${focusId} (${focusIndex + 1}/${focusCount})`
-                      : `Focus #${focusId}`
-                    : "Focus"}
+                <div data-testid="focus-header">
+                  <div style={{ fontWeight: 800 }} data-testid="focus-title">
+                    {focusId
+                      ? focusView === "player" && focusCount > 1
+                        ? `Focus #${focusId} (${focusIndex + 1}/${focusCount})`
+                        : `Focus #${focusId}`
+                      : "Focus"}
+                  </div>
                 </div>
               </div>
               <Button
