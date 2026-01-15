@@ -4,10 +4,9 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort } from "../api/inbox";
-import { bulkArchive } from "../api/bulk";
+import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { deleteNote, archiveNote, getNote, NoteItem } from "../api/notes";
 import { addTag } from "../api/tags";
-import { refreshSummary } from "../api/boxes";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
@@ -346,7 +345,11 @@ export default function ProcessInbox(props: { token: string }) {
     if (!props.token || actionBusy || !selectedIds.length) return;
     setActionBusy(true);
     try {
-      await bulkArchive(props.token, selectedIds);
+      if (selectedIds.length === 1) {
+        await archiveNote(props.token, selectedIds[0]);
+      } else {
+        await bulkArchive(props.token, selectedIds);
+      }
       clearSelection();
       await loadPreview();
       setToastMsg("Archived selected");
@@ -387,10 +390,11 @@ export default function ProcessInbox(props: { token: string }) {
     if (!props.token || actionBusy || !noteIds.length || !normalized) return;
     setActionBusy(true);
     try {
-      for (const id of noteIds) {
-        await addTag(props.token, id, normalized);
+      if (noteIds.length === 1) {
+        await addTag(props.token, noteIds[0], normalized);
+      } else {
+        await bulkAddTag(props.token, noteIds, normalized);
       }
-      await refreshSummary(props.token);
       setTagValue("");
       setTagModal({ open: false, noteIds: [] });
       if (focusItem?.note_id && noteIds.includes(focusItem.note_id)) {
