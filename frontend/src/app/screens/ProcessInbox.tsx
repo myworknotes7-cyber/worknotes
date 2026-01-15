@@ -82,6 +82,40 @@ function normalizeTagName(value: string): string {
   return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
 }
 
+function getNoteLabel(note: {
+  id?: number;
+  note_id?: number;
+  file_name?: string | null;
+  fileName?: string | null;
+  mime?: string | null;
+  text_preview?: string | null;
+  textPreview?: string | null;
+  title?: string | null;
+  url?: string | null;
+  primary_domain?: string | null;
+  detected_url?: string | null;
+  detected_urls?: string[] | null;
+  reason?: string | null;
+} | null): string {
+  if (!note) return "";
+  const fileName = note.file_name || note.fileName || "";
+  const mime = note.mime || "";
+  if (fileName) return mime ? `${fileName} (${mime})` : fileName;
+
+  const preview = (note.text_preview || note.textPreview || note.title || "").trim();
+  if (preview) return preview;
+
+  const url = note.url || "";
+  if (url) return url;
+
+  const detectedUrl = note.detected_url || (note.detected_urls && note.detected_urls[0]) || "";
+  const fallback = note.primary_domain || detectedUrl || note.reason || "";
+  if (fallback) return fallback;
+
+  const noteId = note.id ?? note.note_id;
+  return noteId ? `Note ${noteId}` : "Note";
+}
+
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
@@ -112,6 +146,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusBusy, setFocusBusy] = useState(false);
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
+  const [focusReturnView, setFocusReturnView] = useState<"list" | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
@@ -349,15 +384,19 @@ export default function ProcessInbox(props: { token: string }) {
     return previewItems.find((item) => item.note_id === focusId) ?? null;
   }, [previewItems, focusId]);
   const focusCount = focusIds.length;
-  const previewById = useMemo(() => {
-    const map = new Map<number, string>();
+  const noteById = useMemo(() => {
+    const map = new Map<number, NoteItem>();
     for (const item of inboxItems) {
-      const preview = (item.text_preview ?? "").trim() || item.url || "";
-      map.set(item.id, preview || `Note ${item.id}`);
+      map.set(item.id, item);
     }
     return map;
   }, [inboxItems]);
-  const focusTitle = focusId ? previewById.get(focusId) ?? `Note ${focusId}` : "";
+  const focusTitle = useMemo(() => {
+    if (!focusId) return "";
+    const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : null);
+    return getNoteLabel(note);
+  }, [focusId, focusItem, focusNote, noteById]);
+  const showFocusBack = focusIds.length > 1 && focusView === "player" && focusReturnView === "list";
 
   function setSelectedFor(noteId: number, checked: boolean) {
     setSelected((prev) => {
@@ -508,6 +547,7 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusIds(ids);
     setFocusIndex(index >= 0 ? index : 0);
     setFocusView(ids.length > 5 ? "list" : "player");
+    setFocusReturnView(ids.length > 1 ? "list" : null);
   }
 
   function openFocus(item: PreviewItem) {
@@ -524,6 +564,7 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusView("player");
     setFocusNote(null);
     setFocusBusy(false);
+    setFocusReturnView(null);
   }
 
   function advanceFocusAfterRemoval(removedId: number) {
@@ -703,6 +744,12 @@ export default function ProcessInbox(props: { token: string }) {
                 <Button data-testid="selection-clear" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
                   Clear
                 </Button>
+                <Button data-testid="selection-ignore" onClick={applyBulkIgnore} disabled={actionBusy}>
+                  Ignore
+                </Button>
+                <Button data-testid="selection-archive" onClick={applyBulkArchive} disabled={actionBusy}>
+                  Archive
+                </Button>
                 <Button
                   data-testid="selection-delete"
                   variant="secondary"
@@ -710,6 +757,14 @@ export default function ProcessInbox(props: { token: string }) {
                   disabled={actionBusy}
                 >
                   Delete
+                </Button>
+                <Button
+                  data-testid="selection-tag"
+                  variant="secondary"
+                  onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                  disabled={actionBusy}
+                >
+                  Tag
                 </Button>
                 <Button data-testid="selection-focus" onClick={() => openFocusIds(selectedIds)} disabled={actionBusy}>
                   Focus
@@ -757,6 +812,7 @@ export default function ProcessInbox(props: { token: string }) {
                   const ignoreBusy = ignoreBusyId === noteId;
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
+                  const label = getNoteLabel({ ...item, ...(noteById.get(noteId) ?? {}), id: noteId });
 
                   return (
                     <div key={noteId} className="row" style={{ gap: 10, alignItems: "flex-start" }} data-testid={`inbox-item-${noteId}`}>
@@ -769,7 +825,10 @@ export default function ProcessInbox(props: { token: string }) {
 
                       <div style={{ flex: 1 }}>
                         <div>
-                          <b>#{noteId}</b> {item.primary_domain ? `? ${item.primary_domain}` : ""}
+                          <b>#{noteId}</b>{" "}
+                          <span className="small muted" data-testid={`inbox-label-${noteId}`}>
+                            {label}
+                          </span>
                         </div>
                         <div className="small muted" style={{ marginTop: 4 }}>Tags: {tags}</div>
                         {url ? <div className="small muted" style={{ marginTop: 4, wordBreak: "break-all" }}>{url}</div> : null}
@@ -840,12 +899,26 @@ export default function ProcessInbox(props: { token: string }) {
         <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }} data-testid="focus-title">
-                {focusId
-                  ? focusView === "player" && focusCount > 1
-                    ? `Focus #${focusId} (${focusIndex + 1}/${focusCount})`
-                    : `Focus #${focusId}`
-                  : "Focus"}
+              <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                {showFocusBack ? (
+                  <Button
+                    data-testid="focus-back"
+                    variant="ghost"
+                    onClick={() => {
+                      setFocusReturnView("list");
+                      setFocusView("list");
+                    }}
+                  >
+                    Back
+                  </Button>
+                ) : null}
+                <div style={{ fontWeight: 800 }} data-testid="focus-title">
+                  {focusId
+                    ? focusView === "player" && focusCount > 1
+                      ? `Focus #${focusId} (${focusIndex + 1}/${focusCount})`
+                      : `Focus #${focusId}`
+                    : "Focus"}
+                </div>
               </div>
               <Button
                 variant="ghost"
@@ -869,7 +942,7 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="focusList" data-testid="focus-list">
                   {focusIds.map((id, index) => {
                     const item = previewItems.find((entry) => entry.note_id === id);
-                    const title = item?.primary_domain || item?.detected_urls?.[0] || item?.reason || `Note ${id}`;
+                    const title = getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
                     return (
                       <button
                         key={id}
@@ -878,11 +951,12 @@ export default function ProcessInbox(props: { token: string }) {
                         data-testid={`manual-focus-list-item-${id}`}
                         onClick={() => {
                           setFocusIndex(index);
+                          if (focusIds.length > 1) setFocusReturnView("list");
                           setFocusView("player");
                         }}
                       >
                         <span className="small">#{id}</span>
-                        <span className="focusListTitle">{title}</span>
+                        <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>{title}</span>
                       </button>
                     );
                   })}

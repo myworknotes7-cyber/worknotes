@@ -34,6 +34,8 @@ class NoteOut(BaseModel):
     type: NoteType
     text_preview: str = ""
     url: Optional[str] = None
+    file_name: Optional[str] = None
+    mime: Optional[str] = None
     created_at: str
     is_pinned: bool
     status: str

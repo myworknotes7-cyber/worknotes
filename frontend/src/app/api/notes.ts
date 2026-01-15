@@ -6,6 +6,8 @@ export type NoteItem = {
   type: string;
   text_preview: string;
   url: string | null;
+  file_name?: string | null;
+  mime?: string | null;
   created_at: string; // ISO
   is_pinned: boolean;
   status: string;
