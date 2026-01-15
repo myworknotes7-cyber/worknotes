@@ -36,18 +36,17 @@ test("focus mode opens from list and ignore updates list", async ({ page, reques
 
   await page.goto("/#/process");
 
-  const firstItem = page.getByTestId(/manual-item-/).first();
+  const firstItem = page.getByTestId(/inbox-item-/).first();
   await expect(firstItem).toBeVisible();
   const testId = await firstItem.getAttribute("data-testid");
   expect(testId).toBeTruthy();
-  const noteId = (testId ?? "").replace("manual-item-", "");
+  const noteId = (testId ?? "").replace("inbox-item-", "");
 
   await page.getByTestId(`manual-open-focus-${noteId}`).click();
-  await expect(page.getByTestId("manual-focus")).toBeVisible();
-  await expect(page.getByTestId(`manual-focus-item-${noteId}`)).toBeVisible();
+  await expect(page.getByTestId("focus-player")).toBeVisible();
 
   await page.getByTestId("manual-focus-ignore").click();
 
-  await expect(page.getByTestId("manual-focus")).toHaveCount(0);
-  await expect(page.getByTestId(`manual-item-${noteId}`)).toHaveCount(0);
+  await expect(page.getByTestId("focus-player")).toHaveCount(0);
+  await expect(page.getByTestId(`inbox-item-${noteId}`)).toHaveCount(0);
 });

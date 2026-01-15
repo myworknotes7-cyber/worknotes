@@ -36,14 +36,22 @@ test("manual bulk tag adds tag indicator", async ({ page, request }) => {
 
   await page.goto("/#/process");
 
-  const firstItem = page.getByTestId(/manual-item-/).first();
-  await expect(firstItem).toBeVisible();
-  const testId = await firstItem.getAttribute("data-testid");
-  expect(testId).toBeTruthy();
-  const noteId = (testId ?? "").replace("manual-item-", "");
+  const items = page.getByTestId(/inbox-item-/);
+  await expect(items.first()).toBeVisible();
+  const total = await items.count();
+  const pickCount = Math.min(6, total);
+  expect(pickCount).toBeGreaterThan(5);
 
-  await page.getByTestId(`manual-select-${noteId}`).click();
-  await page.getByTestId("manual-bulk-tag").click();
+  for (let i = 0; i < pickCount; i += 1) {
+    const testId = await items.nth(i).getAttribute("data-testid");
+    expect(testId).toBeTruthy();
+    const noteId = (testId ?? "").replace("inbox-item-", "");
+    await page.getByTestId(`inbox-select-${noteId}`).click();
+  }
+
+  await page.getByTestId("selection-focus").click();
+  await expect(page.getByTestId("focus-list")).toBeVisible();
+  await page.getByTestId("manual-focus-bulk-tag").click();
   await expect(page.getByTestId("manual-tag-modal")).toBeVisible();
 
   await page.getByTestId("manual-tag-input").fill("work");

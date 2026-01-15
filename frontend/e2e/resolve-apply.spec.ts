@@ -96,7 +96,7 @@ test("resolve_apply updates manual list and undo restores item", async ({ page, 
   console.log(`[resolve] pick note_id=${noteId} domain=${chosenDomain} rule_id=${chosenRuleId}`);
 
   await page.goto("/#/process");
-  const card = page.getByTestId(`manual-item-${noteId}`);
+  const card = page.getByTestId(`inbox-item-${noteId}`);
   await expect(card).toBeVisible();
 
   await page.getByTestId(`manual-resolve-${noteId}`).click();
@@ -124,5 +124,5 @@ test("resolve_apply updates manual list and undo restores item", async ({ page, 
   );
   await page.reload();
   await previewWait2;
-  await expect(page.getByTestId(`manual-item-${noteId}`)).toBeVisible();
+  await expect(page.getByTestId(`inbox-item-${noteId}`)).toBeVisible();
 });

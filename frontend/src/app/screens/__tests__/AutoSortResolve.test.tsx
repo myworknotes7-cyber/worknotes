@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import ProcessInbox from "../ProcessInbox";
 import { previewAutoSort } from "../../api/inbox";
+import { listNotes } from "../../api/notes";
 
 vi.mock("../../api/inbox", () => ({
   previewAutoSort: vi.fn(),
@@ -20,9 +21,11 @@ vi.mock("../../api/notes", () => ({
   deleteNote: vi.fn(),
   archiveNote: vi.fn(),
   getNote: vi.fn(),
+  listNotes: vi.fn(),
 }));
 
 const previewAutoSortMock = vi.mocked(previewAutoSort);
+const listNotesMock = vi.mocked(listNotes);
 
 const basePreview = {
   plan_id: "plan-1",
@@ -40,6 +43,7 @@ function renderProcess() {
 
 beforeEach(() => {
   previewAutoSortMock.mockReset();
+  listNotesMock.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 50 });
 });
 
 test("shows Resolve button for conflict_reason item outside needs_review", async () => {

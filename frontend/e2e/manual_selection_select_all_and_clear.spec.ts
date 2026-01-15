@@ -36,18 +36,18 @@ test("manual selection select-all and clear", async ({ page, request }) => {
 
   await page.goto("/#/process");
 
-  const firstItem = page.getByTestId(/manual-item-/).first();
+  const firstItem = page.getByTestId(/inbox-item-/).first();
   await expect(firstItem).toBeVisible();
   const testId = await firstItem.getAttribute("data-testid");
   expect(testId).toBeTruthy();
-  const noteId = (testId ?? "").replace("manual-item-", "");
+  const noteId = (testId ?? "").replace("inbox-item-", "");
 
-  await page.getByTestId(`manual-select-${noteId}`).click();
+  await page.getByTestId(`inbox-select-${noteId}`).click();
 
-  await page.getByTestId("manual-select-all").click();
-  const selectedCount = page.getByTestId("manual-selected-count");
+  await page.getByTestId("selection-select-all").click();
+  const selectedCount = page.getByTestId("selection-count");
   await expect(selectedCount).toBeVisible();
 
-  await page.getByTestId("manual-clear-selection").click();
-  await expect(page.getByTestId("manual-selected-count")).toHaveCount(0);
+  await page.getByTestId("selection-clear").click();
+  await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
 });

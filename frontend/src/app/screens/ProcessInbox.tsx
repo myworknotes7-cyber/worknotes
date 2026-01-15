@@ -5,7 +5,7 @@ import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveM
 import ToastUndo from "../components/ToastUndo";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort } from "../api/inbox";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
-import { deleteNote, archiveNote, getNote, NoteItem } from "../api/notes";
+import { deleteNote, archiveNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag } from "../api/tags";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
@@ -90,6 +90,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [showIgnored, setShowIgnored] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Record<number, true>>({});
+  const [selectionBarHidden, setSelectionBarHidden] = useState(false);
   const [localTags, setLocalTags] = useState<Record<number, string[]>>({});
   const [actionBusy, setActionBusy] = useState(false);
   const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
@@ -109,6 +110,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusView, setFocusView] = useState<"player" | "list">("player");
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
   const [focusBusy, setFocusBusy] = useState(false);
+  const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
@@ -133,6 +135,13 @@ export default function ProcessInbox(props: { token: string }) {
       const items = (res?.items ?? []) as PreviewItem[];
       setPreviewItems(items);
 
+      try {
+        const inboxRes = await listNotes({ status: "inbox", page: 1, page_size: 200 }, props.token);
+        setInboxItems(inboxRes.items ?? []);
+      } catch {
+        setInboxItems([]);
+      }
+
       const allowed = new Set(
         items.filter(isManualCandidate).map((item) => item.note_id).filter((id): id is number => Boolean(id))
       );
@@ -141,6 +150,9 @@ export default function ProcessInbox(props: { token: string }) {
         for (const key of Object.keys(prev)) {
           const id = Number(key);
           if (allowed.has(id)) next[id] = true;
+        }
+        if (Object.keys(next).length) {
+          setSelectionBarHidden(false);
         }
         return next;
       });
@@ -327,12 +339,25 @@ export default function ProcessInbox(props: { token: string }) {
     .map((x) => parseInt(x, 10))
     .filter((n) => Number.isFinite(n));
 
+  useEffect(() => {
+    if (!selectedIds.length) setSelectionBarHidden(false);
+  }, [selectedIds.length]);
+
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
     if (!focusId) return null;
     return previewItems.find((item) => item.note_id === focusId) ?? null;
   }, [previewItems, focusId]);
   const focusCount = focusIds.length;
+  const previewById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const item of inboxItems) {
+      const preview = (item.text_preview ?? "").trim() || item.url || "";
+      map.set(item.id, preview || `Note ${item.id}`);
+    }
+    return map;
+  }, [inboxItems]);
+  const focusTitle = focusId ? previewById.get(focusId) ?? `Note ${focusId}` : "";
 
   function setSelectedFor(noteId: number, checked: boolean) {
     setSelected((prev) => {
@@ -341,6 +366,7 @@ export default function ProcessInbox(props: { token: string }) {
       else delete next[noteId];
       return next;
     });
+    setSelectionBarHidden(false);
   }
 
   function selectAllVisible() {
@@ -350,10 +376,12 @@ export default function ProcessInbox(props: { token: string }) {
       if (id) next[id] = true;
     }
     setSelected(next);
+    setSelectionBarHidden(false);
   }
 
   function clearSelection() {
     setSelected({});
+    setSelectionBarHidden(false);
   }
 
   async function applyBulkIgnore() {
@@ -474,15 +502,20 @@ export default function ProcessInbox(props: { token: string }) {
     }
   }
 
+  function openFocusIds(ids: number[], startId?: number) {
+    if (!ids.length) return;
+    const index = startId ? Math.max(0, ids.indexOf(startId)) : 0;
+    setFocusIds(ids);
+    setFocusIndex(index >= 0 ? index : 0);
+    setFocusView(ids.length > 5 ? "list" : "player");
+  }
+
   function openFocus(item: PreviewItem) {
     const noteId = item.note_id ?? 0;
     if (!noteId) return;
     const useSelection = selectedIds.length && selectedIds.includes(noteId);
     const ids = useSelection ? selectedIds : [noteId];
-    const index = Math.max(0, ids.indexOf(noteId));
-    setFocusIds(ids);
-    setFocusIndex(index);
-    setFocusView(ids.length > 5 ? "list" : "player");
+    openFocusIds(ids, noteId);
   }
 
   function closeFocus() {
@@ -659,38 +692,30 @@ export default function ProcessInbox(props: { token: string }) {
           </Button>
         </div>
 
-        {selectedIds.length ? (
-          <div className="selectionOverlay" data-testid="manual-selection-overlay">
+        {selectedIds.length && !selectionBarHidden ? (
+          <div className="selectionOverlay" data-testid="selection-toolbar">
             <Card className="p-3 selectionCard">
               <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <div data-testid="manual-selected-count">Selected: {selectedIds.length}</div>
-                <Button data-testid="manual-select-all" onClick={selectAllVisible} disabled={actionBusy}>
+                <div data-testid="selection-count">Selected: {selectedIds.length}</div>
+                <Button data-testid="selection-select-all" onClick={selectAllVisible} disabled={actionBusy}>
                   Select all
                 </Button>
-                <Button data-testid="manual-clear-selection" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
+                <Button data-testid="selection-clear" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
                   Clear
                 </Button>
-                <Button data-testid="manual-bulk-ignore" onClick={applyBulkIgnore} disabled={actionBusy}>
-                  Ignore
-                </Button>
-                <Button data-testid="manual-bulk-archive" onClick={applyBulkArchive} disabled={actionBusy}>
-                  Archive
-                </Button>
                 <Button
-                  data-testid="manual-bulk-delete"
+                  data-testid="selection-delete"
                   variant="secondary"
                   onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
                   disabled={actionBusy}
                 >
                   Delete
                 </Button>
-                <Button
-                  data-testid="manual-bulk-tag"
-                  variant="secondary"
-                  onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                  disabled={actionBusy}
-                >
-                  Tag
+                <Button data-testid="selection-focus" onClick={() => openFocusIds(selectedIds)} disabled={actionBusy}>
+                  Focus
+                </Button>
+                <Button data-testid="selection-hide" variant="ghost" onClick={() => setSelectionBarHidden(true)} disabled={actionBusy}>
+                  Hide
                 </Button>
               </div>
             </Card>
@@ -734,11 +759,11 @@ export default function ProcessInbox(props: { token: string }) {
                   const checked = !!selected[noteId];
 
                   return (
-                    <div key={noteId} className="row" style={{ gap: 10, alignItems: "flex-start" }} data-testid={`manual-item-${noteId}`}>
+                    <div key={noteId} className="row" style={{ gap: 10, alignItems: "flex-start" }} data-testid={`inbox-item-${noteId}`}>
                       <input
                         type="checkbox"
                         checked={checked}
-                        data-testid={`manual-select-${noteId}`}
+                        data-testid={`inbox-select-${noteId}`}
                         onChange={(e) => setSelectedFor(noteId, e.target.checked)}
                       />
 
@@ -815,7 +840,13 @@ export default function ProcessInbox(props: { token: string }) {
         <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }}>Focus</div>
+              <div style={{ fontWeight: 800 }} data-testid="focus-title">
+                {focusId
+                  ? focusView === "player" && focusCount > 1
+                    ? `Focus #${focusId} (${focusIndex + 1}/${focusCount})`
+                    : `Focus #${focusId}`
+                  : "Focus"}
+              </div>
               <Button
                 variant="ghost"
                 data-testid="manual-focus-close"
@@ -826,13 +857,16 @@ export default function ProcessInbox(props: { token: string }) {
                 X
               </Button>
             </div>
+            <div className="small" style={{ marginTop: 4 }} data-testid="focus-subtitle">
+              {focusTitle}
+            </div>
 
             {focusView === "list" ? (
               <>
                 <div className="small" style={{ marginTop: 8 }} data-testid="manual-focus-list-count">
                   Selected: {focusCount}
                 </div>
-                <div className="focusList" data-testid="manual-focus-list">
+                <div className="focusList" data-testid="focus-list">
                   {focusIds.map((id, index) => {
                     const item = previewItems.find((entry) => entry.note_id === id);
                     const title = item?.primary_domain || item?.detected_urls?.[0] || item?.reason || `Note ${id}`;
@@ -907,7 +941,7 @@ export default function ProcessInbox(props: { token: string }) {
                   </div>
                 ) : null}
 
-                <div style={{ marginTop: 10 }} data-testid={`manual-focus-item-${focusId}`}>
+                <div style={{ marginTop: 10 }} data-testid="focus-player">
                   {focusNote ? (
                     <>
                       <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
