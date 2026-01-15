@@ -26,17 +26,21 @@ async def on_start(message: Message):
     )
 
 def _extract(message: Message):
-    if message.video:
-        return "video", message.caption, message.video.file_id, getattr(message.video, "file_name", None), message.video.mime_type
-    if message.audio:
-        return "audio", message.caption or message.audio.file_name, message.audio.file_id, message.audio.file_name, message.audio.mime_type
-    if message.photo:
-        return "photo", message.caption, message.photo[-1].file_id, None, None
+    caption = message.caption or ""
+    if message.text:
+        return "text", message.text, None, None, None
     if message.document:
-        return "document", message.caption or message.document.file_name, message.document.file_id, message.document.file_name, message.document.mime_type
-    if message.voice:
-        return "voice", message.caption, message.voice.file_id, getattr(message.voice, "file_name", None), message.voice.mime_type
-    return "text", message.text or message.caption, None, None, None
+        doc = message.document
+        return "document", caption or (doc.file_name or ""), doc.file_id, doc.file_name, getattr(doc, "mime_type", None)
+    if message.audio:
+        audio = message.audio
+        file_name = getattr(audio, "file_name", None)
+        text = caption or file_name or (getattr(audio, "title", None) or "")
+        return "audio", text, audio.file_id, file_name, getattr(audio, "mime_type", None)
+    if message.video:
+        video = message.video
+        return "video", caption, video.file_id, None, getattr(video, "mime_type", None)
+    return "text", caption, None, None, None
 
 async def on_any_message(message: Message):
     if message.from_user is None:
