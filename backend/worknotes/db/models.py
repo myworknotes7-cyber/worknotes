@@ -40,6 +40,8 @@ class Note(Base):
     type: Mapped[str] = mapped_column(String(16))
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
     file_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mime: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     is_pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql_text("0"))
     status: Mapped[str] = mapped_column(String(16), server_default="active", index=True)  # active|archived|deleted

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
 type PreviewItem = {
@@ -33,7 +34,7 @@ function uniqueTgUserId(): number {
 }
 
 async function fetchToken(request, label: string) {
-  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const resp = await request.post(backendUrl(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`));
   const body = await resp.text();
   console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
   expect(resp.ok()).toBeTruthy();
@@ -80,11 +81,11 @@ function resolveChoice(item: PreviewItem) {
   };
 }
 
-test("resolve_apply updates preview and undo restores tags", async ({ page, request }) => {
+test("resolve_apply updates manual list and undo restores item", async ({ page, request }) => {
   const token = await authAndSeed(page, request);
   const headers = { Authorization: `Bearer ${token}` };
 
-  const previewResp = await request.post("/api/inbox/auto_sort/preview", { headers });
+  const previewResp = await request.post(backendUrl("/api/inbox/auto_sort/preview"), { headers });
   console.log(`[resolve] preview status=${previewResp.status()}`);
   expect(previewResp.ok()).toBeTruthy();
   const previewJson = await previewResp.json();
@@ -94,30 +95,28 @@ test("resolve_apply updates preview and undo restores tags", async ({ page, requ
   const { noteId, chosenDomain, chosenRuleId } = resolveChoice(item);
   console.log(`[resolve] pick note_id=${noteId} domain=${chosenDomain} rule_id=${chosenRuleId}`);
 
-  await page.goto("/#/auto-sort");
-  const card = page.getByTestId(`autosort-item-${noteId}`);
+  await page.goto("/#/process");
+  const card = page.getByTestId(`inbox-item-${noteId}`);
   await expect(card).toBeVisible();
 
-  await page.getByTestId(`resolve-${noteId}`).click();
-  await expect(page.getByText("Основной домен")).toBeVisible();
-  await page.getByLabel("Основной домен").selectOption(chosenDomain);
+  await page.getByTestId(`manual-resolve-${noteId}`).click();
+  await expect(page.getByTestId("resolve-domain")).toBeVisible();
+  await page.getByTestId("resolve-domain").selectOption(chosenDomain);
   if (chosenRuleId) {
-    await page.getByLabel("Правило").selectOption(chosenRuleId);
+    await page.getByTestId("resolve-rule").selectOption(chosenRuleId);
   }
 
   const previewWait1 = page.waitForResponse(
     (resp) => resp.url().includes("/api/inbox/auto_sort/preview") && resp.status() === 200
   );
-  await page.getByRole("button", { name: "Применить выбор" }).click();
+  await page.getByTestId("resolve-apply").click();
   await previewWait1;
-  const toast = page.locator(".toast");
-  await expect(toast).toBeVisible();
-  await expect(toast).toContainText(/\d+/);
-  await expect(page.locator(".sheet")).toHaveCount(0);
+  await expect(page.getByTestId("toast")).toBeVisible();
+  await expect(page.getByTestId("toast")).toContainText(/\d+/);
 
   await expect(card).toHaveCount(0);
 
-  const undoResp = await request.post("/api/inbox/auto_sort/undo", { headers, data: {} });
+  const undoResp = await request.post(backendUrl("/api/inbox/auto_sort/undo"), { headers, data: {} });
   expect(undoResp.ok()).toBeTruthy();
 
   const previewWait2 = page.waitForResponse(
@@ -125,5 +124,5 @@ test("resolve_apply updates preview and undo restores tags", async ({ page, requ
   );
   await page.reload();
   await previewWait2;
-  await expect(card).toBeVisible();
+  await expect(page.getByTestId(`inbox-item-${noteId}`)).toBeVisible();
 });

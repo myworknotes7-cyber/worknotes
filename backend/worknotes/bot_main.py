@@ -26,17 +26,21 @@ async def on_start(message: Message):
     )
 
 def _extract(message: Message):
-    if message.video:
-        return "video", message.caption, message.video.file_id
-    if message.audio:
-        return "audio", message.caption or message.audio.file_name, message.audio.file_id
-    if message.photo:
-        return "photo", message.caption, message.photo[-1].file_id
+    caption = message.caption or ""
+    if message.text:
+        return "text", message.text, None, None, None
     if message.document:
-        return "document", message.caption or message.document.file_name, message.document.file_id
-    if message.voice:
-        return "voice", message.caption, message.voice.file_id
-    return "text", message.text or message.caption, None
+        doc = message.document
+        return "document", caption or (doc.file_name or ""), doc.file_id, doc.file_name, getattr(doc, "mime_type", None)
+    if message.audio:
+        audio = message.audio
+        file_name = getattr(audio, "file_name", None)
+        text = caption or file_name or (getattr(audio, "title", None) or "")
+        return "audio", text, audio.file_id, file_name, getattr(audio, "mime_type", None)
+    if message.video:
+        video = message.video
+        return "video", caption, video.file_id, None, getattr(video, "mime_type", None)
+    return "text", caption, None, None, None
 
 async def on_any_message(message: Message):
     if message.from_user is None:
@@ -45,8 +49,8 @@ async def on_any_message(message: Message):
     locale = message.from_user.language_code or "ru"
     user = await get_or_create_user_by_tg(tg_user_id, locale)
 
-    mtype, text, file_id = _extract(message)
-    await create_note(user.id, mtype, text, file_id)
+    mtype, text, file_id, file_name, mime = _extract(message)
+    await create_note(user.id, mtype, text, file_id, file_name=file_name, mime=mime)
 
     await message.answer("Сохранено. Откройте приложение и разберите инбокс.", reply_markup=build_start_kb())
 

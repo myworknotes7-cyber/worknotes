@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import AppShell from "../components/AppShell";
 import PrimaryButton from "../components/PrimaryButton";
 import { inboxAutoSort, undoAutoSort } from "../api/inbox";
@@ -53,8 +53,6 @@ export default function Home(props: { token: string }) {
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [undoBusy, setUndoBusy] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const [lastRunId, setLastRunId] = useState<string | null>(() => {
     try {
@@ -77,21 +75,9 @@ export default function Home(props: { token: string }) {
     refresh();
   }, [props.token]);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handler = (event: MouseEvent) => {
-      if (!menuRef.current) return;
-      if (menuRef.current.contains(event.target as Node)) return;
-      setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [menuOpen]);
-
   async function runAuto() {
     if (busy) return;
     setBusy(true);
-    setMenuOpen(false);
     try {
       const res = await inboxAutoSort(props.token);
       const appliedTotalRaw = res.applied_count ?? res.total ?? 0;
@@ -145,19 +131,6 @@ export default function Home(props: { token: string }) {
       nav("/auto-sort");
     }
     setToastOpen(false);
-  }
-
-  function goAutoSortPreview() {
-    setMenuOpen(false);
-    nav("/auto-sort");
-  }
-
-  function goAutoSortHistory() {
-    const qs = new URLSearchParams();
-    qs.set("section", "history");
-    if (lastRunId) qs.set("run_id", lastRunId);
-    setMenuOpen(false);
-    nav(`/auto-sort?${qs.toString()}`);
   }
 
   function goSearch() {
@@ -216,33 +189,11 @@ export default function Home(props: { token: string }) {
           <Tile title="LinkFiles" count={sum?.linkfile ?? 0} hint="#linkfile" onClick={() => nav("/box/linkfile")} testId="tile-linkfile" />
         </div>
 
-        {/* Auto-sort split button */}
-        <div className="splitBtn" ref={menuRef}>
+        {/* Auto-sort primary action */}
+        <div className="splitBtn">
           <Button className="splitBtnMain" data-testid="autosort-run" onClick={runAuto} disabled={busy} type="button">
             {busy ? "Разбираю…" : "Авторазобрать сейчас"}
           </Button>
-          <Button
-            className="splitBtnCaret"
-            variant="ghost"
-            onClick={() => setMenuOpen((v) => !v)}
-            disabled={busy}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label="Открыть меню авторазбора"
-          >
-            ▼
-          </Button>
-          {menuOpen ? (
-            <div className="splitMenu" role="menu">
-              <button className="splitMenuItem" role="menuitem" onClick={goAutoSortPreview} type="button">
-                Предпросмотр
-              </button>
-              <button className="splitMenuItem" role="menuitem" onClick={goAutoSortHistory} type="button">
-                История / Undo last run
-              </button>
-            </div>
-          ) : null}
         </div>
 
         {lastAutoMsg ? <div className="small">{lastAutoMsg}</div> : null}

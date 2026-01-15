@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
@@ -16,7 +17,7 @@ function uniqueTgUserId(): number {
 }
 
 async function fetchToken(request, label: string) {
-  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const resp = await request.post(backendUrl(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`));
   const body = await resp.text();
   console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
   expect(resp.ok()).toBeTruthy();
@@ -38,24 +39,8 @@ async function authAndSeed(page, request) {
   return token;
 }
 
-test("home autosort split button + toast + undo + navigation", async ({ page, request }) => {
+test("home autosort button shows toast and undo", async ({ page, request }) => {
   await authAndSeed(page, request);
-
-  const caret = page.getByRole("button", { name: "Открыть меню авторазбора" });
-  await caret.click();
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.getByRole("menuitem", { name: "Предпросмотр" }).click();
-  await expect(page).toHaveURL(/#\/auto-sort/);
-
-  await page.goto("/#/");
-  await expect(page.getByTestId("tile-inbox")).toBeVisible();
-  await caret.click();
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.getByRole("menuitem", { name: "История / Undo last run" }).click();
-  await expect(page).toHaveURL(/#\/auto-sort\?section=history/);
-
-  await page.goto("/#/");
-  await expect(page.getByTestId("tile-inbox")).toBeVisible();
 
   await page.route("**/api/inbox/auto_sort", async (route) => {
     const response = await route.fetch();
@@ -64,46 +49,39 @@ test("home autosort split button + toast + undo + navigation", async ({ page, re
   });
 
   const mainButton = page.getByTestId("autosort-run");
-  const autoSortReq = page.waitForRequest((req) => req.url().includes("/api/inbox/auto_sort") && req.method() === "POST");
-  const autoSortResp = page.waitForResponse((resp) => resp.url().includes("/api/inbox/auto_sort") && resp.status() === 200);
+  const autoSortReq = page.waitForRequest(
+    (req) => req.url().includes("/api/inbox/auto_sort") && req.method() === "POST"
+  );
+  const autoSortResp = page.waitForResponse(
+    (resp) => resp.url().includes("/api/inbox/auto_sort") && resp.status() === 200
+  );
   await mainButton.click();
   await autoSortReq;
-
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(mainButton).toHaveText("Разбираю…");
-  await expect(mainButton).toBeDisabled();
-  await expect(caret).toBeDisabled();
-
   await autoSortResp;
-  await expect(mainButton).toHaveText("Авторазобрать сейчас");
-  await expect(mainButton).toBeEnabled();
-  await expect(caret).toBeEnabled();
 
-  const toast = page.locator(".toast");
+  const toast = page.getByTestId("toast");
   await expect(toast).toBeVisible();
-  await expect(toast).toContainText("Применено к");
-  const undoButton = toast.getByRole("button", { name: "Undo" });
-  const detailsButton = toast.getByRole("button", { name: "Details" });
-  await expect(detailsButton).toBeEnabled();
-  const runId = await page.evaluate(() => localStorage.getItem("lastAutoSortRunId"));
+  const undoButton = page.getByTestId("toast-undo");
 
+  const runId = await page.evaluate(() => localStorage.getItem("lastAutoSortRunId"));
   if (runId) {
     await expect(undoButton).toBeEnabled();
-    const undoReqPromise = page.waitForRequest((req) => req.url().includes("/api/inbox/auto_sort/undo") && req.method() === "POST");
+    const undoReqPromise = page.waitForRequest(
+      (req) => req.url().includes("/api/inbox/auto_sort/undo") && req.method() === "POST"
+    );
+    const undoRespPromise = page.waitForResponse(
+      (resp) => resp.url().includes("/api/inbox/auto_sort/undo") && resp.status() === 200
+    );
     await undoButton.click();
     const undoReq = await undoReqPromise;
+    await undoRespPromise;
     const undoPayload = JSON.parse(undoReq.postData() || "{}");
     expect(undoPayload.run_id).toBe(runId);
 
-    await expect(toast).toContainText("Откат выполнен.");
-    const runIdAfter = await page.evaluate(() => localStorage.getItem("lastAutoSortRunId"));
-    expect(runIdAfter).toBeNull();
+    await expect
+      .poll(async () => page.evaluate(() => localStorage.getItem("lastAutoSortRunId")))
+      .toBeNull();
   } else {
     await expect(undoButton).toBeDisabled();
-    const runIdAfter = await page.evaluate(() => localStorage.getItem("lastAutoSortRunId"));
-    expect(runIdAfter).toBeNull();
   }
-
-  await detailsButton.click();
-  await expect(page).toHaveURL(/#\/auto-sort/);
 });

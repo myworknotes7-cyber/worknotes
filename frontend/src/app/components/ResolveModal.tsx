@@ -23,6 +23,7 @@ type Props = {
   busy: boolean;
   error: string | null;
   applyDisabledReason: string | null;
+  topAligned?: boolean;
   onClose: () => void;
   onApply: () => void;
   onChange: (patch: Partial<ResolveChoice>) => void;
@@ -50,8 +51,10 @@ export default function ResolveModal(props: Props) {
 
   const applyDisabled = props.busy || !!props.applyDisabledReason;
 
+  const backdropClass = props.topAligned ? "sheetBackdrop sheetBackdropTop" : "sheetBackdrop";
+
   return (
-    <div className="sheetBackdrop" onClick={props.onClose} role="dialog" aria-modal="true">
+    <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true">
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, marginBottom: 10 }}>
           Разрулить{props.noteId ? ` #${props.noteId}` : ""}
@@ -64,6 +67,7 @@ export default function ResolveModal(props: Props) {
           <select
             id="resolve-domain"
             className="input"
+            data-testid="resolve-domain"
             value={props.choice.domain}
             onChange={(e) => props.onChange({ domain: e.target.value })}
             disabled={props.busy || !props.domains.length}
@@ -75,7 +79,7 @@ export default function ResolveModal(props: Props) {
                 </option>
               ))
             ) : (
-              <option value="">—</option>
+              <option value="" data-testid="resolve-option-none">—</option>
             )}
           </select>
 
@@ -85,15 +89,16 @@ export default function ResolveModal(props: Props) {
           <select
             id="resolve-rule"
             className="input"
+            data-testid="resolve-rule"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
             disabled={props.busy || !props.domains.length}
           >
-            <option value="">Без правила (только системные)</option>
+            <option value="" data-testid="resolve-option-none">Без правила (только системные)</option>
             {props.rules.map((rule) => {
               const value = String(rule.rule_id ?? "");
               return (
-                <option key={`${value}-${rule.match_domain ?? ""}`} value={value}>
+                <option key={`${value}-${rule.match_domain ?? ""}`} value={value} data-testid={`resolve-option-${value}`}>
                   {formatRuleLabel(rule)}
                 </option>
               );
@@ -123,10 +128,10 @@ export default function ResolveModal(props: Props) {
         ) : null}
 
         <div className="row" style={{ marginTop: 14 }}>
-          <Button style={{ flex: 1 }} onClick={props.onClose} disabled={props.busy}>
+          <Button style={{ flex: 1 }} data-testid="resolve-cancel" onClick={props.onClose} disabled={props.busy}>
             Отмена
           </Button>
-          <Button variant="primary" style={{ flex: 1 }} onClick={props.onApply} disabled={applyDisabled}>
+          <Button variant="primary" style={{ flex: 1 }} data-testid="resolve-apply" onClick={props.onApply} disabled={applyDisabled}>
             {props.busy ? "Применяю..." : "Применить выбор"}
           </Button>
         </div>

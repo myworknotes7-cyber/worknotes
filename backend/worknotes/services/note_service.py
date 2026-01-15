@@ -114,13 +114,22 @@ async def _apply_auto_rules_to_note(user_id: int, note: Note) -> str | None:
         return SYSTEM_TAGS["linkfile"]
     return None
 
-async def create_note(user_id: int, message_type: str, text: str | None, file_id: str | None) -> Note:
+async def create_note(
+    user_id: int,
+    message_type: str,
+    text: str | None,
+    file_id: str | None,
+    file_name: str | None = None,
+    mime: str | None = None,
+) -> Note:
     async with SessionLocal() as s:
         note = Note(
             user_id=user_id,
             type=_infer_type(message_type, text),
             text=text,
             file_id=file_id,
+            file_name=file_name,
+            mime=mime,
             status="active",
         )
         s.add(note)
@@ -279,23 +288,35 @@ async def toggle_pin(user_id: int, note_id: int) -> bool:
 
 async def archive_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="archived"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="archived"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def unarchive_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def delete_note(user_id: int, note_id: int) -> None:
     # soft delete to allow Undo
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def restore_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def purge_deleted(user_id: int) -> int:
@@ -324,6 +345,8 @@ def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: 
         type=note.type,  # type: ignore
         text_preview=_preview(note.text),
         url=_first_url(note.text),
+        file_name=note.file_name,
+        mime=note.mime,
         created_at=note.created_at.isoformat(),
         is_pinned=bool(note.is_pinned),
         status=note.status,

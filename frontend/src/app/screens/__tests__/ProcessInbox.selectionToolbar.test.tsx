@@ -1,0 +1,113 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { vi } from "vitest";
+import ProcessInbox from "../ProcessInbox";
+import { previewAutoSort } from "../../api/inbox";
+import { listNotes } from "../../api/notes";
+
+vi.mock("../../api/inbox", () => ({
+  previewAutoSort: vi.fn(),
+  resolveAutoSortApply: vi.fn(),
+  ignoreAutoSort: vi.fn(),
+}));
+
+vi.mock("../../api/bulk", () => ({
+  bulkAddTag: vi.fn(),
+  bulkArchive: vi.fn(),
+}));
+
+vi.mock("../../api/notes", () => ({
+  deleteNote: vi.fn(),
+  archiveNote: vi.fn(),
+  getNote: vi.fn(),
+  listNotes: vi.fn(),
+}));
+
+vi.mock("../../api/tags", () => ({
+  addTag: vi.fn(),
+}));
+
+const previewAutoSortMock = vi.mocked(previewAutoSort);
+const listNotesMock = vi.mocked(listNotes);
+
+const basePreview = {
+  plan_id: "plan-1",
+  created_at: "2024-01-01T00:00:00Z",
+  summary: { ready: 0, needs_review: 0, no_changes: 0 },
+};
+
+function mockPreview(ids: number[]) {
+  previewAutoSortMock.mockResolvedValueOnce({
+    ...basePreview,
+    items: ids.map((id) => ({
+      note_id: id,
+      matched_rule: null,
+      selected_rule_id: null,
+    })),
+  });
+
+  listNotesMock.mockResolvedValueOnce({
+    items: ids.map((id) => ({
+      id,
+      type: "text",
+      text_preview: `Note ${id}`,
+      url: null,
+      created_at: "2024-01-01T00:00:00Z",
+      is_pinned: false,
+      status: "active",
+      tags: [],
+      suggested_tag: null,
+      suggested_domain: null,
+    })),
+    total: ids.length,
+    page: 1,
+    page_size: 50,
+  });
+}
+
+function renderProcess() {
+  return render(
+    <MemoryRouter initialEntries={["/process"]}>
+      <ProcessInbox token="test-token" />
+    </MemoryRouter>
+  );
+}
+
+beforeEach(() => {
+  previewAutoSortMock.mockReset();
+  listNotesMock.mockReset();
+});
+
+test("selection toolbar stays non-modal while selecting", async () => {
+  mockPreview([101, 102, 103]);
+  renderProcess();
+
+  const user = userEvent.setup();
+  const checkbox1 = await screen.findByTestId("inbox-select-101");
+  const checkbox2 = await screen.findByTestId("inbox-select-102");
+
+  await user.click(checkbox1);
+  expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
+
+  await user.click(checkbox2);
+  expect(screen.getByTestId("inbox-select-101")).toBeChecked();
+  expect(screen.getByTestId("inbox-select-102")).toBeChecked();
+});
+
+test("hide keeps selection and toggling brings toolbar back", async () => {
+  mockPreview([201, 202, 203]);
+  renderProcess();
+
+  const user = userEvent.setup();
+  await user.click(await screen.findByTestId("inbox-select-201"));
+  await user.click(await screen.findByTestId("inbox-select-202"));
+
+  await user.click(screen.getByTestId("selection-hide"));
+  expect(screen.queryByTestId("selection-toolbar")).toBeNull();
+  expect(screen.getByTestId("inbox-select-201")).toBeChecked();
+  expect(screen.getByTestId("inbox-select-202")).toBeChecked();
+
+  await user.click(screen.getByTestId("inbox-select-201"));
+  expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
+});

@@ -28,7 +28,9 @@ export async function devSeed(
   const attempts = options.attempts ?? 5;
   const delayMs = options.delayMs ?? 400;
   const label = options.label ?? "seed";
-  const url = buildSeedUrl(options);
+  const path = buildSeedUrl(options);
+  const backendURL = (process.env.BACKEND_URL || "").replace(/\/$/, "");
+  const url = backendURL ? `${backendURL}${path}` : path;
 
   let lastStatus = 0;
   let lastBody = "";

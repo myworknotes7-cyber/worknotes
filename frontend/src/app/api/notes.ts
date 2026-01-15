@@ -6,6 +6,8 @@ export type NoteItem = {
   type: string;
   text_preview: string;
   url: string | null;
+  file_name?: string | null;
+  mime?: string | null;
   created_at: string; // ISO
   is_pinned: boolean;
   status: string;
@@ -83,6 +85,10 @@ export async function listNotes(
   if (typeof params.pinned === "boolean") qs.set("pinned", params.pinned ? "true" : "false");
 
   return http<NotesListResponse>(`/api/notes?${qs.toString()}`, { signal }, token);
+}
+
+export async function getNote(token: string, noteId: number): Promise<NoteItem> {
+  return http<NoteItem>(`/api/notes/${noteId}`, {}, token);
 }
 
 export async function patchNote(

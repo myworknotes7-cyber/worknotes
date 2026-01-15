@@ -6,7 +6,6 @@ import Settings from "./screens/Settings";
 import Pro from "./screens/Pro";
 import Box from "./screens/Box";
 import TagBox from "./screens/TagBox";
-import ManualInbox from "./screens/ManualInbox";
 import AutoSort from "./screens/AutoSort";
 
 export default function App() {
@@ -20,7 +19,7 @@ export default function App() {
       <Route path="/" element={<Home token={token} />} />
       <Route path="/process" element={<ProcessInbox token={token} />} />
       <Route path="/auto-sort" element={<AutoSort token={token} />} />
-      <Route path="/inbox/manual" element={<ManualInbox token={token} />} />
+      <Route path="/inbox/manual" element={<Navigate to="/process" replace />} />
       <Route path="/settings" element={<Settings token={token} />} />
       <Route path="/pro" element={<Pro token={token} />} />
       <Route path="/box/:id" element={<Box token={token} />} />

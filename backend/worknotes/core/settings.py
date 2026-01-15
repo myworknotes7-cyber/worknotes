@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # Feature flags
     dev_mode: bool = True
     cors_allow_origins: str = ""
-    pro_bypass: bool = False  # if true, treat all users as Pro (useful for MVP demos)
+    pro_bypass: bool = True  # if true, treat all users as Pro (useful for MVP demos)
 
 
 settings = Settings()

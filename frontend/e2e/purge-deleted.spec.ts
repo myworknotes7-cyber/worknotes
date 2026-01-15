@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
@@ -16,7 +17,7 @@ function uniqueTgUserId(): number {
 }
 
 async function fetchToken(request) {
-  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const resp = await request.post(backendUrl(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`));
   expect(resp.ok()).toBeTruthy();
   return (await resp.json()) as { access_token: string };
 }
@@ -40,12 +41,12 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
   await devSeed(request, access_token, { reset: true, label: "purge-deleted" });
 
   // delete one inbox note via API
-  const listResp = await request.get("/api/notes?box=inbox&page=1&page_size=1", {
+  const listResp = await request.get(backendUrl("/api/notes?box=inbox&page=1&page_size=1"), {
     headers: { Authorization: `Bearer ${access_token}` },
   });
   expect(listResp.ok()).toBeTruthy();
   const noteId = (await listResp.json()).items[0].id as number;
-  const delResp = await request.delete(`/api/notes/${noteId}`, {
+  const delResp = await request.delete(backendUrl(`/api/notes/${noteId}`), {
     headers: { Authorization: `Bearer ${access_token}` },
   });
   expect(delResp.ok()).toBeTruthy();
