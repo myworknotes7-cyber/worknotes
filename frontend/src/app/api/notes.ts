@@ -85,6 +85,10 @@ export async function listNotes(
   return http<NotesListResponse>(`/api/notes?${qs.toString()}`, { signal }, token);
 }
 
+export async function getNote(token: string, noteId: number): Promise<NoteItem> {
+  return http<NoteItem>(`/api/notes/${noteId}`, {}, token);
+}
+
 export async function patchNote(
   noteId: number,
   payload: { tags?: string[] },

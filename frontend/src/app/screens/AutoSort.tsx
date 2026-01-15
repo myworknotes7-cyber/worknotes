@@ -149,7 +149,7 @@ export default function AutoSort({ token }: { token: string }) {
               </Button>
 
               {leftoversCount != null && leftoversCount > 0 ? (
-                <Button data-testid="autosort-open-manual" onClick={() => nav("/inbox/manual")}>
+                <Button data-testid="autosort-open-manual" onClick={() => nav("/process")}>
                   Ручной разбор{" "}
                   <span data-testid="autosort-leftovers-count" style={{ marginLeft: 6 }}>
                     {leftoversCount}

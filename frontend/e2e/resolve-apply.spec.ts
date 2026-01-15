@@ -95,7 +95,7 @@ test("resolve_apply updates manual list and undo restores item", async ({ page, 
   const { noteId, chosenDomain, chosenRuleId } = resolveChoice(item);
   console.log(`[resolve] pick note_id=${noteId} domain=${chosenDomain} rule_id=${chosenRuleId}`);
 
-  await page.goto("/#/inbox/manual");
+  await page.goto("/#/process");
   const card = page.getByTestId(`manual-item-${noteId}`);
   await expect(card).toBeVisible();
 

@@ -34,7 +34,7 @@ test("manual search filters queue by note id", async ({ page, request }) => {
 
   await devSeed(request, token, { reset: true, label: "manual-search" });
 
-  await page.goto("/#/inbox/manual");
+  await page.goto("/#/process");
 
   const firstItem = page.getByTestId(/manual-item-/).first();
   await expect(firstItem).toBeVisible();
@@ -53,4 +53,9 @@ test("manual search filters queue by note id", async ({ page, request }) => {
   await expect
     .poll(async () => items.count())
     .toBeLessThanOrEqual(totalBefore);
+
+  await page.getByTestId("manual-search").fill("");
+  await expect
+    .poll(async () => items.count())
+    .toBeGreaterThanOrEqual(1);
 });

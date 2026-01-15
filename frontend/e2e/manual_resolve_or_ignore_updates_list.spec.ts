@@ -47,7 +47,7 @@ test("manual ignore updates list", async ({ page, request }) => {
   expect(target).toBeTruthy();
   const noteId = String(target?.note_id ?? "");
 
-  await page.goto("/#/inbox/manual");
+  await page.goto("/#/process");
 
   const noRuleGroup = page.getByTestId("manual-group-no_rule");
   await expect(noRuleGroup).toBeVisible();
