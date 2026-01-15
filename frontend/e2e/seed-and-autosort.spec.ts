@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
@@ -16,7 +17,7 @@ function uniqueTgUserId(): number {
 }
 
 async function fetchToken(request, label: string) {
-  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const resp = await request.post(backendUrl(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`));
   const body = await resp.text();
   console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
   expect(resp.ok()).toBeTruthy();

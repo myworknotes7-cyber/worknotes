@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { backendUrl } from "./helpers/backend-url";
 
 function uniqueTgUserId(): number {
   return Date.now() + Math.floor(Math.random() * 1000);
 }
 
 async function fetchToken(request, label: string) {
-  const resp = await request.post(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`);
+  const resp = await request.post(backendUrl(`/api/dev/token?tg_user_id=${uniqueTgUserId()}`));
   const body = await resp.text();
   console.log(`[${label}] dev/token status=${resp.status()} body=${body}`);
   expect(resp.ok()).toBeTruthy();

@@ -2,14 +2,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
-import AutoSort from "../AutoSort";
+import ManualInbox from "../ManualInbox";
 import { previewAutoSort } from "../../api/inbox";
 
 vi.mock("../../api/inbox", () => ({
   previewAutoSort: vi.fn(),
-  applyAutoSort: vi.fn(),
   resolveAutoSortApply: vi.fn(),
-  undoAutoSort: vi.fn(),
+  ignoreAutoSort: vi.fn(),
 }));
 
 const previewAutoSortMock = vi.mocked(previewAutoSort);
@@ -20,10 +19,10 @@ const basePreview = {
   summary: { ready: 0, needs_review: 0, no_changes: 0 },
 };
 
-function renderAutoSort() {
+function renderManual() {
   return render(
-    <MemoryRouter initialEntries={["/auto-sort"]}>
-      <AutoSort token="test-token" />
+    <MemoryRouter initialEntries={["/inbox/manual"]}>
+      <ManualInbox token="test-token" />
     </MemoryRouter>
   );
 }
@@ -46,9 +45,9 @@ test("shows Resolve button for conflict_reason item outside needs_review", async
     ],
   });
 
-  renderAutoSort();
+  renderManual();
 
-  expect(await screen.findByTestId("resolve-101")).toBeInTheDocument();
+  expect(await screen.findByTestId("manual-resolve-101")).toBeInTheDocument();
 });
 
 test("clicking Resolve opens modal with domain and rule controls", async () => {
@@ -69,9 +68,9 @@ test("clicking Resolve opens modal with domain and rule controls", async () => {
     ],
   });
 
-  renderAutoSort();
+  renderManual();
 
-  const resolveBtn = await screen.findByTestId("resolve-202");
+  const resolveBtn = await screen.findByTestId("manual-resolve-202");
   await userEvent.setup().click(resolveBtn);
 
   expect(await screen.findByLabelText("Основной домен")).toBeInTheDocument();

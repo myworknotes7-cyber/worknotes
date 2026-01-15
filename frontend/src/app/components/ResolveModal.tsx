@@ -76,7 +76,7 @@ export default function ResolveModal(props: Props) {
                 </option>
               ))
             ) : (
-              <option value="">—</option>
+              <option value="" data-testid="resolve-option-none">—</option>
             )}
           </select>
 
@@ -91,11 +91,11 @@ export default function ResolveModal(props: Props) {
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
             disabled={props.busy || !props.domains.length}
           >
-            <option value="">Без правила (только системные)</option>
+            <option value="" data-testid="resolve-option-none">Без правила (только системные)</option>
             {props.rules.map((rule) => {
               const value = String(rule.rule_id ?? "");
               return (
-                <option key={`${value}-${rule.match_domain ?? ""}`} value={value}>
+                <option key={`${value}-${rule.match_domain ?? ""}`} value={value} data-testid={`resolve-option-${value}`}>
                   {formatRuleLabel(rule)}
                 </option>
               );
@@ -125,7 +125,7 @@ export default function ResolveModal(props: Props) {
         ) : null}
 
         <div className="row" style={{ marginTop: 14 }}>
-          <Button style={{ flex: 1 }} onClick={props.onClose} disabled={props.busy}>
+          <Button style={{ flex: 1 }} data-testid="resolve-cancel" onClick={props.onClose} disabled={props.busy}>
             Отмена
           </Button>
           <Button variant="primary" style={{ flex: 1 }} data-testid="resolve-apply" onClick={props.onApply} disabled={applyDisabled}>

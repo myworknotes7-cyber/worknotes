@@ -26,7 +26,7 @@ export default function ToastUndo(props: Props) {
   const showSecondary = !!props.onSecondary && !!props.secondaryLabel;
 
   return (
-    <div className="toast" role="status" aria-live="polite">
+    <div className="toast" role="status" aria-live="polite" data-testid="toast">
       <div style={{ fontSize: 13, flex: 1 }}>{props.message}</div>
 
       {showUndo || showSecondary ? (
@@ -38,6 +38,7 @@ export default function ToastUndo(props: Props) {
               style={{ border: "none", boxShadow: "none" }}
               onClick={props.onUndo}
               disabled={props.disableUndo}
+              data-testid="toast-undo"
             >
               {props.undoLabel ?? "Отменить"}
             </Button>
@@ -48,6 +49,7 @@ export default function ToastUndo(props: Props) {
               className="toastBtn"
               style={{ border: "none", boxShadow: "none" }}
               onClick={props.onSecondary}
+              data-testid="toast-secondary"
             >
               {props.secondaryLabel}
             </Button>
