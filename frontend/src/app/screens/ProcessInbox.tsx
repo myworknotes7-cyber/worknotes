@@ -104,9 +104,12 @@ export default function ProcessInbox(props: { token: string }) {
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
 
-  const [focusItem, setFocusItem] = useState<PreviewItem | null>(null);
+  const [focusIds, setFocusIds] = useState<number[]>([]);
+  const [focusIndex, setFocusIndex] = useState(0);
+  const [focusView, setFocusView] = useState<"player" | "list">("player");
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
   const [focusBusy, setFocusBusy] = useState(false);
+  const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
@@ -114,6 +117,12 @@ export default function ProcessInbox(props: { token: string }) {
 
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
+
+  function formatErrorMessage(err: any, fallback: string) {
+    const detail = err?.detail || err?.message;
+    if (detail === "NOTE_NOT_FOUND") return "Note not found";
+    return detail || fallback;
+  }
 
   async function loadPreview() {
     if (!props.token) return;
@@ -199,6 +208,7 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveItem(null);
     setResolveError(null);
     setResolveLoading(false);
+    setResumeFocus(null);
   }
 
   function updateResolveChoice(patch: Partial<ResolveChoice>) {
@@ -238,6 +248,7 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveLoading(true);
     setResolveError(null);
     try {
+      const resume = resumeFocus;
       const res = await resolveAutoSortApply(props.token, {
         note_id: noteId,
         chosen_domain: resolveChoice.domain,
@@ -249,6 +260,22 @@ export default function ProcessInbox(props: { token: string }) {
       setToastOpen(true);
       closeResolve();
       await loadPreview();
+      if (resume && resume.ids.includes(noteId)) {
+        const nextIds = resume.ids.filter((id) => id !== noteId);
+        if (nextIds.length) {
+          const nextIndex = Math.min(resume.index, nextIds.length - 1);
+          setFocusIds(nextIds);
+          setFocusIndex(nextIndex);
+          setFocusView(nextIds.length > 5 ? "list" : "player");
+        }
+        setResumeFocus(null);
+        setSelected((prev) => {
+          if (!prev[noteId]) return prev;
+          const next = { ...prev };
+          delete next[noteId];
+          return next;
+        });
+      }
     } catch (e: any) {
       const msg = e?.detail || e?.message || "Resolve failed";
       setResolveError(msg);
@@ -269,7 +296,7 @@ export default function ProcessInbox(props: { token: string }) {
       await ignoreAutoSort(props.token, { note_id: noteId, ignored });
       await loadPreview();
     } catch (e: any) {
-      setToastMsg(e?.message ?? "Ignore failed");
+      setToastMsg(formatErrorMessage(e, "Ignore failed"));
       setToastOpen(true);
     } finally {
       setIgnoreBusyId(null);
@@ -299,6 +326,13 @@ export default function ProcessInbox(props: { token: string }) {
   const selectedIds = Object.keys(selected)
     .map((x) => parseInt(x, 10))
     .filter((n) => Number.isFinite(n));
+
+  const focusId = focusIds[focusIndex] ?? 0;
+  const focusItem = useMemo(() => {
+    if (!focusId) return null;
+    return previewItems.find((item) => item.note_id === focusId) ?? null;
+  }, [previewItems, focusId]);
+  const focusCount = focusIds.length;
 
   function setSelectedFor(noteId: number, checked: boolean) {
     setSelected((prev) => {
@@ -334,7 +368,7 @@ export default function ProcessInbox(props: { token: string }) {
       setToastMsg("Ignored selected");
       setToastOpen(true);
     } catch (e: any) {
-      setToastMsg(e?.message ?? "Bulk ignore failed");
+      setToastMsg(formatErrorMessage(e, "Bulk ignore failed"));
       setToastOpen(true);
     } finally {
       setActionBusy(false);
@@ -355,7 +389,7 @@ export default function ProcessInbox(props: { token: string }) {
       setToastMsg("Archived selected");
       setToastOpen(true);
     } catch (e: any) {
-      setToastMsg(e?.message ?? "Bulk archive failed");
+      setToastMsg(formatErrorMessage(e, "Bulk archive failed"));
       setToastOpen(true);
     } finally {
       setActionBusy(false);
@@ -370,15 +404,21 @@ export default function ProcessInbox(props: { token: string }) {
         await deleteNote(props.token, id);
       }
       setConfirmDelete({ open: false, noteIds: [] });
-      if (focusItem?.note_id && noteIds.includes(focusItem.note_id)) {
+      const focusNoteId = focusId;
+      const playerSingle = focusView === "player" && focusNoteId && noteIds.length === 1 && noteIds[0] === focusNoteId && focusIds.length > 1;
+      if (playerSingle) {
+        advanceFocusAfterRemoval(focusNoteId);
+      } else if (focusNoteId && noteIds.includes(focusNoteId)) {
         closeFocus();
       }
-      clearSelection();
+      if (!playerSingle) {
+        clearSelection();
+      }
       await loadPreview();
       setToastMsg("Deleted selected");
       setToastOpen(true);
     } catch (e: any) {
-      setToastMsg(e?.message ?? "Bulk delete failed");
+      setToastMsg(formatErrorMessage(e, "Bulk delete failed"));
       setToastOpen(true);
     } finally {
       setActionBusy(false);
@@ -397,10 +437,16 @@ export default function ProcessInbox(props: { token: string }) {
       }
       setTagValue("");
       setTagModal({ open: false, noteIds: [] });
-      if (focusItem?.note_id && noteIds.includes(focusItem.note_id)) {
+      const focusNoteId = focusId;
+      const playerSingle = focusView === "player" && focusNoteId && noteIds.length === 1 && noteIds[0] === focusNoteId && focusIds.length > 1;
+      if (playerSingle) {
+        advanceFocusAfterRemoval(focusNoteId);
+      } else if (focusNoteId && noteIds.includes(focusNoteId)) {
         closeFocus();
       }
-      clearSelection();
+      if (!playerSingle) {
+        clearSelection();
+      }
       await loadPreview();
       setPreviewItems((prev) =>
         prev.map((item) => {
@@ -421,47 +467,91 @@ export default function ProcessInbox(props: { token: string }) {
       setToastMsg(`Tagged ${normalized}`);
       setToastOpen(true);
     } catch (e: any) {
-      setToastMsg(e?.message ?? "Bulk tag failed");
+      setToastMsg(formatErrorMessage(e, "Bulk tag failed"));
       setToastOpen(true);
     } finally {
       setActionBusy(false);
     }
   }
 
-  async function openFocus(item: PreviewItem) {
+  function openFocus(item: PreviewItem) {
     const noteId = item.note_id ?? 0;
     if (!noteId) return;
-    setFocusItem(item);
-    setFocusNote(null);
-    setFocusBusy(true);
-    try {
-      const note = await getNote(props.token, noteId);
-      setFocusNote(note);
-    } catch (e: any) {
-      setToastMsg(e?.message ?? "Failed to load note details");
-      setToastOpen(true);
-    } finally {
-      setFocusBusy(false);
-    }
+    const useSelection = selectedIds.length && selectedIds.includes(noteId);
+    const ids = useSelection ? selectedIds : [noteId];
+    const index = Math.max(0, ids.indexOf(noteId));
+    setFocusIds(ids);
+    setFocusIndex(index);
+    setFocusView(ids.length > 5 ? "list" : "player");
   }
 
   function closeFocus() {
-    setFocusItem(null);
+    setFocusIds([]);
+    setFocusIndex(0);
+    setFocusView("player");
     setFocusNote(null);
     setFocusBusy(false);
   }
 
+  function advanceFocusAfterRemoval(removedId: number) {
+    setFocusIds((prev) => {
+      const currentIndex = prev.indexOf(removedId);
+      if (currentIndex === -1) return prev;
+      const nextIds = prev.filter((id) => id !== removedId);
+      if (!nextIds.length) {
+        setFocusIndex(0);
+        setFocusView("player");
+        return [];
+      }
+      const nextIndex = Math.min(Math.max(currentIndex, 0), nextIds.length - 1);
+      setFocusIndex(nextIndex);
+      return nextIds;
+    });
+    setSelected((prev) => {
+      if (!prev[removedId]) return prev;
+      const next = { ...prev };
+      delete next[removedId];
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    if (!focusId || focusView !== "player") {
+      setFocusNote(null);
+      setFocusBusy(false);
+      return;
+    }
+    let cancelled = false;
+    setFocusBusy(true);
+    void (async () => {
+      try {
+        const note = await getNote(props.token, focusId);
+        if (!cancelled) setFocusNote(note);
+      } catch (e: any) {
+        if (!cancelled) {
+          setToastMsg(formatErrorMessage(e, "Failed to load note details"));
+          setToastOpen(true);
+        }
+      } finally {
+        if (!cancelled) setFocusBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [focusId, focusView, props.token]);
+
   async function focusArchive() {
-    if (!focusItem?.note_id) return;
+    if (!focusId) return;
     setActionBusy(true);
     try {
-      await archiveNote(props.token, focusItem.note_id);
-      closeFocus();
+      await archiveNote(props.token, focusId);
       await loadPreview();
+      advanceFocusAfterRemoval(focusId);
       setToastMsg("Archived");
       setToastOpen(true);
     } catch (e: any) {
-      setToastMsg(e?.message ?? "Archive failed");
+      setToastMsg(formatErrorMessage(e, "Archive failed"));
       setToastOpen(true);
     } finally {
       setActionBusy(false);
@@ -471,26 +561,68 @@ export default function ProcessInbox(props: { token: string }) {
   async function focusIgnore() {
     if (!focusItem) return;
     await onIgnore(focusItem, true);
-    closeFocus();
+    advanceFocusAfterRemoval(focusItem.note_id ?? 0);
   }
 
   function focusResolve() {
     if (!focusItem) return;
+    setResumeFocus({ ids: focusIds, index: focusIndex });
     closeFocus();
     openResolve(focusItem);
   }
 
   function focusTag() {
-    const noteId = focusItem?.note_id ?? 0;
-    if (!noteId) return;
-    setTagModal({ open: true, noteIds: [noteId] });
+    if (!focusId) return;
+    setTagModal({ open: true, noteIds: [focusId] });
   }
 
   function focusDelete() {
-    const noteId = focusItem?.note_id ?? 0;
-    if (!noteId) return;
-    setConfirmDelete({ open: true, noteIds: [noteId] });
+    if (!focusId) return;
+    setConfirmDelete({ open: true, noteIds: [focusId] });
   }
+
+  async function applyFocusBulkArchive() {
+    if (!props.token || actionBusy || !focusIds.length) return;
+    setActionBusy(true);
+    try {
+      if (focusIds.length === 1) {
+        await archiveNote(props.token, focusIds[0]);
+      } else {
+        await bulkArchive(props.token, focusIds);
+      }
+      closeFocus();
+      clearSelection();
+      await loadPreview();
+      setToastMsg("Archived selected");
+      setToastOpen(true);
+    } catch (e: any) {
+      setToastMsg(formatErrorMessage(e, "Archive failed"));
+      setToastOpen(true);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function applyFocusBulkIgnore() {
+    if (!props.token || actionBusy || !focusIds.length) return;
+    setActionBusy(true);
+    try {
+      for (const id of focusIds) {
+        await ignoreAutoSort(props.token, { note_id: id, ignored: true });
+      }
+      closeFocus();
+      clearSelection();
+      await loadPreview();
+      setToastMsg("Ignored selected");
+      setToastOpen(true);
+    } catch (e: any) {
+      setToastMsg(formatErrorMessage(e, "Ignore failed"));
+      setToastOpen(true);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
 
   return (
     <AppShell
@@ -528,39 +660,41 @@ export default function ProcessInbox(props: { token: string }) {
         </div>
 
         {selectedIds.length ? (
-          <Card className="p-3" style={{ marginTop: 10 }}>
-            <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <div data-testid="manual-selected-count">Selected: {selectedIds.length}</div>
-              <Button data-testid="manual-select-all" onClick={selectAllVisible} disabled={actionBusy}>
-                Select all
-              </Button>
-              <Button data-testid="manual-clear-selection" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
-                Clear
-              </Button>
-              <Button data-testid="manual-bulk-ignore" onClick={applyBulkIgnore} disabled={actionBusy}>
-                Ignore
-              </Button>
-              <Button data-testid="manual-bulk-archive" onClick={applyBulkArchive} disabled={actionBusy}>
-                Archive
-              </Button>
-              <Button
-                data-testid="manual-bulk-delete"
-                variant="secondary"
-                onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                disabled={actionBusy}
-              >
-                Delete
-              </Button>
-              <Button
-                data-testid="manual-bulk-tag"
-                variant="secondary"
-                onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                disabled={actionBusy}
-              >
-                Tag
-              </Button>
-            </div>
-          </Card>
+          <div className="selectionOverlay" data-testid="manual-selection-overlay">
+            <Card className="p-3 selectionCard">
+              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <div data-testid="manual-selected-count">Selected: {selectedIds.length}</div>
+                <Button data-testid="manual-select-all" onClick={selectAllVisible} disabled={actionBusy}>
+                  Select all
+                </Button>
+                <Button data-testid="manual-clear-selection" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
+                  Clear
+                </Button>
+                <Button data-testid="manual-bulk-ignore" onClick={applyBulkIgnore} disabled={actionBusy}>
+                  Ignore
+                </Button>
+                <Button data-testid="manual-bulk-archive" onClick={applyBulkArchive} disabled={actionBusy}>
+                  Archive
+                </Button>
+                <Button
+                  data-testid="manual-bulk-delete"
+                  variant="secondary"
+                  onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+                  disabled={actionBusy}
+                >
+                  Delete
+                </Button>
+                <Button
+                  data-testid="manual-bulk-tag"
+                  variant="secondary"
+                  onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                  disabled={actionBusy}
+                >
+                  Tag
+                </Button>
+              </div>
+            </Card>
+          </div>
         ) : null}
 
         {loading ? <LoadingCard message="Loading manual queue..." /> : null}
@@ -671,13 +805,14 @@ export default function ProcessInbox(props: { token: string }) {
         busy={resolveLoading}
         error={resolveError}
         applyDisabledReason={resolveDisabledReason}
+        topAligned
         onClose={closeResolve}
         onApply={onResolveApply}
         onChange={updateResolveChoice}
       />
 
-      {focusItem ? (
-        <div className="sheetBackdrop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true">
+      {focusIds.length ? (
+        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <div style={{ fontWeight: 800 }}>Focus</div>
@@ -692,56 +827,138 @@ export default function ProcessInbox(props: { token: string }) {
               </Button>
             </div>
 
-            <div style={{ marginTop: 10 }} data-testid={`manual-focus-item-${focusItem.note_id ?? 0}`}>
-              {focusNote ? (
-                <>
-                  <div className="small">{focusNote.type.toUpperCase()} ? {new Date(focusNote.created_at).toLocaleString()}</div>
-                  <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
-                    {focusNote.text_preview || "(empty)"}
-                  </div>
-                  {focusNote.url ? (
-                    <a
-                      className="small"
-                      href={focusNote.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ display: "block", marginTop: 10, textDecoration: "underline" }}
-                    >
-                      {focusNote.url}
-                    </a>
-                  ) : null}
-                  <div className="small" style={{ marginTop: 12 }}>
-                    Tags: {Array.from(new Set([...(focusNote.tags ?? []), ...(localTags[focusItem.note_id ?? 0] ?? [])])).join(" ") || "-"}
-                  </div>
-                </>
-              ) : (
-                <div className="small">{focusBusy ? "Loading..." : "No details"}</div>
-              )}
-            </div>
+            {focusView === "list" ? (
+              <>
+                <div className="small" style={{ marginTop: 8 }} data-testid="manual-focus-list-count">
+                  Selected: {focusCount}
+                </div>
+                <div className="focusList" data-testid="manual-focus-list">
+                  {focusIds.map((id, index) => {
+                    const item = previewItems.find((entry) => entry.note_id === id);
+                    const title = item?.primary_domain || item?.detected_urls?.[0] || item?.reason || `Note ${id}`;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className="focusListItem"
+                        data-testid={`manual-focus-list-item-${id}`}
+                        onClick={() => {
+                          setFocusIndex(index);
+                          setFocusView("player");
+                        }}
+                      >
+                        <span className="small">#{id}</span>
+                        <span className="focusListTitle">{title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
-              <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusItem.note_id}>
-                Resolve
-              </Button>
-              <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusItem.note_id}>
-                Ignore
-              </Button>
-              <Button data-testid="manual-focus-tag" variant="secondary" onClick={focusTag} disabled={!focusItem.note_id}>
-                Tag
-              </Button>
-              <Button data-testid="manual-focus-archive" variant="secondary" onClick={focusArchive} disabled={!focusItem.note_id}>
-                Archive
-              </Button>
-              <Button data-testid="manual-focus-delete" variant="secondary" onClick={focusDelete} disabled={!focusItem.note_id}>
-                Delete
-              </Button>
-            </div>
+                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
+                  <Button data-testid="manual-focus-bulk-ignore" onClick={applyFocusBulkIgnore} disabled={actionBusy}>
+                    Ignore
+                  </Button>
+                  <Button data-testid="manual-focus-bulk-archive" onClick={applyFocusBulkArchive} disabled={actionBusy}>
+                    Archive
+                  </Button>
+                  <Button
+                    data-testid="manual-focus-bulk-delete"
+                    variant="secondary"
+                    onClick={() => setConfirmDelete({ open: true, noteIds: focusIds })}
+                    disabled={actionBusy}
+                  >
+                    Delete
+                  </Button>
+                  <Button
+                    data-testid="manual-focus-bulk-tag"
+                    variant="secondary"
+                    onClick={() => setTagModal({ open: true, noteIds: focusIds })}
+                    disabled={actionBusy}
+                  >
+                    Tag
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                {focusCount > 1 ? (
+                  <div className="row" style={{ alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+                    <div className="small" data-testid="manual-focus-count">
+                      {focusIndex + 1} / {focusCount}
+                    </div>
+                    <div className="row" style={{ gap: 6 }}>
+                      <Button
+                        data-testid="manual-focus-prev"
+                        variant="secondary"
+                        onClick={() => setFocusIndex((prev) => Math.max(0, prev - 1))}
+                        disabled={focusIndex <= 0}
+                      >
+                        Prev
+                      </Button>
+                      <Button
+                        data-testid="manual-focus-next"
+                        variant="secondary"
+                        onClick={() => setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1))}
+                        disabled={focusIndex >= focusCount - 1}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div style={{ marginTop: 10 }} data-testid={`manual-focus-item-${focusId}`}>
+                  {focusNote ? (
+                    <>
+                      <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
+                      <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
+                        {focusNote.text_preview || "(empty)"}
+                      </div>
+                      {focusNote.url ? (
+                        <a
+                          className="small"
+                          href={focusNote.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ display: "block", marginTop: 10, textDecoration: "underline" }}
+                        >
+                          {focusNote.url}
+                        </a>
+                      ) : null}
+                      <div className="small" style={{ marginTop: 12 }}>
+                        Tags: {Array.from(new Set([...(focusNote.tags ?? []), ...(localTags[focusId] ?? [])])).join(" ") || "-"}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="small">{focusBusy ? "Loading..." : "No details"}</div>
+                  )}
+                </div>
+
+                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
+                  <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusId}>
+                    Resolve
+                  </Button>
+                  <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
+                    Ignore
+                  </Button>
+                  <Button data-testid="manual-focus-tag" variant="secondary" onClick={focusTag} disabled={!focusId}>
+                    Tag
+                  </Button>
+                  <Button data-testid="manual-focus-archive" variant="secondary" onClick={focusArchive} disabled={!focusId}>
+                    Archive
+                  </Button>
+                  <Button data-testid="manual-focus-delete" variant="secondary" onClick={focusDelete} disabled={!focusId}>
+                    Delete
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : null}
 
       {confirmDelete.open ? (
-        <div className="sheetBackdrop" data-testid="manual-confirm-delete" onClick={() => setConfirmDelete({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
+        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-confirm-delete" onClick={() => setConfirmDelete({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ fontWeight: 800, marginBottom: 8 }}>Delete selected notes?</div>
             <div className="row" style={{ marginTop: 12 }}>
@@ -768,7 +985,7 @@ export default function ProcessInbox(props: { token: string }) {
       ) : null}
 
       {tagModal.open ? (
-        <div className="sheetBackdrop" data-testid="manual-tag-modal" onClick={() => setTagModal({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
+        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-tag-modal" onClick={() => setTagModal({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ fontWeight: 800, marginBottom: 8 }}>Add tag</div>
             <Input

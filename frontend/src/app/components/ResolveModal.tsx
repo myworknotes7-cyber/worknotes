@@ -23,6 +23,7 @@ type Props = {
   busy: boolean;
   error: string | null;
   applyDisabledReason: string | null;
+  topAligned?: boolean;
   onClose: () => void;
   onApply: () => void;
   onChange: (patch: Partial<ResolveChoice>) => void;
@@ -50,8 +51,10 @@ export default function ResolveModal(props: Props) {
 
   const applyDisabled = props.busy || !!props.applyDisabledReason;
 
+  const backdropClass = props.topAligned ? "sheetBackdrop sheetBackdropTop" : "sheetBackdrop";
+
   return (
-    <div className="sheetBackdrop" onClick={props.onClose} role="dialog" aria-modal="true">
+    <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true">
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, marginBottom: 10 }}>
           Разрулить{props.noteId ? ` #${props.noteId}` : ""}

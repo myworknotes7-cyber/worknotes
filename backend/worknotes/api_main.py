@@ -580,22 +580,42 @@ async def api_pin_toggle(note_id: int, user_id: int = Depends(current_user_id)):
 
 @app.post("/api/notes/{note_id}/archive", response_model=OkResponse)
 async def api_archive(note_id: int, user_id: int = Depends(current_user_id)):
-    await archive_note(user_id, note_id)
+    try:
+        await archive_note(user_id, note_id)
+    except ValueError as e:
+        if str(e) == "NOTE_NOT_FOUND":
+            raise HTTPException(status_code=404, detail="NOTE_NOT_FOUND")
+        raise
     return OkResponse(ok=True)
 
 @app.post("/api/notes/{note_id}/unarchive", response_model=OkResponse)
 async def api_unarchive(note_id: int, user_id: int = Depends(current_user_id)):
-    await unarchive_note(user_id, note_id)
+    try:
+        await unarchive_note(user_id, note_id)
+    except ValueError as e:
+        if str(e) == "NOTE_NOT_FOUND":
+            raise HTTPException(status_code=404, detail="NOTE_NOT_FOUND")
+        raise
     return OkResponse(ok=True)
 
 @app.delete("/api/notes/{note_id}", response_model=OkResponse)
 async def api_delete(note_id: int, user_id: int = Depends(current_user_id)):
-    await delete_note(user_id, note_id)
+    try:
+        await delete_note(user_id, note_id)
+    except ValueError as e:
+        if str(e) == "NOTE_NOT_FOUND":
+            raise HTTPException(status_code=404, detail="NOTE_NOT_FOUND")
+        raise
     return OkResponse(ok=True)
 
 @app.post("/api/notes/{note_id}/restore", response_model=OkResponse)
 async def api_restore(note_id: int, user_id: int = Depends(current_user_id)):
-    await restore_note(user_id, note_id)
+    try:
+        await restore_note(user_id, note_id)
+    except ValueError as e:
+        if str(e) == "NOTE_NOT_FOUND":
+            raise HTTPException(status_code=404, detail="NOTE_NOT_FOUND")
+        raise
     return OkResponse(ok=True)
 
 @app.post("/api/me/purge_deleted", response_model=dict)

@@ -9,11 +9,11 @@ async def test_notes_list_filters_and_search(async_client):
     headers = await dev_auth_headers(async_client, tg_user_id=990100222)
     await dev_seed(async_client, headers, reset=True)
 
-    # 1) inbox should contain untagged active notes (seed: 12 manual + 11 autosort)
+    # 1) inbox should contain untagged active notes (seed: 21 manual + 11 autosort)
     r = await async_client.get("/api/notes?box=inbox&page=1&page_size=50", headers=headers)
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["total"] == 23
+    assert data["total"] == 32
 
     # 2) system box mapping
     r = await async_client.get("/api/notes?box=video&page=1&page_size=50", headers=headers)

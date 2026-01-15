@@ -328,7 +328,21 @@ async def seed_user(user_id: int, reset: bool = False, dataset: str | None = Non
         for url in manual_links:
             await _create_note(s, user_id, "link", url)
 
-        created["inbox_manual"] = 12
+        saved_messages = [
+            "Invoice from finance: report.pdf",
+            "Voice memo file: interview.mp3",
+            "Image drop: IMG_2048.png",
+            "Backup archive: backup_2024.zip",
+            "Contract draft.docx for review",
+            "Budget sheet.xlsx Q4",
+            "https://files.example.com/report.pdf",
+            "https://cdn.example.net/audio/track.mp3",
+            "https://media.example.org/images/photo.jpg",
+        ]
+        for text in saved_messages:
+            await _create_note(s, user_id, "text", text)
+
+        created["inbox_manual"] = 12 + len(saved_messages)
 
         # C) Inbox for autosort (untagged)
         autosort_notes = [

@@ -279,23 +279,35 @@ async def toggle_pin(user_id: int, note_id: int) -> bool:
 
 async def archive_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="archived"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="archived"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def unarchive_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def delete_note(user_id: int, note_id: int) -> None:
     # soft delete to allow Undo
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def restore_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
+        if res.rowcount == 0:
+            await s.rollback()
+            raise ValueError("NOTE_NOT_FOUND")
         await s.commit()
 
 async def purge_deleted(user_id: int) -> int:
