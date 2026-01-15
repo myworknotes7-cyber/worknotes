@@ -50,6 +50,9 @@ frontend/test-results/
 *.sqlite
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
+.dev/state.json
 
 # --- Coverage ---
 coverage/
