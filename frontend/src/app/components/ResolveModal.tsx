@@ -39,8 +39,9 @@ type Props = {
 };
 
 function formatDomainOption(primaryDomain: string | null | undefined, domain: string): string {
-  if (primaryDomain && primaryDomain === domain) return `${domain} (основной)`;
-  return domain;
+  const label = domain === "unsorted" ? "Входящее" : domain;
+  if (primaryDomain && primaryDomain === domain) return `${label} (основной)`;
+  return label;
 }
 
 function formatRuleLabel(rule: ResolveRule): string {
@@ -73,7 +74,7 @@ export default function ResolveModal(props: Props) {
   const extraCount = Math.max(0, targetCount - shownIds.length);
   const bulkList = shownIds.map((id) => `#${id}`).join(", ") + (extraCount ? ` и еще ${extraCount}` : "");
   const domainsReady = props.domainsStatus === "ready";
-  const domainsMessage = domainsReady && !props.domains.length ? props.domainsMessage ?? "Нет доменов." : null;
+  const domainsMessage = domainsReady && !props.domains.length ? props.domainsMessage : null;
   const applyDisabled = props.busy || !domainsReady || !props.domains.length || !props.choice.domain;
   const disabledMessage = props.applyDisabledReason && props.applyDisabledReason !== domainsMessage
     ? props.applyDisabledReason

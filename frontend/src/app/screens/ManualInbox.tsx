@@ -164,7 +164,6 @@ export default function ManualInbox({ token }: { token: string }) {
   const resolveRules = resolveItem ? rulesForDomain(resolveItem, resolveChoice.domain) : [];
   const resolveNoteId = resolveItem?.note_id ?? null;
   const resolvePreviewTitle = resolveNoteId ? `#${resolveNoteId}` : "";
-  const resolveDomainsMessage = "Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.";
 
   let resolveDisabledReason: string | null = null;
   if (resolveOpen && resolveItem) {
@@ -174,8 +173,6 @@ export default function ManualInbox({ token }: { token: string }) {
       resolveDisabledReason = "Домены загружаются";
     } else if (domainsStatus === "error") {
       resolveDisabledReason = "Не удалось загрузить домены. Повторить?";
-    } else if (domainsStatus === "ready" && !domains.length) {
-      resolveDisabledReason = resolveDomainsMessage;
     } else if (!resolveChoice.domain) {
       resolveDisabledReason = "Выберите домен";
     }
@@ -386,7 +383,7 @@ export default function ManualInbox({ token }: { token: string }) {
         rules={resolveRules}
         primaryDomain={resolveItem?.primary_domain}
         previewTitle={resolvePreviewTitle}
-        domainsMessage={domainsStatus === "ready" && !domains.length ? resolveDomainsMessage : null}
+        domainsMessage={null}
         choice={resolveChoice}
         busy={resolveLoading}
         error={resolveError}

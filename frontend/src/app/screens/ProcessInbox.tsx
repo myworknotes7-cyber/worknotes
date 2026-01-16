@@ -591,8 +591,6 @@ export default function ProcessInbox(props: { token: string }) {
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
     : "";
   const resolvePreviewSubtitle = noteMeta(resolveNote);
-  const resolveDomainsMessage = "Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.";
-
   async function applyRuleSuggestion() {
     if (!props.token || !ruleSuggestion || ruleSuggestionBusy) return;
     setRuleSuggestionBusy(true);
@@ -635,8 +633,6 @@ export default function ProcessInbox(props: { token: string }) {
       resolveDisabledReason = "Домены загружаются";
     } else if (domainsStatus === "error") {
       resolveDisabledReason = "Не удалось загрузить домены. Повторить?";
-    } else if (domainsStatus === "ready" && !domains.length) {
-      resolveDisabledReason = resolveDomainsMessage;
     } else if (!resolveChoice.domain) {
       resolveDisabledReason = "Выберите домен";
     }
@@ -1301,7 +1297,7 @@ export default function ProcessInbox(props: { token: string }) {
         primaryDomain={resolveItem?.primary_domain}
         previewTitle={resolvePreviewTitle}
         previewSubtitle={resolvePreviewSubtitle}
-        domainsMessage={domainsStatus === "ready" && !domains.length ? resolveDomainsMessage : null}
+        domainsMessage={null}
         choice={resolveChoice}
         busy={resolveLoading}
         error={resolveError}
