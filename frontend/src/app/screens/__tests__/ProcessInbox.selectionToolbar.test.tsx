@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -84,15 +84,15 @@ test("selection toolbar stays non-modal while selecting", async () => {
   renderProcess();
 
   const user = userEvent.setup();
-  const checkbox1 = await screen.findByTestId("inbox-select-101");
-  const checkbox2 = await screen.findByTestId("inbox-select-102");
+  const checkbox1 = await screen.findByTestId("manual-item-checkbox-101");
+  const checkbox2 = await screen.findByTestId("manual-item-checkbox-102");
 
   await user.click(checkbox1);
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
 
   await user.click(checkbox2);
-  expect(screen.getByTestId("inbox-select-101")).toBeChecked();
-  expect(screen.getByTestId("inbox-select-102")).toBeChecked();
+  expect(screen.getByTestId("manual-item-checkbox-101")).toBeChecked();
+  expect(screen.getByTestId("manual-item-checkbox-102")).toBeChecked();
 });
 
 test("hide keeps selection and toggling brings toolbar back", async () => {
@@ -100,14 +100,14 @@ test("hide keeps selection and toggling brings toolbar back", async () => {
   renderProcess();
 
   const user = userEvent.setup();
-  await user.click(await screen.findByTestId("inbox-select-201"));
-  await user.click(await screen.findByTestId("inbox-select-202"));
+  await user.click(await screen.findByTestId("manual-item-checkbox-201"));
+  await user.click(await screen.findByTestId("manual-item-checkbox-202"));
 
   await user.click(screen.getByTestId("selection-hide"));
   expect(screen.queryByTestId("selection-toolbar")).toBeNull();
-  expect(screen.getByTestId("inbox-select-201")).toBeChecked();
-  expect(screen.getByTestId("inbox-select-202")).toBeChecked();
+  expect(screen.getByTestId("manual-item-checkbox-201")).toBeChecked();
+  expect(screen.getByTestId("manual-item-checkbox-202")).toBeChecked();
 
-  await user.click(screen.getByTestId("inbox-select-201"));
+  await user.click(screen.getByTestId("manual-item-checkbox-201"));
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -85,7 +85,7 @@ test("focus list remove updates count and rows", async () => {
 
   const user = userEvent.setup();
   for (const id of [1, 2, 3, 4, 5, 6]) {
-    await user.click(await screen.findByTestId(`inbox-select-${id}`));
+    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
   await user.click(screen.getByTestId("selection-focus"));
@@ -102,7 +102,7 @@ test("clear focus list closes focus modal", async () => {
 
   const user = userEvent.setup();
   for (const id of [11, 12, 13, 14, 15, 16]) {
-    await user.click(await screen.findByTestId(`inbox-select-${id}`));
+    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
   await user.click(screen.getByTestId("selection-focus"));
@@ -118,7 +118,7 @@ test("remove current item in player advances focus", async () => {
 
   const user = userEvent.setup();
   for (const id of [21, 22, 23]) {
-    await user.click(await screen.findByTestId(`inbox-select-${id}`));
+    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
   await user.click(screen.getByTestId("selection-focus"));

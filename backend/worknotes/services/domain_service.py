@@ -3,8 +3,11 @@ from __future__ import annotations
 from urllib.parse import urlparse
 
 from sqlalchemy import select, update, delete
-from worknotes.db.models import DomainRule
+from worknotes.db.models import Domain, DomainRule
 from worknotes.db.session import SessionLocal
+
+SYSTEM_UNSORTED_SLUG = "unsorted"
+SYSTEM_UNSORTED_NAME = "Unsorted"
 
 def normalize_domain(domain: str) -> str:
     d = (domain or "").strip().lower()
@@ -30,6 +33,28 @@ def _matches(rule_domain: str, host: str, include_subdomains: bool) -> bool:
     if include_subdomains and host.endswith("." + rule_domain):
         return True
     return False
+
+async def ensure_unsorted_domain() -> Domain:
+    async with SessionLocal() as s:
+        res = await s.execute(select(Domain).where(Domain.slug == SYSTEM_UNSORTED_SLUG))
+        domain = res.scalar_one_or_none()
+        if domain:
+            if not domain.is_system or domain.domain != SYSTEM_UNSORTED_NAME:
+                await s.execute(
+                    update(Domain)
+                    .where(Domain.id == domain.id)
+                    .values(domain=SYSTEM_UNSORTED_NAME, is_system=True)
+                )
+                await s.commit()
+                res2 = await s.execute(select(Domain).where(Domain.id == domain.id))
+                return res2.scalar_one()
+            return domain
+
+        domain = Domain(domain=SYSTEM_UNSORTED_NAME, slug=SYSTEM_UNSORTED_SLUG, is_system=True)
+        s.add(domain)
+        await s.commit()
+        await s.refresh(domain)
+        return domain
 
 async def list_rules(user_id: int) -> list[DomainRule]:
     async with SessionLocal() as s:

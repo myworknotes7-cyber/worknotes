@@ -11,6 +11,7 @@ from worknotes.db.models import AutoSortPlan, AutoSortRun, DomainRule, Note, Tag
 from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules
 from worknotes.services.autosort_engine import build_autosort_plan, extract_urls, _system_tag_for_note
+from worknotes.services.domain_service import normalize_domain, SYSTEM_UNSORTED_SLUG
 from worknotes.services.user_service import get_user_rules
 
 SYSTEM_TAG_TO_FIELD = {
@@ -66,6 +67,7 @@ async def create_autosort_plan(
             .where(Note.user_id == user_id, Note.status == "active")
             .order_by(Note.created_at.asc())
         )
+        q = q.where(Note.domain.is_(None))
         if include_tagged:
             if not include_ignored:
                 q = q.where(~Note.tags.any(Tag.name == AUTOSORT_IGNORED_TAG))
@@ -275,13 +277,17 @@ async def resolve_autosort_apply(
 
         item = items[0]
         candidates_domains = list(item.get("candidates_domains") or [])
-        if chosen_domain not in candidates_domains:
+        chosen_norm = normalize_domain(chosen_domain) if chosen_domain else ""
+        is_unsorted = chosen_norm == SYSTEM_UNSORTED_SLUG
+        if not is_unsorted and chosen_domain not in candidates_domains:
             raise ValueError("chosen_domain not in candidates_domains")
 
         candidate_rules = list(item.get("candidate_rules") or [])
         domain_tags: list[str] = []
         selected_rule: dict | None = None
-        if chosen_rule_id is not None:
+        if is_unsorted:
+            chosen_rule_id = None
+        elif chosen_rule_id is not None:
             selected_rule = next(
                 (
                     rule
@@ -330,6 +336,9 @@ async def resolve_autosort_apply(
             tag_ids.add(int(tag.id))
             tag_names.add(tag_name)
             tags_added.append(tag_name)
+
+        if chosen_norm:
+            note.domain = chosen_norm
 
         run_id = str(uuid.uuid4())
         run_row = AutoSortRun(
@@ -384,8 +393,7 @@ async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:
 
         for item in items:
             note_id = int(item.get("note_id") or 0)
-            tags_to_remove = _tags_to_apply(item.get("tags_added") or [])
-            if not note_id or not tags_to_remove:
+            if not note_id:
                 continue
 
             res_note = await s.execute(
@@ -394,20 +402,32 @@ async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:
                 .options(selectinload(Note.tags))
             )
             note = res_note.scalar_one_or_none()
-            if not note or not note.tags:
+            if not note:
                 continue
 
-            remaining = []
-            removed_any = False
-            for tag in note.tags:
-                norm = _normalize_tag(tag.name)
-                if norm and norm in tags_to_remove:
-                    by_tag[norm] += 1
-                    removed_any = True
-                else:
-                    remaining.append(tag)
-            note.tags = remaining
-            if removed_any:
+            changed = False
+            tags_to_remove = _tags_to_apply(item.get("tags_added") or [])
+            if tags_to_remove and note.tags:
+                remaining = []
+                removed_any = False
+                for tag in note.tags:
+                    norm = _normalize_tag(tag.name)
+                    if norm and norm in tags_to_remove:
+                        by_tag[norm] += 1
+                        removed_any = True
+                    else:
+                        remaining.append(tag)
+                note.tags = remaining
+                if removed_any:
+                    changed = True
+
+            primary_domain = item.get("primary_domain")
+            primary_norm = normalize_domain(primary_domain) if primary_domain else ""
+            if primary_norm and note.domain == primary_norm:
+                note.domain = None
+                changed = True
+
+            if changed:
                 removed_notes += 1
 
         await s.commit()

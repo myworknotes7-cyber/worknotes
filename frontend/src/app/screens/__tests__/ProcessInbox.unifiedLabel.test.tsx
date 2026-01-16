@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -91,7 +91,7 @@ test("label matches across inbox, focus list, and focus subtitle", async () => {
   expect(label).toHaveTextContent("Unified preview text");
 
   for (const id of [401, 402, 403, 404, 405, 406]) {
-    await user.click(await screen.findByTestId(`inbox-select-${id}`));
+    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
   await user.click(screen.getByTestId("selection-focus"));

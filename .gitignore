@@ -43,10 +43,16 @@ frontend/test-results/
 # --- Docker ---
 *.log
 
+# --- Docs ---
+*.md
+
 # --- DB / runtime artifacts ---
 *.sqlite
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
+.dev/state.json
 
 # --- Coverage ---
 coverage/

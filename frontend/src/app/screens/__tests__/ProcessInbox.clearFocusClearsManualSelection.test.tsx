@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -85,7 +85,7 @@ test("clear focus list also clears manual selection", async () => {
 
   const user = userEvent.setup();
   for (const id of [11, 12, 13, 14, 15, 16]) {
-    await user.click(await screen.findByTestId(`inbox-select-${id}`));
+    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
   await user.click(screen.getByTestId("selection-focus"));
@@ -94,6 +94,6 @@ test("clear focus list also clears manual selection", async () => {
   await user.click(screen.getByTestId("focus-clear-list"));
   expect(screen.queryByTestId("manual-focus")).toBeNull();
   expect(screen.queryByTestId("selection-toolbar")).toBeNull();
-  expect(screen.getByTestId("inbox-select-11")).not.toBeChecked();
-  expect(screen.getByTestId("inbox-select-12")).not.toBeChecked();
+  expect(screen.getByTestId("manual-item-checkbox-11")).not.toBeChecked();
+  expect(screen.getByTestId("manual-item-checkbox-12")).not.toBeChecked();
 });

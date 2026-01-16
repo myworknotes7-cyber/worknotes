@@ -22,6 +22,8 @@ async def init_db() -> None:
         if _is_sqlite(settings.database_url):
             cols = await conn.execute(text("PRAGMA table_info(notes)"))
             names = {row[1] for row in cols.fetchall()}
+            if "domain" not in names:
+                await conn.execute(text("ALTER TABLE notes ADD COLUMN domain VARCHAR"))
             if "file_name" not in names:
                 await conn.execute(text("ALTER TABLE notes ADD COLUMN file_name VARCHAR"))
             if "mime" not in names:
