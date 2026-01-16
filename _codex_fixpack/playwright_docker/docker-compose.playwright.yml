@@ -1,0 +1,31 @@
+version: "3.8"
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - NODE_ENV=test
+      - PORT=5173
+    ports:
+      - "5173:5173"
+    command: ["bash", "-lc", "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"]
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "curl -fsS http://localhost:5173/ >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 2s
+      retries: 40
+
+  e2e:
+    build:
+      context: .
+      dockerfile: playwright_docker/Dockerfile.playwright
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      - BASE_URL=http://web:5173
+    volumes:
+      - ./:/e2e
+    command: ["bash", "-lc", "npm ci && npx playwright test --reporter=line"]

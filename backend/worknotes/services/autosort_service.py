@@ -275,31 +275,28 @@ async def resolve_autosort_apply(
         if not items:
             raise ValueError("plan has no items")
 
-        item = items[0]
-        candidates_domains = list(item.get("candidates_domains") or [])
         chosen_norm = normalize_domain(chosen_domain) if chosen_domain else ""
+        if chosen_norm.startswith("conflict-"):
+            raise ValueError("conflict_domain_not_allowed")
         is_unsorted = chosen_norm == SYSTEM_UNSORTED_SLUG
-        if not is_unsorted and chosen_domain not in candidates_domains:
-            raise ValueError("chosen_domain not in candidates_domains")
-
-        candidate_rules = list(item.get("candidate_rules") or [])
         domain_tags: list[str] = []
-        selected_rule: dict | None = None
         if is_unsorted:
             chosen_rule_id = None
         elif chosen_rule_id is not None:
-            selected_rule = next(
-                (
-                    rule
-                    for rule in candidate_rules
-                    if str(rule.get("rule_id")) == str(chosen_rule_id)
-                    and rule.get("match_domain") == chosen_domain
-                ),
-                None,
+            try:
+                rule_id = int(chosen_rule_id)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("chosen_rule_id invalid") from exc
+            res_rule = await s.execute(
+                select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.id == rule_id)
             )
+            selected_rule = res_rule.scalar_one_or_none()
             if not selected_rule:
-                raise ValueError("chosen_rule_id not in candidate_rules")
-            domain_tags = _tags_to_apply(selected_rule.get("tags") or [])
+                raise ValueError("chosen_rule_id not found")
+            rule_domain = normalize_domain(selected_rule.domain) if selected_rule.domain else ""
+            if rule_domain != chosen_norm:
+                raise ValueError("chosen_rule_id not in chosen_domain")
+            domain_tags = _tags_to_apply([selected_rule.tag_name])
 
         system_tags: list[str] = []
         if apply_system_tags:
