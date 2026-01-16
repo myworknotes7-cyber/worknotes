@@ -86,7 +86,7 @@ export default function ResolveModal(props: Props) {
   return (
     <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true" data-testid="resolve-modal">
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div style={{ fontWeight: 800, marginBottom: 10 }}>
+        <div style={{ fontWeight: 800, marginBottom: 10 }} data-testid="resolve-target-title">
           {isBulk ? `Разрулить выбранные (${targetCount})` : `Разрулить${props.noteId ? ` #${props.noteId}` : ""}`}
         </div>
 

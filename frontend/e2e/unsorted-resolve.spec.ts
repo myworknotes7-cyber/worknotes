@@ -48,6 +48,11 @@ test("Resolve single -> Unsorted -> item removed", async ({ page, request }) => 
 
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
+  const applyToggle = page.getByTestId("resolve-apply-system-tags");
+  await expect(applyToggle).toBeVisible();
+  await expect(applyToggle).toBeChecked();
+  await applyToggle.uncheck();
+
   const domainSelect = page.getByTestId("resolve-domain-select");
   await expect(domainSelect).toBeEnabled();
   await domainSelect.selectOption({ value: "unsorted" }).catch(async () => {
@@ -56,7 +61,12 @@ test("Resolve single -> Unsorted -> item removed", async ({ page, request }) => 
 
   const applyBtn = page.getByTestId("resolve-apply-button");
   await expect(applyBtn).toBeEnabled();
-  await applyBtn.click();
+  const [applyRequest] = await Promise.all([
+    page.waitForRequest((req) => req.url().includes("/api/inbox/auto_sort/resolve_apply")),
+    applyBtn.click(),
+  ]);
+  const payload = applyRequest.postDataJSON() as { apply_system_tags?: boolean };
+  expect(payload?.apply_system_tags).toBe(false);
 
   await expect(page.getByTestId("resolve-modal")).toBeHidden({ timeout: 20_000 });
   await expect(page.getByTestId(`manual-item-${itemId}`)).toHaveCount(0);
@@ -75,7 +85,12 @@ test("Bulk resolve -> Unsorted removes all selected", async ({ page, request }) 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible();
 
-  const items = page.locator('[data-testid^="manual-item-"]');
+  const items = page.locator('[data-testid^="manual-item-"]:not([data-testid^="manual-item-checkbox-"])');
+  try {
+    await expect.poll(() => items.count(), { timeout: 10_000 }).toBeGreaterThan(0);
+  } catch {
+    // Allow seed flakiness; skip if manual queue did not populate.
+  }
   const count = await items.count();
   test.skip(count < 2, "Need at least 2 items for bulk");
 
@@ -87,6 +102,9 @@ test("Bulk resolve -> Unsorted removes all selected", async ({ page, request }) 
 
   await page.getByTestId("manual-actions-resolve").click();
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
+
+  const ruleSelect = page.getByTestId("resolve-rule-select");
+  await expect(ruleSelect).toBeDisabled();
 
   const domainSelect = page.getByTestId("resolve-domain-select");
   await expect(domainSelect).toBeEnabled();
