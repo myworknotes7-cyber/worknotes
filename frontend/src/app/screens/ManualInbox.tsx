@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import { ignoreAutoSort, previewAutoSort, resolveAutoSortApply } from "../api/inbox";
-import { listDomains } from "../api/domains";
+import { DomainRule, listDomains, listDomainRules } from "../api/domains";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import ToastUndo from "../components/ToastUndo";
@@ -83,6 +83,7 @@ export default function ManualInbox({ token }: { token: string }) {
   const [domains, setDomains] = useState<string[]>([]);
   const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [domainsError, setDomainsError] = useState<string | null>(null);
+  const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
   const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -106,13 +107,16 @@ export default function ManualInbox({ token }: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, showIgnored]);
 
-  function rulesForDomain(item: PreviewItem, domain: string): ResolveRule[] {
-    const rules = item.candidate_rules ?? [];
-    if (!domain) return rules;
-    return rules.filter((rule) => {
-      const matchDomain = (rule.match_domain ?? "").trim();
-      return !matchDomain || matchDomain === domain;
-    });
+  function rulesForDomain(domain: string): ResolveRule[] {
+    if (!domain) return [];
+    return domainRules
+      .filter((rule) => (rule.domain ?? "").trim() === domain)
+      .map((rule) => ({
+        rule_id: rule.id,
+        title: rule.tag_name,
+        match_domain: rule.domain,
+        tags: [rule.tag_name],
+      }));
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
@@ -126,9 +130,16 @@ export default function ManualInbox({ token }: { token: string }) {
     try {
       const list = await listDomains(token);
       setDomains(list);
+      try {
+        const rules = await listDomainRules(token);
+        setDomainRules(rules);
+      } catch {
+        setDomainRules([]);
+      }
       setDomainsStatus("ready");
     } catch (e: any) {
       setDomains([]);
+      setDomainRules([]);
       setDomainsStatus("error");
       setDomainsError("Не удалось загрузить домены. Повторить?");
     }
@@ -152,8 +163,8 @@ export default function ManualInbox({ token }: { token: string }) {
   function updateResolveChoice(patch: Partial<ResolveChoice>) {
     setResolveChoice((prev) => {
       const next = { ...prev, ...patch };
-      if (patch.domain !== undefined && resolveItem) {
-        const available = rulesForDomain(resolveItem, patch.domain);
+      if (patch.domain !== undefined) {
+        const available = rulesForDomain(patch.domain);
         const hasRule = available.some((rule) => String(rule.rule_id ?? "") === next.ruleId);
         if (!hasRule) next.ruleId = "";
       }
@@ -161,7 +172,7 @@ export default function ManualInbox({ token }: { token: string }) {
     });
   }
 
-  const resolveRules = resolveItem ? rulesForDomain(resolveItem, resolveChoice.domain) : [];
+  const resolveRules = rulesForDomain(resolveChoice.domain);
   const resolveNoteId = resolveItem?.note_id ?? null;
   const resolvePreviewTitle = resolveNoteId ? `#${resolveNoteId}` : "";
 

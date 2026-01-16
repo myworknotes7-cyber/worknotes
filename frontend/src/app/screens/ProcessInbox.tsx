@@ -5,7 +5,7 @@ import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveM
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort } from "../api/inbox";
-import { listDomains, listDomainRules, updateDomainRule } from "../api/domains";
+import { DomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { deleteNote, archiveNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag } from "../api/tags";
@@ -175,6 +175,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [domains, setDomains] = useState<string[]>([]);
   const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [domainsError, setDomainsError] = useState<string | null>(null);
+  const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
   const [ruleSuggestion, setRuleSuggestion] = useState<{ ruleId: string; domain?: string } | null>(null);
   const [ruleSuggestionBusy, setRuleSuggestionBusy] = useState(false);
 
@@ -276,13 +277,16 @@ export default function ProcessInbox(props: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.token, showIgnored]);
 
-  function rulesForDomain(item: PreviewItem, domain: string): ResolveRule[] {
-    const rules = item.candidate_rules ?? [];
-    if (!domain) return rules;
-    return rules.filter((rule) => {
-      const matchDomain = (rule.match_domain ?? "").trim();
-      return !matchDomain || matchDomain === domain;
-    });
+  function rulesForDomain(domain: string): ResolveRule[] {
+    if (!domain) return [];
+    return domainRules
+      .filter((rule) => (rule.domain ?? "").trim() === domain)
+      .map((rule) => ({
+        rule_id: rule.id,
+        title: rule.tag_name,
+        match_domain: rule.domain,
+        tags: [rule.tag_name],
+      }));
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
@@ -323,9 +327,16 @@ export default function ProcessInbox(props: { token: string }) {
     try {
       const list = await listDomains(props.token);
       setDomains(list);
+      try {
+        const rules = await listDomainRules(props.token);
+        setDomainRules(rules);
+      } catch {
+        setDomainRules([]);
+      }
       setDomainsStatus("ready");
     } catch (e: any) {
       setDomains([]);
+      setDomainRules([]);
       setDomainsStatus("error");
       setDomainsError("Не удалось загрузить домены. Повторить?");
     }
@@ -373,7 +384,7 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveChoice((prev) => {
       const next = { ...prev, ...patch };
       if (patch.domain !== undefined) {
-        const available = resolveItem ? rulesForDomain(resolveItem, patch.domain) : [];
+        const available = rulesForDomain(patch.domain);
         const hasRule = available.some((rule) => String(rule.rule_id ?? "") === next.ruleId);
         if (!hasRule) next.ruleId = "";
       }
@@ -382,9 +393,7 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   const resolveTargets = useMemo(() => resolveTargetsSnapshot(), [resolveMode, resolveItem, resolveTargetIds, previewItems]);
-  const resolveRules = resolveMode === "single" && resolveItem
-    ? rulesForDomain(resolveItem, resolveChoice.domain)
-    : [];
+  const resolveRules = rulesForDomain(resolveChoice.domain);
   const resolveNoteId = resolveItem?.note_id ?? null;
 
   async function onResolveApply() {
