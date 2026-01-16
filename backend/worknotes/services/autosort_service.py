@@ -4,13 +4,14 @@ import uuid
 from collections import defaultdict
 from typing import Iterable, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import selectinload
 
 from worknotes.db.models import AutoSortPlan, AutoSortRun, DomainRule, Note, Tag
 from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules
 from worknotes.services.autosort_engine import build_autosort_plan, extract_urls, _system_tag_for_note
+from worknotes.services.domain_service import normalize_domain, SYSTEM_UNSORTED_SLUG
 from worknotes.services.user_service import get_user_rules
 
 SYSTEM_TAG_TO_FIELD = {
@@ -66,6 +67,7 @@ async def create_autosort_plan(
             .where(Note.user_id == user_id, Note.status == "active")
             .order_by(Note.created_at.asc())
         )
+        q = q.where(or_(Note.domain.is_(None), Note.domain == SYSTEM_UNSORTED_SLUG))
         if include_tagged:
             if not include_ignored:
                 q = q.where(~Note.tags.any(Tag.name == AUTOSORT_IGNORED_TAG))
@@ -330,6 +332,10 @@ async def resolve_autosort_apply(
             tag_ids.add(int(tag.id))
             tag_names.add(tag_name)
             tags_added.append(tag_name)
+
+        chosen_norm = normalize_domain(chosen_domain) if chosen_domain else ""
+        if chosen_norm:
+            note.domain = chosen_norm
 
         run_id = str(uuid.uuid4())
         run_row = AutoSortRun(
