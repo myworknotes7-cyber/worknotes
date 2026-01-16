@@ -223,7 +223,11 @@ export default function ManualInbox({ token }: { token: string }) {
       closeResolve();
       await loadPreview();
     } catch (e: any) {
-      const msg = e?.detail || e?.message || "Не удалось применить выбор";
+      const detail = e?.detail || e?.message || "";
+      let msg = detail || "Не удалось применить выбор";
+      if (detail === "conflict_domain_not_allowed") msg = "Недоступный домен";
+      if (detail === "chosen_rule_id not in chosen_domain") msg = "Правило не относится к выбранному домену";
+      if (!resolveChoice.domain) msg = "Выберите домен";
       setResolveError(msg);
       setToastMsg(msg);
       setToastOpen(true);

@@ -206,8 +206,9 @@ export default function ProcessInbox(props: { token: string }) {
     const detail = err?.detail || err?.message || "";
     if (detail === "note not found" || detail === "NOTE_NOT_FOUND") return "Элемент не найден";
     if (detail === "plan has no items") return "Элемент уже разобран";
-    if (detail === "chosen_domain not in candidates_domains") return "Выбранный домен недоступен для элемента";
-    if (detail === "chosen_rule_id not in candidate_rules") return "Выбранное правило недоступно для элемента";
+    if (detail === "conflict_domain_not_allowed") return "Недоступный домен";
+    if (detail === "chosen_rule_id not in chosen_domain") return "Правило не относится к выбранному домену";
+    if (!resolveChoice.domain) return "Выберите домен";
     return detail || "Не удалось разрулить";
   }
 
