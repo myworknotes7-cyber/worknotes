@@ -151,6 +151,16 @@ export default function ResolveModal(props: Props) {
             })}
           </select>
 
+          <label className="row small" style={{ gap: 8, alignItems: "center" }}>
+            <input
+              type="checkbox"
+              data-testid="resolve-apply-system-tags"
+              checked={props.choice.applySystemTags}
+              onChange={(e) => props.onChange({ applySystemTags: e.target.checked })}
+              disabled={props.busy}
+            />
+            Применять системные теги
+          </label>
         </div>
 
         {props.error ? (

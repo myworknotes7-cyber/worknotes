@@ -167,7 +167,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
     domain: "",
     ruleId: "",
-    applySystemTags: false,
+    applySystemTags: true,
   });
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
@@ -286,11 +286,11 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: false };
+    return { domain: "", ruleId: "", applySystemTags: true };
   }
 
   function defaultResolveChoiceForItems(items: PreviewItem[]): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: false };
+    return { domain: "", ruleId: "", applySystemTags: true };
   }
 
   function noteMeta(note: NoteItem | null): string {
@@ -410,7 +410,7 @@ export default function ProcessInbox(props: { token: string }) {
                 note_id: id,
                 chosen_domain: resolveChoice.domain,
                 chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
-                apply_system_tags: false,
+                apply_system_tags: resolveChoice.applySystemTags,
               });
               trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
               resolved.push(id);
@@ -460,7 +460,7 @@ export default function ProcessInbox(props: { token: string }) {
         note_id: noteId,
         chosen_domain: resolveChoice.domain,
         chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
-        apply_system_tags: false,
+        apply_system_tags: resolveChoice.applySystemTags,
       });
       trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
       const addedCount = res.added_tags?.length ?? 0;
