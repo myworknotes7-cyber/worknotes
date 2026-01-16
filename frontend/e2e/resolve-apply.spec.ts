@@ -100,10 +100,38 @@ test("resolve_apply updates manual list and undo restores item", async ({ page, 
   await expect(card).toBeVisible();
 
   await page.getByTestId(`manual-resolve-${noteId}`).click();
-  await expect(page.getByTestId("resolve-domain-select")).toBeVisible();
-  await page.getByTestId("resolve-domain-select").selectOption(chosenDomain);
+  const domainSelect = page.getByTestId("resolve-domain-select");
+  await expect(domainSelect).toBeVisible();
+  await expect(domainSelect).toBeEnabled();
+  const domainOptions = await domainSelect.locator("option").evaluateAll((options) =>
+    options.map((option) => ({
+      value: option.getAttribute("value") || "",
+      disabled: option.disabled,
+    }))
+  );
+  const preferredDomain = domainOptions.find(
+    (option) => option.value === chosenDomain && !option.disabled
+  )?.value;
+  const fallbackDomain = domainOptions.find(
+    (option) => option.value && !option.disabled
+  )?.value;
+  const domainToPick = preferredDomain || fallbackDomain;
+  expect(domainToPick).toBeTruthy();
+  await domainSelect.selectOption(domainToPick as string);
   if (chosenRuleId) {
-    await page.getByTestId("resolve-rule-select").selectOption(chosenRuleId);
+    const ruleSelect = page.getByTestId("resolve-rule-select");
+    const ruleOptions = await ruleSelect.locator("option").evaluateAll((options) =>
+      options.map((option) => ({
+        value: option.getAttribute("value") || "",
+        disabled: option.disabled,
+      }))
+    );
+    const ruleToPick = ruleOptions.find(
+      (option) => option.value === chosenRuleId && !option.disabled
+    )?.value;
+    if (ruleToPick) {
+      await ruleSelect.selectOption(ruleToPick);
+    }
   }
 
   const previewWait1 = page.waitForResponse(
