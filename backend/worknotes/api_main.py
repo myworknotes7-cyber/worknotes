@@ -26,6 +26,7 @@ from worknotes.services.domain_service import (
     update_rule as update_domain_rule,
     delete_rule as delete_domain_rule,
     ensure_unsorted_domain,
+    normalize_domain,
     SYSTEM_UNSORTED_SLUG,
 )
 from worknotes.services.domain_service import match_rule
@@ -325,7 +326,7 @@ async def api_domains(user_id: int = Depends(current_user_id)):
     rules = await list_domain_rules(user_id)
     unique: dict[str, None] = {}
     for r in rules:
-        d = (r.domain or "").strip()
+        d = normalize_domain(r.domain or "")
         if not d:
             continue
         if d.lower().startswith("conflict-"):
