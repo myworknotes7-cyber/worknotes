@@ -20,7 +20,14 @@ from worknotes.schemas import (
     DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
-from worknotes.services.domain_service import list_rules as list_domain_rules, create_rule as create_domain_rule, update_rule as update_domain_rule, delete_rule as delete_domain_rule
+from worknotes.services.domain_service import (
+    list_rules as list_domain_rules,
+    create_rule as create_domain_rule,
+    update_rule as update_domain_rule,
+    delete_rule as delete_domain_rule,
+    ensure_unsorted_domain,
+    SYSTEM_UNSORTED_SLUG,
+)
 from worknotes.services.domain_service import match_rule
 from worknotes.services.billing_service import (
     get_subscription_out, is_pro,
@@ -311,6 +318,23 @@ async def api_pinned_domains(user_id: int = Depends(current_user_id)):
             out.append(PinnedDomainFolder(id=r.id, domain=r.domain, tag_name=r.tag_name, count=cnt))
     out.sort(key=lambda x: x.count, reverse=True)
     return out
+
+@app.get("/api/domains", response_model=list[str])
+async def api_domains(user_id: int = Depends(current_user_id)):
+    await ensure_unsorted_domain()
+    rules = await list_domain_rules(user_id)
+    unique: dict[str, None] = {}
+    for r in rules:
+        d = (r.domain or "").strip()
+        if not d:
+            continue
+        if d.lower().startswith("conflict-"):
+            continue
+        unique[d] = None
+
+    domains = [d for d in unique.keys() if d != SYSTEM_UNSORTED_SLUG]
+    domains.sort()
+    return [SYSTEM_UNSORTED_SLUG, *domains]
 
 @app.get("/api/me/rules", response_model=UserRules)
 async def api_get_rules(user_id: int = Depends(current_user_id)):

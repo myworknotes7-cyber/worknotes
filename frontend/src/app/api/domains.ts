@@ -31,9 +31,7 @@ export async function listDomainRules(token: string) {
 }
 
 export async function listDomains(token: string): Promise<string[]> {
-  const rules = await listDomainRules(token);
-  const names = rules.map((rule) => rule.domain).filter(Boolean);
-  return Array.from(new Set(names)).sort();
+  return http<string[]>(`/api/domains`, {}, token);
 }
 
 export async function createDomainRule(token: string, body: Omit<DomainRule, "id" | "created_at">) {
