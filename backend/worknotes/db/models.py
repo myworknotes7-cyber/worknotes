@@ -61,6 +61,17 @@ class Tag(Base):
     notes: Mapped[list["Note"]] = relationship(secondary=note_tags, back_populates="tags")
 
 
+class Domain(Base):
+    __tablename__ = "domains"
+    __table_args__ = (UniqueConstraint("slug", name="uq_domains_slug"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    domain: Mapped[str] = mapped_column(String(255))
+    slug: Mapped[str] = mapped_column(String(64), index=True)
+    is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql_text("0"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class DomainRule(Base):
     __tablename__ = "domain_rules"
     __table_args__ = (UniqueConstraint("user_id", "domain", name="uq_domain_rules_user_domain"),)
