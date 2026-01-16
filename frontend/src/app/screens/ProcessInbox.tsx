@@ -356,7 +356,7 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveMode("bulk");
     setResolveItem(null);
     setResolveTargetIds(ids);
-    setResolveChoice(defaultResolveChoiceForItems(items));
+    setResolveChoice({ ...defaultResolveChoiceForItems(items), ruleId: "" });
     setResolveError(null);
     setResolveLoading(false);
     setResolveReport(null);
@@ -418,7 +418,7 @@ export default function ProcessInbox(props: { token: string }) {
               await resolveAutoSortApply(props.token, {
                 note_id: id,
                 chosen_domain: resolveChoice.domain,
-                chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
+                chosen_rule_id: null,
                 apply_system_tags: resolveChoice.applySystemTags,
               });
               trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);

@@ -76,6 +76,7 @@ export default function ResolveModal(props: Props) {
   const domainsReady = props.domainsStatus === "ready";
   const domainsMessage = domainsReady && !props.domains.length ? props.domainsMessage : null;
   const applyDisabled = props.busy || !domainsReady || !props.domains.length || !props.choice.domain;
+  const rulesDisabled = isBulk || props.busy || !domainsReady;
   const disabledMessage = props.applyDisabledReason && props.applyDisabledReason !== domainsMessage
     ? props.applyDisabledReason
     : null;
@@ -138,7 +139,7 @@ export default function ResolveModal(props: Props) {
             data-testid="resolve-rule-select"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
-            disabled={props.busy || !domainsReady}
+            disabled={rulesDisabled}
           >
             <option value="" data-testid="resolve-option-none">Без правила (только системные)</option>
             {props.rules.map((rule) => {
