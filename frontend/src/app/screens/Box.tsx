@@ -19,6 +19,18 @@ const TEXT_EMPTY_TITLE = "Ничего не найдено";
 const TEXT_EMPTY_HINT = "Попробуйте изменить запрос";
 const TEXT_LOAD_MORE = "Показать ещё";
 
+const SYSTEM_TAGS = new Set(["#video", "#audio", "#photo", "#doc", "#linkfile"]);
+
+function normalizeTagName(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+}
+
+function isSystemTag(tag: string): boolean {
+  return SYSTEM_TAGS.has(normalizeTagName(tag).toLowerCase());
+}
+
 function titleFor(id: string) {
   const map: Record<string, string> = {
     inbox: "Инбокс",
@@ -330,6 +342,11 @@ export default function Box(props: { token: string }) {
 
   async function onPickBulkTag(tag: string) {
     setTagOpen(false);
+    if (isSystemTag(tag)) {
+      setToastMsg("Content type views cannot be assigned manually.");
+      setToastOpen(true);
+      return;
+    }
     setBusy(true);
     try {
       const res = await bulkAddTag(props.token, selectedIds, tag);

@@ -76,7 +76,7 @@ export default function ManualInbox({ token }: { token: string }) {
   const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
     domain: "",
     ruleId: "",
-    applySystemTags: true,
+    applySystemTags: false,
   });
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
@@ -116,7 +116,7 @@ export default function ManualInbox({ token }: { token: string }) {
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: true };
+    return { domain: "", ruleId: "", applySystemTags: false };
   }
 
   async function loadDomains() {
@@ -207,7 +207,7 @@ export default function ManualInbox({ token }: { token: string }) {
         note_id: noteId,
         chosen_domain: resolveChoice.domain,
         chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
-        apply_system_tags: resolveChoice.applySystemTags,
+        apply_system_tags: false,
       });
       const addedCount = res.added_tags?.length ?? 0;
       setToastMsg(`Добавлено ${addedCount} тегов`);

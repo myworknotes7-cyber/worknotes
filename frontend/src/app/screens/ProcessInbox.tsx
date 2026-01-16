@@ -56,6 +56,12 @@ const GROUPS: Array<{ key: GroupKey; label: string }> = [
 const RULE_SUGGESTION_KEY = "manualResolveRuleAutoCounts";
 const RULE_SUGGESTION_THRESHOLD = 3;
 
+const SYSTEM_TAGS = new Set(["#video", "#audio", "#photo", "#doc", "#linkfile"]);
+
+function isSystemTag(tag: string): boolean {
+  return SYSTEM_TAGS.has(tag.toLowerCase());
+}
+
 function classifyItem(item: PreviewItem): GroupKey | null {
   const noRule = item.matched_rule?.rule_id == null && item.selected_rule_id == null;
   if (noRule) return "no_rule";
@@ -161,7 +167,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
     domain: "",
     ruleId: "",
-    applySystemTags: true,
+    applySystemTags: false,
   });
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
@@ -280,11 +286,11 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: true };
+    return { domain: "", ruleId: "", applySystemTags: false };
   }
 
   function defaultResolveChoiceForItems(items: PreviewItem[]): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: true };
+    return { domain: "", ruleId: "", applySystemTags: false };
   }
 
   function noteMeta(note: NoteItem | null): string {
@@ -404,7 +410,7 @@ export default function ProcessInbox(props: { token: string }) {
                 note_id: id,
                 chosen_domain: resolveChoice.domain,
                 chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
-                apply_system_tags: resolveChoice.applySystemTags,
+                apply_system_tags: false,
               });
               trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
               resolved.push(id);
@@ -454,7 +460,7 @@ export default function ProcessInbox(props: { token: string }) {
         note_id: noteId,
         chosen_domain: resolveChoice.domain,
         chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
-        apply_system_tags: resolveChoice.applySystemTags,
+        apply_system_tags: false,
       });
       trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
       const addedCount = res.added_tags?.length ?? 0;
@@ -739,6 +745,11 @@ export default function ProcessInbox(props: { token: string }) {
   async function applyBulkTag(noteIds: number[]) {
     const normalized = normalizeTagName(tagValue);
     if (!props.token || actionBusy || !noteIds.length || !normalized) return;
+    if (isSystemTag(normalized)) {
+      setToastMsg("Content type views cannot be assigned manually.");
+      setToastOpen(true);
+      return;
+    }
     setActionBusy(true);
     try {
       if (noteIds.length === 1) {
@@ -1576,7 +1587,7 @@ export default function ProcessInbox(props: { token: string }) {
                 variant="primary"
                 style={{ flex: 1 }}
                 onClick={() => void applyBulkTag(tagModal.noteIds)}
-                disabled={actionBusy || !normalizeTagName(tagValue)}
+                  disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
               >
                 Apply
               </Button>
