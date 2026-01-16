@@ -160,16 +160,24 @@ a{ color: inherit; text-decoration: none; }
 .input{
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: var(--control-bg);
+  color: var(--control-text);
   outline: none;
   transition: box-shadow var(--ease), border-color var(--ease), background var(--ease);
 }
-.input:hover{ background: #fff; }
+.input:hover{ background: var(--control-bg-hover); }
 .input:focus{
-  border-color: rgba(17,17,17,0.30);
+  border-color: var(--control-border-focus);
   box-shadow: var(--ring);
+}
+.input::placeholder{ color: var(--control-muted); }
+.input:disabled{
+  background: var(--control-disabled-bg);
+  color: var(--control-disabled-text);
+  border-color: var(--control-disabled-border);
+  cursor: not-allowed;
 }
 
 .sheetBackdrop{

@@ -39,8 +39,9 @@ type Props = {
 };
 
 function formatDomainOption(primaryDomain: string | null | undefined, domain: string): string {
-  if (primaryDomain && primaryDomain === domain) return `${domain} (основной)`;
-  return domain;
+  const label = domain === "unsorted" ? "Входящее" : domain;
+  if (primaryDomain && primaryDomain === domain) return `${label} (основной)`;
+  return label;
 }
 
 function formatRuleLabel(rule: ResolveRule): string {
@@ -73,8 +74,9 @@ export default function ResolveModal(props: Props) {
   const extraCount = Math.max(0, targetCount - shownIds.length);
   const bulkList = shownIds.map((id) => `#${id}`).join(", ") + (extraCount ? ` и еще ${extraCount}` : "");
   const domainsReady = props.domainsStatus === "ready";
-  const domainsMessage = domainsReady && !props.domains.length ? props.domainsMessage ?? "Нет доменов." : null;
+  const domainsMessage = domainsReady && !props.domains.length ? props.domainsMessage : null;
   const applyDisabled = props.busy || !domainsReady || !props.domains.length || !props.choice.domain;
+  const rulesDisabled = isBulk || props.busy || !domainsReady;
   const disabledMessage = props.applyDisabledReason && props.applyDisabledReason !== domainsMessage
     ? props.applyDisabledReason
     : null;
@@ -84,7 +86,7 @@ export default function ResolveModal(props: Props) {
   return (
     <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true" data-testid="resolve-modal">
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div style={{ fontWeight: 800, marginBottom: 10 }}>
+        <div style={{ fontWeight: 800, marginBottom: 10 }} data-testid="resolve-target-title">
           {isBulk ? `Разрулить выбранные (${targetCount})` : `Разрулить${props.noteId ? ` #${props.noteId}` : ""}`}
         </div>
 
@@ -137,7 +139,7 @@ export default function ResolveModal(props: Props) {
             data-testid="resolve-rule-select"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
-            disabled={props.busy || !domainsReady}
+            disabled={rulesDisabled}
           >
             <option value="" data-testid="resolve-option-none">Без правила (только системные)</option>
             {props.rules.map((rule) => {
@@ -150,6 +152,16 @@ export default function ResolveModal(props: Props) {
             })}
           </select>
 
+          <label className="row small" style={{ gap: 8, alignItems: "center" }}>
+            <input
+              type="checkbox"
+              data-testid="resolve-apply-system-tags"
+              checked={props.choice.applySystemTags}
+              onChange={(e) => props.onChange({ applySystemTags: e.target.checked })}
+              disabled={props.busy}
+            />
+            Применять системные теги
+          </label>
         </div>
 
         {props.error ? (

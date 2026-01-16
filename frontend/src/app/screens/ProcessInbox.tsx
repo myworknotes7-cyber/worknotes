@@ -5,7 +5,7 @@ import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveM
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort } from "../api/inbox";
-import { listDomains, listDomainRules, updateDomainRule } from "../api/domains";
+import { DomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { deleteNote, archiveNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag } from "../api/tags";
@@ -167,7 +167,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
     domain: "",
     ruleId: "",
-    applySystemTags: false,
+    applySystemTags: true,
   });
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveLoading, setResolveLoading] = useState(false);
@@ -175,6 +175,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [domains, setDomains] = useState<string[]>([]);
   const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [domainsError, setDomainsError] = useState<string | null>(null);
+  const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
   const [ruleSuggestion, setRuleSuggestion] = useState<{ ruleId: string; domain?: string } | null>(null);
   const [ruleSuggestionBusy, setRuleSuggestionBusy] = useState(false);
 
@@ -205,8 +206,9 @@ export default function ProcessInbox(props: { token: string }) {
     const detail = err?.detail || err?.message || "";
     if (detail === "note not found" || detail === "NOTE_NOT_FOUND") return "Элемент не найден";
     if (detail === "plan has no items") return "Элемент уже разобран";
-    if (detail === "chosen_domain not in candidates_domains") return "Выбранный домен недоступен для элемента";
-    if (detail === "chosen_rule_id not in candidate_rules") return "Выбранное правило недоступно для элемента";
+    if (detail === "conflict_domain_not_allowed") return "Недоступный домен";
+    if (detail === "chosen_rule_id not in chosen_domain") return "Правило не относится к выбранному домену";
+    if (!resolveChoice.domain) return "Выберите домен";
     return detail || "Не удалось разрулить";
   }
 
@@ -276,21 +278,24 @@ export default function ProcessInbox(props: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.token, showIgnored]);
 
-  function rulesForDomain(item: PreviewItem, domain: string): ResolveRule[] {
-    const rules = item.candidate_rules ?? [];
-    if (!domain) return rules;
-    return rules.filter((rule) => {
-      const matchDomain = (rule.match_domain ?? "").trim();
-      return !matchDomain || matchDomain === domain;
-    });
+  function rulesForDomain(domain: string): ResolveRule[] {
+    if (!domain) return [];
+    return domainRules
+      .filter((rule) => (rule.domain ?? "").trim() === domain)
+      .map((rule) => ({
+        rule_id: rule.id,
+        title: rule.tag_name,
+        match_domain: rule.domain,
+        tags: [rule.tag_name],
+      }));
   }
 
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: false };
+    return { domain: "", ruleId: "", applySystemTags: true };
   }
 
   function defaultResolveChoiceForItems(items: PreviewItem[]): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: false };
+    return { domain: "", ruleId: "", applySystemTags: true };
   }
 
   function noteMeta(note: NoteItem | null): string {
@@ -323,9 +328,16 @@ export default function ProcessInbox(props: { token: string }) {
     try {
       const list = await listDomains(props.token);
       setDomains(list);
+      try {
+        const rules = await listDomainRules(props.token);
+        setDomainRules(rules);
+      } catch {
+        setDomainRules([]);
+      }
       setDomainsStatus("ready");
     } catch (e: any) {
       setDomains([]);
+      setDomainRules([]);
       setDomainsStatus("error");
       setDomainsError("Не удалось загрузить домены. Повторить?");
     }
@@ -345,7 +357,7 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveMode("bulk");
     setResolveItem(null);
     setResolveTargetIds(ids);
-    setResolveChoice(defaultResolveChoiceForItems(items));
+    setResolveChoice({ ...defaultResolveChoiceForItems(items), ruleId: "" });
     setResolveError(null);
     setResolveLoading(false);
     setResolveReport(null);
@@ -373,7 +385,7 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveChoice((prev) => {
       const next = { ...prev, ...patch };
       if (patch.domain !== undefined) {
-        const available = resolveItem ? rulesForDomain(resolveItem, patch.domain) : [];
+        const available = rulesForDomain(patch.domain);
         const hasRule = available.some((rule) => String(rule.rule_id ?? "") === next.ruleId);
         if (!hasRule) next.ruleId = "";
       }
@@ -382,9 +394,7 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   const resolveTargets = useMemo(() => resolveTargetsSnapshot(), [resolveMode, resolveItem, resolveTargetIds, previewItems]);
-  const resolveRules = resolveMode === "single" && resolveItem
-    ? rulesForDomain(resolveItem, resolveChoice.domain)
-    : [];
+  const resolveRules = rulesForDomain(resolveChoice.domain);
   const resolveNoteId = resolveItem?.note_id ?? null;
 
   async function onResolveApply() {
@@ -409,8 +419,8 @@ export default function ProcessInbox(props: { token: string }) {
               await resolveAutoSortApply(props.token, {
                 note_id: id,
                 chosen_domain: resolveChoice.domain,
-                chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
-                apply_system_tags: false,
+                chosen_rule_id: null,
+                apply_system_tags: resolveChoice.applySystemTags,
               });
               trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
               resolved.push(id);
@@ -460,7 +470,7 @@ export default function ProcessInbox(props: { token: string }) {
         note_id: noteId,
         chosen_domain: resolveChoice.domain,
         chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
-        apply_system_tags: false,
+        apply_system_tags: resolveChoice.applySystemTags,
       });
       trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
       const addedCount = res.added_tags?.length ?? 0;
@@ -591,8 +601,6 @@ export default function ProcessInbox(props: { token: string }) {
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
     : "";
   const resolvePreviewSubtitle = noteMeta(resolveNote);
-  const resolveDomainsMessage = "Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.";
-
   async function applyRuleSuggestion() {
     if (!props.token || !ruleSuggestion || ruleSuggestionBusy) return;
     setRuleSuggestionBusy(true);
@@ -635,8 +643,6 @@ export default function ProcessInbox(props: { token: string }) {
       resolveDisabledReason = "Домены загружаются";
     } else if (domainsStatus === "error") {
       resolveDisabledReason = "Не удалось загрузить домены. Повторить?";
-    } else if (domainsStatus === "ready" && !domains.length) {
-      resolveDisabledReason = resolveDomainsMessage;
     } else if (!resolveChoice.domain) {
       resolveDisabledReason = "Выберите домен";
     }
@@ -1301,7 +1307,7 @@ export default function ProcessInbox(props: { token: string }) {
         primaryDomain={resolveItem?.primary_domain}
         previewTitle={resolvePreviewTitle}
         previewSubtitle={resolvePreviewSubtitle}
-        domainsMessage={domainsStatus === "ready" && !domains.length ? resolveDomainsMessage : null}
+        domainsMessage={null}
         choice={resolveChoice}
         busy={resolveLoading}
         error={resolveError}

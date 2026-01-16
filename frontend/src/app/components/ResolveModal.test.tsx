@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import ResolveModal, { ResolveChoice } from "./ResolveModal";
 
-test("missing domains shows explanation and disables apply", () => {
+test("missing domains disables apply without message", () => {
   const choice: ResolveChoice = {
     domain: "",
     ruleId: "",
@@ -20,11 +20,11 @@ test("missing domains shows explanation and disables apply", () => {
       rules={[]}
       primaryDomain={null}
       previewTitle="#123"
-      domainsMessage="Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы."
+      domainsMessage={null}
       choice={choice}
       busy={false}
       error={null}
-      applyDisabledReason="Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы."
+      applyDisabledReason={null}
       onRetryDomains={() => undefined}
       onClose={() => undefined}
       onApply={() => undefined}
@@ -32,6 +32,6 @@ test("missing domains shows explanation and disables apply", () => {
     />
   );
 
-  expect(screen.getByText("Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.")).toBeInTheDocument();
+  expect(screen.queryByText("Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.")).toBeNull();
   expect(screen.getByRole("button", { name: "Применить выбор" })).toBeDisabled();
 });

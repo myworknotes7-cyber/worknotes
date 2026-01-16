@@ -1,0 +1,55 @@
+version: "3.8"
+
+services:
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    command: ["bash", "-lc", "python -m worknotes.api_main"]
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      CORS_ALLOW_ORIGINS: "http://localhost:5173"
+      DEV_MODE: "1"
+      PRO_BYPASS: "1"
+    volumes:
+      - worknotes_data:/data
+
+  web:
+    image: node:20-bullseye
+    working_dir: /app/frontend
+    environment:
+      - NODE_ENV=test
+      - PORT=5173
+      - VITE_API_TARGET=http://api:8000
+    volumes:
+      - ..:/app
+      - frontend_node_modules:/app/frontend/node_modules
+    depends_on:
+      - api
+    command: ["bash", "-lc", "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"]
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "node -e \"require('http').get('http://localhost:5173/', r => process.exit(r.statusCode===200?0:1)).on('error', () => process.exit(1))\""]
+      interval: 3s
+      timeout: 2s
+      retries: 40
+
+  e2e:
+    build:
+      context: ..
+      dockerfile: playwright_docker/Dockerfile.playwright
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      - BASE_URL=http://web:5173
+      - BACKEND_URL=http://api:8000
+    volumes:
+      - ..:/app
+      - frontend_node_modules:/app/frontend/node_modules
+    working_dir: /app/frontend
+    command: ["bash", "-lc", "npm ci && npx playwright install --with-deps && npx playwright test --reporter=line"]
+
+volumes:
+  worknotes_data:
+  frontend_node_modules:
