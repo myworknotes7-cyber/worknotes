@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
+import ConfirmSheet from "../components/ConfirmSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort } from "../api/inbox";
-import { listDomains } from "../api/domains";
+import { listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { deleteNote, archiveNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag } from "../api/tags";
@@ -52,6 +53,9 @@ const GROUPS: Array<{ key: GroupKey; label: string }> = [
   { key: "needs_review", label: "Needs review" },
 ];
 
+const RULE_SUGGESTION_KEY = "manualResolveRuleAutoCounts";
+const RULE_SUGGESTION_THRESHOLD = 3;
+
 function classifyItem(item: PreviewItem): GroupKey | null {
   const noRule = item.matched_rule?.rule_id == null && item.selected_rule_id == null;
   if (noRule) return "no_rule";
@@ -81,6 +85,25 @@ function normalizeTagName(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return "";
   return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+}
+
+function loadRuleSuggestionCounts(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(RULE_SUGGESTION_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && parsed ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRuleSuggestionCounts(counts: Record<string, number>) {
+  try {
+    localStorage.setItem(RULE_SUGGESTION_KEY, JSON.stringify(counts));
+  } catch {
+    // ignore storage issues
+  }
 }
 
 function getNoteLabel(note: {
@@ -146,6 +169,8 @@ export default function ProcessInbox(props: { token: string }) {
   const [domains, setDomains] = useState<string[]>([]);
   const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [domainsError, setDomainsError] = useState<string | null>(null);
+  const [ruleSuggestion, setRuleSuggestion] = useState<{ ruleId: string; domain?: string } | null>(null);
+  const [ruleSuggestionBusy, setRuleSuggestionBusy] = useState(false);
 
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
@@ -177,6 +202,21 @@ export default function ProcessInbox(props: { token: string }) {
     if (detail === "chosen_domain not in candidates_domains") return "Выбранный домен недоступен для элемента";
     if (detail === "chosen_rule_id not in candidate_rules") return "Выбранное правило недоступно для элемента";
     return detail || "Не удалось разрулить";
+  }
+
+  function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
+    const ruleId = ruleIdRaw != null ? String(ruleIdRaw).trim() : "";
+    if (!ruleId || ruleSuggestion) return;
+    const counts = loadRuleSuggestionCounts();
+    const nextCount = (counts[ruleId] ?? 0) + 1;
+    if (nextCount >= RULE_SUGGESTION_THRESHOLD) {
+      counts[ruleId] = 0;
+      saveRuleSuggestionCounts(counts);
+      setRuleSuggestion({ ruleId, domain: domain ?? undefined });
+      return;
+    }
+    counts[ruleId] = nextCount;
+    saveRuleSuggestionCounts(counts);
   }
 
   async function loadPreview() {
@@ -366,6 +406,7 @@ export default function ProcessInbox(props: { token: string }) {
                 chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
                 apply_system_tags: resolveChoice.applySystemTags,
               });
+              trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
               resolved.push(id);
             } catch (e: any) {
               failed.push({ id, error: formatResolveError(e) });
@@ -415,6 +456,7 @@ export default function ProcessInbox(props: { token: string }) {
         chosen_rule_id: resolveChoice.ruleId ? resolveChoice.ruleId : null,
         apply_system_tags: resolveChoice.applySystemTags,
       });
+      trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
       const addedCount = res.added_tags?.length ?? 0;
       setToastMsg(`Applied: ${addedCount}`);
       setToastOpen(true);
@@ -544,6 +586,40 @@ export default function ProcessInbox(props: { token: string }) {
     : "";
   const resolvePreviewSubtitle = noteMeta(resolveNote);
   const resolveDomainsMessage = "Домены не созданы. Создайте хотя бы один домен, чтобы разруливать файлы.";
+
+  async function applyRuleSuggestion() {
+    if (!props.token || !ruleSuggestion || ruleSuggestionBusy) return;
+    setRuleSuggestionBusy(true);
+    try {
+      const rules = await listDomainRules(props.token);
+      const rule = rules.find((item) => String(item.id) === ruleSuggestion.ruleId);
+      if (!rule) {
+        setToastMsg("??????? ?? ???????.");
+        setToastOpen(true);
+        return;
+      }
+      if (rule.mode === "auto") {
+        setToastMsg("??????? ??? ??????????????.");
+        setToastOpen(true);
+        return;
+      }
+      await updateDomainRule(props.token, rule.id, {
+        domain: rule.domain,
+        mode: "auto",
+        tag_name: rule.tag_name,
+        include_subdomains: rule.include_subdomains,
+        is_pinned: rule.is_pinned,
+      });
+      setToastMsg(`??????? ??? ${rule.domain} ?????? ????.`);
+      setToastOpen(true);
+    } catch (e: any) {
+      setToastMsg(formatErrorMessage(e, "?? ??????? ???????? ???????"));
+      setToastOpen(true);
+    } finally {
+      setRuleSuggestion(null);
+      setRuleSuggestionBusy(false);
+    }
+  }
 
   let resolveDisabledReason: string | null = null;
   if (resolveOpen) {
@@ -1224,6 +1300,18 @@ export default function ProcessInbox(props: { token: string }) {
         onClose={closeResolve}
         onApply={onResolveApply}
         onChange={updateResolveChoice}
+      />
+
+      <ConfirmSheet
+        open={!!ruleSuggestion}
+        title={
+          ruleSuggestion?.domain
+            ? `???????????????? ??????? ??? ${ruleSuggestion.domain}?`
+            : "???????????????? ????????"
+        }
+        confirmText="??????? ????"
+        onCancel={() => setRuleSuggestion(null)}
+        onConfirm={() => void applyRuleSuggestion()}
       />
 
       {focusIds.length ? (
