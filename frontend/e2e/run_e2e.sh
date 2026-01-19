@@ -14,7 +14,7 @@ if [[ "${E2E_EXTERNAL_FRONTEND:-0}" != "1" ]]; then
 fi
 
 wait-on "${BASE_URL}"
-wait-on "${BACKEND_URL}/api/health"
+wait-on "http-get://${BACKEND_URL#http://}/api/health"
 
 xvfb-run -a npx playwright test --headed
 

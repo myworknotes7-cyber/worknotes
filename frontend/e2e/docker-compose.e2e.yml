@@ -1,8 +1,8 @@
 services:
   backend:
     build:
-      context: ../..
-      dockerfile: backend/Dockerfile
+      context: ../../backend
+      dockerfile: Dockerfile
     command: ["python", "-m", "worknotes.api_main"]
     environment:
       DATABASE_URL: sqlite+aiosqlite:////data/worknotes_e2e.db

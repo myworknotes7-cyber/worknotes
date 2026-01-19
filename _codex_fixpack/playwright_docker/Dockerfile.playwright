@@ -1,3 +1,0 @@
-FROM mcr.microsoft.com/playwright:v1.49.0-jammy
-WORKDIR /e2e
-CMD ["bash", "-lc", "npm ci && npx playwright install --with-deps && npx playwright test --reporter=line"]
