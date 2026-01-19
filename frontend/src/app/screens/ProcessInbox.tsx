@@ -9,6 +9,12 @@ import { DomainRule, listDomains, listDomainRules, updateDomainRule } from "../a
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { deleteNote, archiveNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag } from "../api/tags";
+import {
+  acceptObservedPattern,
+  dismissObservedPattern,
+  getObservedPatternSuggestion,
+  ObservedPatternSuggestion,
+} from "../api/observedPatterns";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
@@ -146,6 +152,19 @@ function getNoteLabel(note: {
   return noteId ? `Note ${noteId}` : "Note";
 }
 
+function getFileKindLabel(note: NoteItem | null): string {
+  if (!note) return "";
+  const fileName = note.file_name || "";
+  if (fileName.includes(".")) {
+    const ext = "." + fileName.split(".").pop();
+    return ext.toLowerCase();
+  }
+  if (note.mime && note.mime.includes("/")) {
+    return `${note.mime.split("/")[0]}/*`;
+  }
+  return "";
+}
+
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
@@ -196,6 +215,9 @@ export default function ProcessInbox(props: { token: string }) {
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
 
+  const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
+  const [observedBusy, setObservedBusy] = useState(false);
+
   function formatErrorMessage(err: any, fallback: string) {
     const detail = err?.detail || err?.message;
     if (detail === "NOTE_NOT_FOUND") return "Note not found";
@@ -232,9 +254,13 @@ export default function ProcessInbox(props: { token: string }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored });
+      const [res, suggestion] = await Promise.all([
+        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored }),
+        getObservedPatternSuggestion(props.token).catch(() => null),
+      ]);
       const items = (res?.items ?? []) as PreviewItem[];
       setPreviewItems(items);
+      setObservedSuggestion(suggestion);
 
       try {
         const inboxRes = await listNotes({ status: "inbox", page: 1, page_size: 200 }, props.token);
@@ -439,19 +465,7 @@ export default function ProcessInbox(props: { token: string }) {
         setToastOpen(true);
         closeResolve();
         await loadPreview();
-        if (failed.length) {
-          const failedIds = new Set(failed.map((entry) => entry.id));
-          setSelected((prev) => {
-            const next: Record<number, true> = {};
-            for (const id of Object.keys(prev)) {
-              const num = Number(id);
-              if (failedIds.has(num)) next[num] = true;
-            }
-            return next;
-          });
-        } else {
-          clearSelection();
-        }
+        clearSelection();
       } finally {
         setResolveLoading(false);
       }
@@ -487,13 +501,8 @@ export default function ProcessInbox(props: { token: string }) {
           setFocusView(nextIds.length > 5 ? "list" : "player");
         }
         setResumeFocus(null);
-        setSelected((prev) => {
-          if (!prev[noteId]) return prev;
-          const next = { ...prev };
-          delete next[noteId];
-          return next;
-        });
       }
+      clearSelection();
     } catch (e: any) {
       const msg = formatResolveError(e);
       setResolveError(msg);
@@ -647,6 +656,29 @@ export default function ProcessInbox(props: { token: string }) {
       resolveDisabledReason = "Выберите домен";
     }
   }
+
+  async function onAcceptObserved() {
+    if (!props.token || !observedSuggestion || observedBusy) return;
+    setObservedBusy(true);
+    try {
+      await acceptObservedPattern(props.token, observedSuggestion.id);
+      setObservedSuggestion(null);
+      await loadPreview();
+    } finally {
+      setObservedBusy(false);
+    }
+  }
+
+  async function onDismissObserved() {
+    if (!props.token || !observedSuggestion || observedBusy) return;
+    setObservedBusy(true);
+    try {
+      await dismissObservedPattern(props.token, observedSuggestion.id);
+      setObservedSuggestion(null);
+    } finally {
+      setObservedBusy(false);
+    }
+  }
   const focusTitle = useMemo(() => {
     if (!focusId) return "";
     const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : { id: focusId });
@@ -734,9 +766,7 @@ export default function ProcessInbox(props: { token: string }) {
       } else if (focusNoteId && noteIds.includes(focusNoteId)) {
         closeFocus();
       }
-      if (!playerSingle) {
         clearSelection();
-      }
       await loadPreview();
       setToastMsg("Deleted selected");
       setToastOpen(true);
@@ -1060,6 +1090,31 @@ export default function ProcessInbox(props: { token: string }) {
       backFallback="/"
     >
       <div className="col" data-testid="manual-queue">
+        {observedSuggestion ? (
+          <Card className="p-3" data-testid="observed-pattern-banner">
+            <div style={{ fontWeight: 700 }}>
+              You moved {observedSuggestion.file_kind} files to "{observedSuggestion.target.title}"{" "}
+              {observedSuggestion.count} times.
+            </div>
+            <div className="row" style={{ gap: 10, marginTop: 10 }}>
+              <Button
+                data-testid="observed-pattern-accept"
+                onClick={onAcceptObserved}
+                disabled={observedBusy}
+              >
+                Create rule
+              </Button>
+              <Button
+                data-testid="observed-pattern-dismiss"
+                variant="secondary"
+                onClick={onDismissObserved}
+                disabled={observedBusy}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </Card>
+        ) : null}
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
           <Input
             data-testid="manual-search"
@@ -1327,6 +1382,7 @@ export default function ProcessInbox(props: { token: string }) {
             : "???????????????? ????????"
         }
         confirmText="??????? ????"
+        testId="rule-suggestion"
         onCancel={() => setRuleSuggestion(null)}
         onConfirm={() => void applyRuleSuggestion()}
       />
@@ -1493,6 +1549,16 @@ export default function ProcessInbox(props: { token: string }) {
                   {focusNote ? (
                     <>
                       <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
+                      {focusNote.file_name ? (
+                        <div className="small" style={{ marginTop: 6 }}>
+                          {focusNote.file_name}{focusNote.mime ? ` (${focusNote.mime})` : ""}
+                        </div>
+                      ) : null}
+                      {getFileKindLabel(focusNote) ? (
+                        <div className="small muted" style={{ marginTop: 4 }}>
+                          {getFileKindLabel(focusNote)}
+                        </div>
+                      ) : null}
                       <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
                         {focusNote.text_preview || "(empty)"}
                       </div>

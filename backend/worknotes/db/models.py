@@ -30,6 +30,8 @@ class User(Base):
     notes: Mapped[list["Note"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     tags: Mapped[list["Tag"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     domain_rules: Mapped[list["DomainRule"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    file_kind_rules: Mapped[list["FileKindRule"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    observed_patterns: Mapped[list["ObservedPattern"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
@@ -87,6 +89,47 @@ class DomainRule(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="domain_rules")
+
+
+class FileKindRule(Base):
+    __tablename__ = "file_kind_rules"
+    __table_args__ = (
+        UniqueConstraint("user_id", "file_kind", "action", "target_id", name="uq_file_kind_rules_user_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    file_kind: Mapped[str] = mapped_column(String(32))
+    action: Mapped[str] = mapped_column(String(32))  # move_to_domain|move_to_inbox|delete
+    target_id: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped["User"] = relationship(back_populates="file_kind_rules")
+
+
+class ObservedPattern(Base):
+    __tablename__ = "observed_patterns"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "file_kind",
+            "action",
+            "target_id",
+            name="uq_observed_patterns_user_key",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    file_kind: Mapped[str] = mapped_column(String(32))
+    action: Mapped[str] = mapped_column(String(32))
+    target_id: Mapped[str] = mapped_column(String(255))
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    suggested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user: Mapped["User"] = relationship(back_populates="observed_patterns")
 
 
 class AutoSortPlan(Base):

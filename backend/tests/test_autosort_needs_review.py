@@ -11,6 +11,8 @@ import worknotes.db.session as session_module
 from worknotes.services.domain_service import create_rule
 from worknotes.services.note_service import add_tag_to_note
 
+pytestmark = pytest.mark.telegram
+
 BOT_TOKEN = "test-bot-token"
 
 

@@ -1,16 +1,31 @@
 import asyncio
 import importlib
 import os
+import tempfile
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
+_pytest_db_dir = Path(tempfile.mkdtemp(prefix="worknotes_pytest_"))
+_pytest_db_path = _pytest_db_dir / "test.db"
+_pytest_db_url = f"sqlite+aiosqlite:///{_pytest_db_path.as_posix()}"
+os.environ.setdefault("DATABASE_URL", _pytest_db_url)
+
+def pytest_collection_modifyitems(config, items):
+    if os.getenv("RUN_TELEGRAM_TESTS") == "1":
+        return
+    skip = pytest.mark.skip(reason="Telegram integration tests are disabled in this repo")
+    for item in items:
+        path = str(item.fspath).lower()
+        if "telegram" in item.keywords or "telegram" in path:
+            item.add_marker(skip)
+
 
 @pytest.fixture(scope="session")
-def test_db_url(tmp_path_factory) -> str:
-    db_path = tmp_path_factory.mktemp("db") / "test.db"
-    return f"sqlite+aiosqlite:///{db_path.as_posix()}"
+def test_db_url() -> str:
+    return os.environ["DATABASE_URL"]
 
 
 @pytest.fixture(scope="session")

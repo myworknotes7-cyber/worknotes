@@ -14,6 +14,7 @@ NR_SEED_MARKER = "[nr-seed]"
 SEED_DOMAINS = [
     ("youtube.com", "suggest", "#video", True, True),
     ("docs.google.com", "suggest", "#doc", True, True),
+    ("backend.local", "suggest", "#backend", True, True),
 ]
 
 NR_SEED_DOMAINS = [
@@ -324,6 +325,11 @@ async def seed_user(user_id: int, reset: bool = False, dataset: str | None = Non
             "https://youtube.com/watch?v=seed002",
             "https://docs.google.com/document/d/seed001",
             "https://docs.google.com/document/d/seed002",
+            "https://files.example.com/seed1.pdf",
+            "https://files.example.com/seed2.pdf",
+            "https://files.example.com/seed3.pdf",
+            "https://files.example.com/seed4.pdf",
+            "https://files.example.com/seed5.pdf",
         ]
         for url in manual_links:
             await _create_note(s, user_id, "link", url)
@@ -342,7 +348,7 @@ async def seed_user(user_id: int, reset: bool = False, dataset: str | None = Non
         for text in saved_messages:
             await _create_note(s, user_id, "text", text)
 
-        created["inbox_manual"] = 12 + len(saved_messages)
+        created["inbox_manual"] = 12 + len(saved_messages) + len(manual_links)
 
         # C) Inbox for autosort (untagged)
         autosort_notes = [

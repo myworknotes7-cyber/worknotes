@@ -23,6 +23,18 @@ class DomainRuleOut(DomainRuleIn):
     id: int
     created_at: str
 
+class ObservedPatternTarget(BaseModel):
+    id: str
+    title: str
+
+
+class ObservedPatternSuggestion(BaseModel):
+    id: int
+    file_kind: str
+    action: Literal["move_to_domain", "move_to_inbox", "delete"]
+    target: ObservedPatternTarget
+    count: int
+
 class PinnedDomainFolder(BaseModel):
     id: int
     domain: str

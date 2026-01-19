@@ -22,6 +22,7 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
+.pytest_logs/
 .mypy_cache/
 .ruff_cache/
 .venv/
@@ -72,6 +73,7 @@ dev-start.ps1
 # --- generated bundles / artifacts ---
 _artifacts/
 archive/
+_zip_repo/
 *.zip
 
 # --- local / cache ---

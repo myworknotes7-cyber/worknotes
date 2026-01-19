@@ -8,6 +8,9 @@ from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules, BoxesSummary, NotesPage
 from worknotes.services.user_service import get_user_rules
 from worknotes.services.domain_service import match_rule
+from worknotes.services.domain_service import SYSTEM_UNSORTED_SLUG
+from worknotes.services.file_kind_rule_service import file_kind_from_note, find_rule as find_file_kind_rule
+from worknotes.services.observed_patterns_service import record_observed_pattern
 
 
 try:
@@ -88,6 +91,36 @@ async def _get_or_create_tag(s, user_id: int, name: str) -> Tag:
     await s.flush()
     return tag
 
+
+async def _apply_domain_rule_tag(s, user_id: int, note: Note, domain: str) -> None:
+    res = await s.execute(
+        select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.domain == domain)
+    )
+    rule = res.scalar_one_or_none()
+    if not rule or not rule.tag_name:
+        return
+    tag = await _get_or_create_tag(s, user_id, rule.tag_name)
+    if all(t.id != tag.id for t in note.tags):
+        note.tags.append(tag)
+
+
+async def _apply_file_kind_rule(s, user_id: int, note: Note) -> None:
+    file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
+    if not file_kind:
+        return
+    rule = await find_file_kind_rule(user_id, file_kind)
+    if not rule:
+        return
+    if rule.action == "delete":
+        note.status = "deleted"
+        return
+    if rule.action == "move_to_inbox":
+        note.domain = SYSTEM_UNSORTED_SLUG
+        return
+    if rule.action == "move_to_domain":
+        note.domain = rule.target_id
+        await _apply_domain_rule_tag(s, user_id, note, rule.target_id)
+
 async def _domain_suggestion(user_id: int, note: Note) -> tuple[str | None, str | None, str | None]:
     """Return (mode, tag_name, matched_domain) if rule matches note's url."""
     url = _first_url(note.text)
@@ -134,6 +167,14 @@ async def create_note(
         )
         s.add(note)
         await s.flush()
+
+        # Observed-pattern rule can auto-move or delete notes by file kind
+        await _apply_file_kind_rule(s, user_id, note)
+
+        if note.status != "active":
+            await s.commit()
+            await s.refresh(note)
+            return note
 
         # domain auto-rule (если включено)
         dom_mode, dom_tag, dom_domain = await _domain_suggestion(user_id, note)
@@ -305,11 +346,21 @@ async def unarchive_note(user_id: int, note_id: int) -> None:
 async def delete_note(user_id: int, note_id: int) -> None:
     # soft delete to allow Undo
     async with SessionLocal() as s:
-        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
-        if res.rowcount == 0:
-            await s.rollback()
+        res_note = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id))
+        note = res_note.scalar_one_or_none()
+        if not note:
             raise ValueError("NOTE_NOT_FOUND")
+        file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
+
+        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
         await s.commit()
+
+    await record_observed_pattern(
+        user_id,
+        file_kind=file_kind,
+        action="delete",
+        target_id="trash",
+    )
 
 async def restore_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:

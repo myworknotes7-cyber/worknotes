@@ -1,0 +1,14 @@
+# Playwright E2E runner (headed via Xvfb)
+FROM mcr.microsoft.com/playwright:latest
+
+WORKDIR /work
+
+COPY . /work
+
+RUN cd frontend \
+  && npm ci \
+  && npx playwright install --with-deps
+
+RUN npm -g i wait-on
+
+CMD ["bash", "frontend/e2e/run_e2e.sh"]

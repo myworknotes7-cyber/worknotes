@@ -6,19 +6,24 @@ export default function ConfirmSheet(props: {
   confirmText: string;
   onCancel: () => void;
   onConfirm: () => void;
+  testId?: string;
 }) {
   if (!props.open) return null;
 
+  const rootTestId = props.testId ? { "data-testid": props.testId } : {};
+  const cancelTestId = props.testId ? `${props.testId}-cancel` : undefined;
+  const confirmTestId = props.testId ? `${props.testId}-confirm` : undefined;
+
   return (
-    <div className="sheetBackdrop" onClick={props.onCancel} role="dialog" aria-modal="true">
+    <div className="sheetBackdrop" onClick={props.onCancel} role="dialog" aria-modal="true" {...rootTestId}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, marginBottom: 8 }}>{props.title}</div>
 
         <div className="row" style={{ marginTop: 12 }}>
-          <Button style={{ flex: 1 }} onClick={props.onCancel}>
+          <Button style={{ flex: 1 }} onClick={props.onCancel} data-testid={cancelTestId}>
             Отмена
           </Button>
-          <Button variant="primary" style={{ flex: 1 }} onClick={props.onConfirm}>
+          <Button variant="primary" style={{ flex: 1 }} onClick={props.onConfirm} data-testid={confirmTestId}>
             {props.confirmText}
           </Button>
         </div>

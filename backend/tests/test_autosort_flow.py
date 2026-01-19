@@ -3,6 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from tests.helpers.telegram import build_init_data
+
+pytestmark = pytest.mark.telegram
 from worknotes.db.models import Note
 import worknotes.db.session as session_module
 

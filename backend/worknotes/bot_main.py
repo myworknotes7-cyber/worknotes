@@ -1,15 +1,20 @@
+from __future__ import annotations
+
 import asyncio
 import os
-from aiogram import Bot, Dispatcher, F
-from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
-from aiogram.filters import CommandStart
+from typing import TYPE_CHECKING
 
 from worknotes.core.settings import settings
 from worknotes.db.init_db import init_db
 from worknotes.services.user_service import get_or_create_user_by_tg
 from worknotes.services.note_service import create_note
 
+if TYPE_CHECKING:
+    from aiogram.types import Message
+
 def build_start_kb() -> InlineKeyboardMarkup:
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+
     url = os.getenv("MINIAPP_URL", settings.miniapp_url) or ""
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Открыть приложение", web_app=WebAppInfo(url=url))],
@@ -59,6 +64,9 @@ async def main():
     token = os.getenv("BOT_TOKEN", settings.bot_token)
     if not token:
         raise RuntimeError("BOT_TOKEN is required")
+    from aiogram import Bot, Dispatcher, F
+    from aiogram.filters import CommandStart
+
     bot = Bot(token=token)
     dp = Dispatcher()
 
