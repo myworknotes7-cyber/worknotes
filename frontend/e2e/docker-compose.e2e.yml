@@ -14,7 +14,7 @@ services:
       - e2e_data:/data
 
   frontend:
-    image: node:18-bullseye
+    image: node:20-bullseye
     working_dir: /work/frontend
     volumes:
       - ../..:/work

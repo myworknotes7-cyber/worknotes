@@ -47,7 +47,6 @@ frontend/test-results/
 *.log
 
 # --- Docs ---
-*.md
 
 # --- DB / runtime artifacts ---
 *.sqlite

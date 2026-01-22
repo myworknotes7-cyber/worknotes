@@ -32,4 +32,9 @@ if ($Playwright) {
   Write-Host "===PW_DONE=== exit_code=$pwCode"
 }
 
-exit $code
+$finalCode = $code
+if ($Playwright -and $pwCode -ne 0) {
+  $finalCode = $pwCode
+}
+
+exit $finalCode
