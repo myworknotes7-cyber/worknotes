@@ -58,7 +58,7 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
     .poll(async () => {
       const deleted = await countFromTestId(page, "tile-deleted");
       return deleted;
-    })
+    }, { timeout: 15000 })
     .toBeGreaterThan(0);
 
   // open settings and purge
@@ -79,6 +79,6 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
     .poll(async () => {
       const deleted = await countFromTestId(page, "tile-deleted");
       return deleted;
-    })
+    }, { timeout: 15000 })
     .toBe(0);
 });

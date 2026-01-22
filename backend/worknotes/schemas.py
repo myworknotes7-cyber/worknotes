@@ -291,3 +291,24 @@ class SeedStats(BaseModel):
     created: SeedCreated
     updated: SeedUpdated
     totals: SeedTotals
+
+
+class SeedE2EManualQueue(BaseModel):
+    ids: list[int]
+    primary_domain: str
+    primary_id: int
+
+
+class SeedE2EObservedPdf(BaseModel):
+    ids: list[int]
+
+
+class SeedE2EMeta(BaseModel):
+    seed_version: str
+    created_at: str
+
+
+class SeedE2EResponse(BaseModel):
+    manual_queue: SeedE2EManualQueue
+    observed_pdf: SeedE2EObservedPdf
+    meta: SeedE2EMeta

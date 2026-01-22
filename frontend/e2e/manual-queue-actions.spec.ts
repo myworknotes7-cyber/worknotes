@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
-import { devSeed } from "./helpers/dev-seed";
+import { devSeedE2E } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
@@ -32,18 +32,17 @@ test("Select all / clear selection", async ({ page, request }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "manual-actions" });
+  const seed = await devSeedE2E(request, token, "manual-actions");
+  expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(2);
 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
-  const items = page.locator('[data-testid^="manual-item-"]');
-  const count = await items.count();
-  test.skip(count < 1, "Need at least 1 item");
+  const [firstId] = seed.manual_queue.ids;
+  await expect(page.getByTestId(`manual-item-${firstId}`)).toBeVisible();
 
   await page.getByTestId("manual-actions-select-all").click();
 
-  const firstId = (await items.first().getAttribute("data-testid"))!.replace("manual-item-", "");
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).toBeChecked();
 
   await page.getByTestId("selection-clear").click();
@@ -58,7 +57,7 @@ test("Resolve modal cancel does not trap UI", async ({ page, request }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "manual-actions-cancel" });
+  await devSeedE2E(request, token, "manual-actions-cancel");
 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
@@ -73,8 +72,11 @@ test("Resolve modal cancel does not trap UI", async ({ page, request }) => {
   await page.getByTestId("resolve-cancel-button").click();
   await expect(page.getByTestId("resolve-modal")).toBeHidden();
 
-  await page.getByTestId(`manual-item-checkbox-${id}`).check();
-  await expect(page.getByTestId(`manual-item-checkbox-${id}`)).toBeChecked();
+  const checkbox = page.getByTestId(`manual-item-checkbox-${id}`);
+  await expect(checkbox).toBeEnabled();
+  await checkbox.check();
+  await expect(checkbox).toBeChecked({ timeout: 15000 });
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible({ timeout: 15000 });
 });
 
 test("Resolve prefill uses primary domain", async ({ page, request }) => {
@@ -85,35 +87,23 @@ test("Resolve prefill uses primary domain", async ({ page, request }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "manual-resolve-prefill" });
+  const seed = await devSeedE2E(request, token, "manual-resolve-prefill");
 
-  const previewResp = await request.post(backendUrl("/api/inbox/auto_sort/preview"), {
-    headers: { Authorization: `Bearer ${token}` },
-    data: { include_tagged: false },
-  });
-  expect(previewResp.ok()).toBeTruthy();
-  const previewBody = await previewResp.json();
-  const candidate = (previewBody.items || []).find((item) => {
-    const noRule = item.matched_rule?.rule_id == null && item.selected_rule_id == null;
-    const needsManual = noRule || item.conflict_reason != null || item.needs_review === true;
-    return item.primary_domain && item.note_id && needsManual && !item.ignored;
-  });
-  test.skip(!candidate, "Need manual item with primary_domain");
-
+  expect(seed.manual_queue.primary_domain).toBeTruthy();
   const domainsResp = await request.get(backendUrl("/api/domains"), {
     headers: { Authorization: `Bearer ${token}` },
   });
   expect(domainsResp.ok()).toBeTruthy();
   const domains = await domainsResp.json();
-  test.skip(!domains.includes(candidate.primary_domain), "Need domain present in list");
+  expect(domains, "Need domain present in list").toContain(seed.manual_queue.primary_domain);
 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
-  await expect(page.getByTestId(`manual-item-${candidate.note_id}`)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId(`manual-item-${seed.manual_queue.primary_id}`)).toBeVisible({ timeout: 15000 });
 
-  await page.getByTestId(`manual-resolve-${candidate.note_id}`).click();
+  await page.getByTestId(`manual-resolve-${seed.manual_queue.primary_id}`).click();
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
-  await expect(page.getByTestId("resolve-domain-select")).toHaveValue(candidate.primary_domain);
+  await expect(page.getByTestId("resolve-domain-select")).toHaveValue(seed.manual_queue.primary_domain);
 });
 
 test("Bulk ignore uses single request", async ({ page, request }) => {
@@ -124,7 +114,8 @@ test("Bulk ignore uses single request", async ({ page, request }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "manual-bulk-ignore" });
+  const seed = await devSeedE2E(request, token, "manual-bulk-ignore");
+  expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(2);
 
   let bulkCount = 0;
   let singleCount = 0;
@@ -137,12 +128,9 @@ test("Bulk ignore uses single request", async ({ page, request }) => {
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
-  const items = page.locator('[data-testid^="manual-item-"]');
-  const count = await items.count();
-  test.skip(count < 2, "Need at least 2 items");
-
-  const firstId = (await items.nth(0).getAttribute("data-testid"))!.replace("manual-item-", "");
-  const secondId = (await items.nth(1).getAttribute("data-testid"))!.replace("manual-item-", "");
+  const [firstId, secondId] = seed.manual_queue.ids;
+  await expect(page.getByTestId(`manual-item-${firstId}`)).toBeVisible();
+  await expect(page.getByTestId(`manual-item-${secondId}`)).toBeVisible();
 
   await page.getByTestId(`manual-item-checkbox-${firstId}`).check();
   await page.getByTestId(`manual-item-checkbox-${secondId}`).check();

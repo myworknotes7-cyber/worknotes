@@ -1,83 +1,80 @@
-# WorkNotes — Telegram Mini App MVP (mobile-first)
+# WorkNotes Global E2E Runner (Windows)
 
-В этом ZIP уже есть:
-- Авторазбор по правилам (Видео/Аудио/Фото/Документы/Ссылки на файлы)
-- “Инбокс = заметки без тегов”
-- Ручной разбор по одной заметке (Тег / Pin / Архив / Удалить / Далее)
-- Категории на Home (Инбокс + системные “папки”)
-- Экран категории (список заметок)
-- “Undo” для основных действий (тег/архив/удалить)
-- Доменные правила (auto/suggest/manual) + “доменные папки” на Home
+Этот архив содержит готовые PowerShell-скрипты, которые заменяют “one-liner” и устраняют проблемы:
+- кавычечный ад и обрезания команд
+- “тишина” и непонятно, где застряло
+- ручные проверки readiness
+- некорректные остановки процессов
+- нестабильность запуска E2E
 
-Стек:
-- Frontend: React + Vite (Telegram Mini App)
-- Backend: FastAPI + SQLAlchemy async
-- Bot: aiogram
-- DB: Postgres
+## Куда положить файлы
+1) В корень репозитория WorkNotes создать папку `scripts/` (если её нет).
+2) Положить туда файлы:
+- `scripts/e2e-run.ps1`
+- `scripts/e2e-stop.ps1`
 
-## Локальный запуск
-1) Скопируйте `.env.example` в `.env` и заполните BOT_TOKEN:
-```bash
-cp .env.example .env
+Скрипты рассчитаны на структуру:
+- `<repo>/backend`
+- `<repo>/frontend`
+
+## Быстрый запуск (рекомендуется)
+Из корня репозитория:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File scripts\e2e-run.ps1
 ```
 
-2) Запуск:
-```bash
-docker compose up --build
+Что сделает скрипт:
+1) (опционально) `npm ci`/`npm install` во frontend
+2) `npx playwright --version` + `npx playwright install`
+3) освобождение портов 8000/5173
+4) старт backend + frontend
+5) ожидание readiness:
+   - http://127.0.0.1:8000/api/health
+   - http://127.0.0.1:5173/
+6) запуск наборов:
+   - smoke (обязательно)
+   - regression
+   - perf
+7) печать exit-кодов
+8) teardown (гасит процессы) — если не указан `-KeepRunning`
+
+## Параметры
+- Запуск только smoke:
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File scripts\e2e-run.ps1 -Suites smoke
 ```
 
-3) Откройте:
-- Frontend: http://localhost:5173
-- Backend Swagger: http://localhost:8000/docs
+- Smoke + regression:
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File scripts\e2e-run.ps1 -Suites smoke,regression
+```
 
-4) В Telegram:
-- /start → кнопка “Открыть приложение”
-- пересылайте сообщения в бота → заметки попадут в БД
+- Не ставить зависимости и браузеры (если уже поставлены):
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File scripts\e2e-run.ps1 -SkipInstall
+```
 
-## Важно про файлы
-Мы не храним файлы. Храним `file_id`/текст, а файлы физически остаются в Telegram.
+- Оставить backend/frontend запущенными после тестов:
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File scripts\e2e-run.ps1 -KeepRunning
+```
 
-## Деплой
-Frontend: GitHub Pages (workflow `.github/workflows/frontend-pages.yml`).
+- Остановить запущенные процессы:
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File scripts\e2e-stop.ps1
+```
 
-Backend/Bot/DB: дешёвый VPS (Docker Compose), workflow-шаблон `.github/workflows/backend-deploy.yml`.
+## Где смотреть логи
+Скрипт пишет состояние и логи в:
+- `.dev\e2e-pids.json` — PID процессов и пути к логам
+- `.dev\logs\backend-*.log`
+- `.dev\logs\frontend-*.log`
 
+Если readiness не проходит — открывай `.dev\logs\*-err.log`.
 
-## Подписка Pro через Tribute (рекомендуется для RU аудитории)
-В этом MVP Pro управляет доступом к “правилам доменов” и может использоваться для монетизации.
+## Важное
+1) Если в `frontend/package.json` скрипты используют `playwright ...` напрямую, лучше заменить на `npx playwright ...` для стабильности.
+2) Если smoke падает — скрипт по умолчанию останавливает дальнейшие наборы (экономит время).
 
-Как это устроено:
-- Пользователь нажимает “Получить Pro” → открывается Tribute checkout (в Telegram или в вебе).
-- После оплаты Tribute отправляет webhook на ваш backend.
-- Backend активирует Pro для пользователя, используя Telegram ID из webhook-пэйлоада.
-
-### Настройка Tribute
-1) В Tribute Creator Dashboard:
-- Settings → API Keys → создайте API key
-- Settings → Webhooks → укажите URL:  
-  `https://<ваш-api-домен>/api/webhooks/tribute`
-
-2) Создайте Digital Product “WorkNotes Pro” (например 31 день) и возьмите его ID.
-
-3) В `.env` на backend добавьте:
-- `TRIBUTE_API_KEY=...`
-- `TRIBUTE_PRO_PRODUCT_ID=12345`
-- `TRIBUTE_PRO_DAYS=31`
-
-4) Проверка локально:
-- Поднимите backend публично через tunnel (например, ngrok) и пропишите webhook URL в Tribute.
-
-### Примечания
-- Для webhooks обязателен HTTPS и публичный доступ к backend.
-- Подпись webhook проверяется по `trbt-signature` (HMAC-SHA256 от тела запроса).
-
-
-## Прод деплой (дёшево): SQLite + Docker + Docker Hub
-
-- Данные хранятся в SQLite файле внутри Docker volume `worknotes_data`.
-- Для деплоя собираем и пушим backend-образ в Docker Hub (workflow `dockerhub-backend.yml`).
-- На сервере используем `docker-compose.prod.yml` и `docker compose pull && up -d`.
-
-## Dev seed (DEV mode)
-- POST `/api/dev/token` -> returns dev access token
-- POST `/api/dev/seed?reset=1` (requires Authorization: Bearer <token>)
+NOTE (2026-01-22): Use Node.js LTS 22.x (preferred) or 20.x. Node 24+ is not supported due to Rollup native module errors (@rollup/rollup-win32-x64-msvc).

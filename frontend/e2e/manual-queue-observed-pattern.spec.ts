@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { devSeedE2E } from "./helpers/dev-seed";
 
 const backendBase =
   process.env.E2E_BACKEND_URL ||
@@ -20,10 +21,8 @@ async function authAndSeed(request, page) {
   const tokenJson = await tokenResp.json();
   const token = tokenJson.access_token as string;
 
-  const seedResp = await request.post(backendUrl("/api/dev/seed?reset=1"), {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(seedResp.ok()).toBeTruthy();
+  const seed = await devSeedE2E(request, token, "observed-pattern");
+  expect(seed.observed_pdf.ids.length).toBeGreaterThanOrEqual(5);
 
   await page.addInitScript(
     ({ token }) => {
@@ -31,17 +30,12 @@ async function authAndSeed(request, page) {
     },
     { token }
   );
+  return seed;
 }
 
 function parseCount(text: string): number {
   const match = text.match(/(\d+)/);
   return match ? Number(match[1]) : 0;
-}
-
-function extractNoteId(testId: string | null): number {
-  const match = testId?.match(/manual-item-(\d+)/);
-  if (!match) throw new Error(`Unexpected test id: ${testId}`);
-  return Number(match[1]);
 }
 
 async function dismissRuleSuggestion(page) {
@@ -58,17 +52,14 @@ async function selectResolveDomain(page, preferred: string) {
   const options = await select.locator("option").evaluateAll((nodes) =>
     nodes.map((node) => node.value).filter(Boolean)
   );
-  if (!options.length) {
-    test.skip(true, "No domain options available");
-    return "";
-  }
+  expect(options.length, "Need domain options available").toBeGreaterThan(0);
   const choice = options.includes(preferred) ? preferred : options[0];
   await select.selectOption(choice);
   return choice;
 }
 
 test("manual queue observed pattern flow", async ({ page, request }) => {
-  await authAndSeed(request, page);
+  const seed = await authAndSeed(request, page);
 
   await page.goto("/#/");
   const inboxTile = page.getByTestId("tile-inbox");
@@ -89,14 +80,15 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
   const manualItems = page.locator("[data-testid^='manual-item-']");
   await expect.poll(() => manualItems.count(), { timeout: 15000 }).toBeGreaterThan(4);
 
-  const pdfItems = manualItems.filter({ hasText: ".pdf" });
-  await expect.poll(() => pdfItems.count(), { timeout: 15000 }).toBeGreaterThan(4);
+  const pdfIds = seed.observed_pdf.ids.slice(0, 5);
+  for (const id of pdfIds) {
+    await expect(page.getByTestId(`manual-item-${id}`)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId(`inbox-label-${id}`)).toContainText(".pdf");
+  }
 
-  for (let i = 0; i < 5; i += 1) {
+  for (const id of pdfIds) {
     await dismissRuleSuggestion(page);
-    const item = pdfItems.nth(0);
-    const testId = await item.getAttribute("data-testid");
-    const noteId = extractNoteId(testId);
+    const noteId = id;
 
     await page.getByTestId(`manual-item-checkbox-${noteId}`).check();
     await expect(page.getByTestId("selection-toolbar")).toBeVisible();
@@ -104,15 +96,21 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
     await page.getByTestId("selection-resolve").click();
     await expect(page.getByTestId("resolve-modal")).toBeVisible();
     await selectResolveDomain(page, "backend.local");
+    await expect
+      .poll(async () => page.getByTestId("resolve-domain-select").inputValue(), {
+        timeout: 15000,
+      })
+      .not.toBe("");
     const ruleSelect = page.getByTestId("resolve-rule-select");
     const ruleOptions = ruleSelect.locator("option");
-    if ((await ruleOptions.count()) > 1) {
-      const ruleValue = await ruleOptions.nth(1).getAttribute("value");
-      if (ruleValue) {
-        await ruleSelect.selectOption(ruleValue);
-      }
+    await expect.poll(async () => ruleOptions.count(), { timeout: 15000 }).toBeGreaterThan(0);
+    const values = await ruleOptions.evaluateAll((nodes) =>
+      nodes.map((n) => n.getAttribute("value")).filter(Boolean)
+    );
+    if (values.length > 0) {
+      await ruleSelect.selectOption(values[0] as string);
     }
-    await expect(page.getByTestId("resolve-apply-button")).toBeEnabled();
+    await expect(page.getByTestId("resolve-apply-button")).toBeEnabled({ timeout: 15000 });
     await page.getByTestId("resolve-apply-button").click();
     await expect(page.getByTestId("resolve-modal")).toBeHidden();
     await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
@@ -126,7 +124,9 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
   await page.getByTestId("observed-pattern-accept").click();
   await expect(banner).toBeHidden();
 
-  await expect(pdfItems).toHaveCount(0);
+  for (const id of pdfIds) {
+    await expect(page.getByTestId(`manual-item-${id}`)).toHaveCount(0);
+  }
 
   await page.goto("/#/");
   await expect.poll(async () => parseCount(await inboxTile.innerText()), { timeout: 15000 }).toBeGreaterThan(0);

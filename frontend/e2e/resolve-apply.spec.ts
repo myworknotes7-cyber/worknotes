@@ -81,7 +81,7 @@ function resolveChoice(item: PreviewItem) {
   };
 }
 
-test("resolve_apply updates manual list and undo restores item", async ({ page, request }) => {
+test("@smoke resolve_apply updates manual list and undo restores item", async ({ page, request }) => {
   const token = await authAndSeed(page, request);
   const headers = { Authorization: `Bearer ${token}` };
 

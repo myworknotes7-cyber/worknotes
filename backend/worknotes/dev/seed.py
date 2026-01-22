@@ -3,13 +3,22 @@ from __future__ import annotations
 from typing import Iterable
 
 from sqlalchemy import delete, func, select
+from datetime import datetime
 
 from worknotes.core.settings import settings
-from worknotes.db.models import DomainRule, Note, Tag, User
+from worknotes.db.models import DomainRule, Note, Tag, User, ObservedPattern, FileKindRule
 from worknotes.db.session import SessionLocal
 
 SEED_MARKER = "[seed]"
 NR_SEED_MARKER = "[nr-seed]"
+E2E_MARKER = "[E2E]"
+E2E_SEED_VERSION = "e2e-2026-01-22"
+
+E2E_DOMAINS = [
+    ("e2e-primary.example", "#e2e-primary"),
+    ("e2e-secondary.example", "#e2e-secondary"),
+    ("backend.local", "#backend"),
+]
 
 SEED_DOMAINS = [
     ("youtube.com", "suggest", "#video", True, True),
@@ -612,3 +621,100 @@ async def seed_user(user_id: int, reset: bool = False, dataset: str | None = Non
 
         totals = await _totals(s, user_id)
         return {"created": created, "updated": updated, "totals": totals}
+
+
+async def seed_e2e(user_id: int, reset: bool = True) -> dict:
+    if not settings.dev_mode:
+        raise RuntimeError("seed_e2e is DEV-only")
+
+    async with SessionLocal() as s:
+        res = await s.execute(select(User).where(User.id == user_id))
+        user = res.scalar_one()
+        if user.rules != RULES_PAYLOAD:
+            user.rules = RULES_PAYLOAD
+            await s.commit()
+
+        if reset:
+            await s.execute(delete(Note).where(Note.user_id == user_id, Note.text.ilike(f"%{E2E_MARKER}%")))
+            await s.execute(
+                delete(DomainRule).where(
+                    DomainRule.user_id == user_id,
+                    DomainRule.domain.in_([d for d, _ in E2E_DOMAINS]),
+                )
+            )
+            await s.execute(
+                delete(ObservedPattern).where(
+                    ObservedPattern.user_id == user_id,
+                    ObservedPattern.target_id.in_([d for d, _ in E2E_DOMAINS]),
+                )
+            )
+            await s.execute(
+                delete(FileKindRule).where(
+                    FileKindRule.user_id == user_id,
+                    FileKindRule.file_kind == ".pdf",
+                )
+            )
+            await s.commit()
+
+        for domain, tag_name in E2E_DOMAINS:
+            res = await s.execute(
+                select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.domain == domain)
+            )
+            if res.scalar_one_or_none():
+                continue
+            rule = DomainRule(
+                user_id=user_id,
+                domain=domain,
+                mode="manual",
+                tag_name=tag_name,
+                include_subdomains=True,
+                is_pinned=False,
+            )
+            s.add(rule)
+
+        sys_tags, _ = await _ensure_tags(s, user_id, ["#photo"])
+
+        mq_primary = await _create_note(
+            s,
+            user_id,
+            "link",
+            f"{E2E_MARKER} MQ_ITEM_1 https://e2e-primary.example/a https://e2e-secondary.example/b https://e2e-primary.example/c",
+        )
+        mq_secondary = await _create_note(
+            s,
+            user_id,
+            "text",
+            f"{E2E_MARKER} MQ_ITEM_2 simple note for manual queue",
+        )
+        await _create_note(
+            s,
+            user_id,
+            "photo",
+            f"{E2E_MARKER} PHOTO_1 seed",
+            tags=[sys_tags["#photo"]],
+        )
+
+        observed_pdf_ids: list[int] = []
+        for i in range(5):
+            note = await _create_note(
+                s,
+                user_id,
+                "link",
+                f"{E2E_MARKER} OBS_PDF_{i + 1} https://e2e-pdf.example/file{i + 1}.pdf",
+            )
+            observed_pdf_ids.append(int(note.id))
+
+        await s.commit()
+
+        return {
+            "manual_queue": {
+                "ids": [int(mq_primary.id), int(mq_secondary.id)],
+                "primary_domain": "e2e-primary.example",
+                "primary_id": int(mq_primary.id),
+            },
+            "observed_pdf": {"ids": observed_pdf_ids},
+            "meta": {
+                "seed_version": E2E_SEED_VERSION,
+                "created_at": datetime.utcnow().isoformat(),
+            },
+        }

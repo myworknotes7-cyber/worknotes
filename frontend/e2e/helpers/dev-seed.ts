@@ -62,3 +62,25 @@ export async function devSeed(
     `[${label}] dev/seed failed after ${attempts} attempts; status=${lastStatus} body=${lastBody}`
   );
 }
+
+type SeedE2EResponse = {
+  manual_queue: { ids: number[]; primary_domain: string; primary_id: number };
+  observed_pdf: { ids: number[] };
+  meta: { seed_version: string; created_at: string };
+};
+
+export async function devSeedE2E(
+  request: APIRequestContext,
+  token: string,
+  label = "seed-e2e"
+): Promise<SeedE2EResponse> {
+  const backendURL = (process.env.BACKEND_URL || "").replace(/\/$/, "");
+  const url = backendURL ? `${backendURL}/api/dev/seed_e2e` : "/api/dev/seed_e2e";
+  const resp = await request.post(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await resp.text();
+  console.log(`[${label}] dev/seed_e2e status=${resp.status()} body=${body}`);
+  expect(resp.ok(), `[${label}] dev/seed_e2e failed: ${body}`).toBeTruthy();
+  return JSON.parse(body) as SeedE2EResponse;
+}

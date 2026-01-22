@@ -21,7 +21,8 @@ from worknotes.schemas import (
     DomainRuleIn, DomainRuleOut,
     ObservedPatternTarget,
     ObservedPatternSuggestion,
-    PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
+    PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats,
+    SeedE2EResponse
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
 from worknotes.services.domain_service import (
@@ -44,7 +45,7 @@ from worknotes.services.observed_patterns_service import (
     dismiss_suggestion as dismiss_observed_suggestion,
     resolve_target_title,
 )
-from worknotes.dev.seed import seed_user
+from worknotes.dev.seed import seed_user, seed_e2e
 
 from worknotes.services.note_service import (
     inbox_count, get_next_inbox_note, recent_tags, list_tags,
@@ -156,6 +157,15 @@ async def dev_seed(
     ds = dataset.strip() or None
     stats = await seed_user(user_id, reset=reset, dataset=ds)
     return stats
+
+
+@app.post("/api/dev/seed_e2e", response_model=SeedE2EResponse)
+async def dev_seed_e2e(
+    user_id: int = Depends(current_user_id),
+):
+    if not settings.dev_mode:
+        raise HTTPException(status_code=404, detail="Not found")
+    return await seed_e2e(user_id, reset=True)
 
 
 
