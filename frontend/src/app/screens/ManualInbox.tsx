@@ -119,8 +119,18 @@ export default function ManualInbox({ token }: { token: string }) {
       }));
   }
 
+  function resolveChoiceForDomain(domainValue: string | null | undefined): ResolveChoice {
+    const base = { domain: "", ruleId: "", applySystemTags: true };
+    const domain = (domainValue ?? "").trim();
+    if (!domain || domainsStatus !== "ready") return base;
+    if (!domains.includes(domain)) return base;
+    const rules = rulesForDomain(domain);
+    const ruleId = rules.length === 1 && rules[0].rule_id != null ? String(rules[0].rule_id) : "";
+    return { domain, ruleId, applySystemTags: true };
+  }
+
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: true };
+    return resolveChoiceForDomain(item.primary_domain);
   }
 
   async function loadDomains() {
@@ -175,6 +185,12 @@ export default function ManualInbox({ token }: { token: string }) {
   const resolveRules = rulesForDomain(resolveChoice.domain);
   const resolveNoteId = resolveItem?.note_id ?? null;
   const resolvePreviewTitle = resolveNoteId ? `#${resolveNoteId}` : "";
+
+  useEffect(() => {
+    if (!resolveOpen || domainsStatus !== "ready") return;
+    if (resolveChoice.domain || !resolveItem) return;
+    setResolveChoice(defaultResolveChoice(resolveItem));
+  }, [resolveOpen, domainsStatus, resolveChoice.domain, resolveItem]);
 
   let resolveDisabledReason: string | null = null;
   if (resolveOpen && resolveItem) {

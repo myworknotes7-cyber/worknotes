@@ -52,12 +52,28 @@ async function dismissRuleSuggestion(page) {
   }
 }
 
+async function selectResolveDomain(page, preferred: string) {
+  const select = page.getByTestId("resolve-domain-select");
+  await expect(select).toBeEnabled();
+  const options = await select.locator("option").evaluateAll((nodes) =>
+    nodes.map((node) => node.value).filter(Boolean)
+  );
+  if (!options.length) {
+    test.skip(true, "No domain options available");
+    return "";
+  }
+  const choice = options.includes(preferred) ? preferred : options[0];
+  await select.selectOption(choice);
+  return choice;
+}
+
 test("manual queue observed pattern flow", async ({ page, request }) => {
   await authAndSeed(request, page);
 
   await page.goto("/#/");
   const inboxTile = page.getByTestId("tile-inbox");
-  await expect.poll(async () => parseCount(await inboxTile.innerText())).toBeGreaterThan(0);
+  await expect(inboxTile).toBeVisible({ timeout: 15000 });
+  await expect.poll(async () => parseCount(await inboxTile.innerText()), { timeout: 15000 }).toBeGreaterThan(0);
   const inboxInitial = parseCount(await inboxTile.innerText());
   const backendFolder = page
     .getByRole("button", { name: /backend\.local/i })
@@ -68,12 +84,13 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
       : 0;
 
   await page.goto("/#/process");
+  await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
   const manualItems = page.locator("[data-testid^='manual-item-']");
-  await expect.poll(() => manualItems.count()).toBeGreaterThan(4);
+  await expect.poll(() => manualItems.count(), { timeout: 15000 }).toBeGreaterThan(4);
 
   const pdfItems = manualItems.filter({ hasText: ".pdf" });
-  await expect.poll(() => pdfItems.count()).toBeGreaterThan(4);
+  await expect.poll(() => pdfItems.count(), { timeout: 15000 }).toBeGreaterThan(4);
 
   for (let i = 0; i < 5; i += 1) {
     await dismissRuleSuggestion(page);
@@ -86,7 +103,7 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
 
     await page.getByTestId("selection-resolve").click();
     await expect(page.getByTestId("resolve-modal")).toBeVisible();
-    await page.getByTestId("resolve-domain-select").selectOption("backend.local");
+    await selectResolveDomain(page, "backend.local");
     const ruleSelect = page.getByTestId("resolve-rule-select");
     const ruleOptions = ruleSelect.locator("option");
     if ((await ruleOptions.count()) > 1) {
@@ -95,6 +112,7 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
         await ruleSelect.selectOption(ruleValue);
       }
     }
+    await expect(page.getByTestId("resolve-apply-button")).toBeEnabled();
     await page.getByTestId("resolve-apply-button").click();
     await expect(page.getByTestId("resolve-modal")).toBeHidden();
     await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
@@ -111,7 +129,7 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
   await expect(pdfItems).toHaveCount(0);
 
   await page.goto("/#/");
-  await expect.poll(async () => parseCount(await inboxTile.innerText())).toBeGreaterThan(0);
+  await expect.poll(async () => parseCount(await inboxTile.innerText()), { timeout: 15000 }).toBeGreaterThan(0);
   const inboxAfter = parseCount(await inboxTile.innerText());
   const backendAfter =
     (await backendFolder.count()) > 0

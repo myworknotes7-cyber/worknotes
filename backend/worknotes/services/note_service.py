@@ -733,3 +733,36 @@ async def bulk_add_tag(user_id: int, note_ids: list[int], tag_name: str) -> int:
                 updated += 1
         await s.commit()
         return updated
+
+
+async def bulk_remove_tag(user_id: int, note_ids: list[int], tag_name: str) -> int:
+    name = (tag_name or "").strip()
+    if not name:
+        raise ValueError("empty tag")
+    if not name.startswith("#"):
+        name = "#" + name
+
+    ids = [int(x) for x in note_ids if int(x) > 0]
+    ids = list(dict.fromkeys(ids))
+    if not ids:
+        return 0
+
+    async with SessionLocal() as s:
+        tag_res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == name))
+        tag = tag_res.scalar_one_or_none()
+        if not tag:
+            return 0
+
+        res = await s.execute(
+            select(Note)
+            .where(Note.user_id == user_id, Note.id.in_(ids))
+            .options(selectinload(Note.tags))
+        )
+        notes = list(res.scalars().all())
+        updated = 0
+        for n in notes:
+            if any(t.id == tag.id for t in n.tags):
+                n.tags = [t for t in n.tags if t.id != tag.id]
+                updated += 1
+        await s.commit()
+        return updated

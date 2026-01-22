@@ -14,7 +14,7 @@ from worknotes.schemas import (
     NoteOut,
     TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse, DeleteAllResponse,
     UserRules, AutoSortStats, AutoSortPreviewBody, AutoSortPreviewResponse, AutoSortApplyBody, AutoSortApplyResponse,
-    AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody,
+    AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody, AutoSortIgnoreBulkBody,
     AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
     BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
     DomainRuleIn, DomainRuleOut,
@@ -51,7 +51,7 @@ from worknotes.services.note_service import (
     replace_note_tags,
     toggle_pin, archive_note, unarchive_note, delete_note, restore_note, purge_deleted,
     note_to_out, delete_all_user_data,
-    boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, list_notes_filtered
+    boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, bulk_remove_tag, list_notes_filtered
 )
 
 from worknotes.db.models import Note, Tag
@@ -492,6 +492,21 @@ async def api_inbox_auto_sort_ignore(
             await add_tag_to_note(user_id, body.note_id, "autosort_ignored")
         else:
             await remove_tag_from_note(user_id, body.note_id, "autosort_ignored")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return OkResponse(ok=True)
+
+
+@app.post("/api/inbox/auto_sort/ignore_bulk", response_model=OkResponse)
+async def api_inbox_auto_sort_ignore_bulk(
+    body: AutoSortIgnoreBulkBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        if body.ignored:
+            await bulk_add_tag(user_id, body.note_ids, "autosort_ignored")
+        else:
+            await bulk_remove_tag(user_id, body.note_ids, "autosort_ignored")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return OkResponse(ok=True)

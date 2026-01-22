@@ -89,6 +89,10 @@ export type AutoSortIgnoreBody = {
 export type AutoSortIgnoreResponse = {
   ok?: boolean;
 };
+export type AutoSortIgnoreBulkBody = {
+  note_ids: number[];
+  ignored: boolean;
+};
 
 export async function inboxNext(token: string, excludeIds: number[]) {
   const qs = excludeIds.length ? `?exclude=${excludeIds.join(",")}` : "";
@@ -144,6 +148,16 @@ export async function undoAutoSort(token: string, runId: string) {
 export async function ignoreAutoSort(token: string, body: AutoSortIgnoreBody) {
   const res = await http<AutoSortIgnoreResponse>(
     `/api/inbox/auto_sort/ignore`,
+    { method: "POST", body: JSON.stringify(body) },
+    token
+  );
+  await refreshSummary(token);
+  return res;
+}
+
+export async function ignoreAutoSortBulk(token: string, body: AutoSortIgnoreBulkBody) {
+  const res = await http<AutoSortIgnoreResponse>(
+    `/api/inbox/auto_sort/ignore_bulk`,
     { method: "POST", body: JSON.stringify(body) },
     token
   );

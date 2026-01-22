@@ -198,6 +198,11 @@ class AutoSortIgnoreBody(BaseModel):
     ignored: bool = True
 
 
+class AutoSortIgnoreBulkBody(BaseModel):
+    note_ids: list[int]
+    ignored: bool = True
+
+
 class AutoSortQuickApplyResponse(AutoSortStats):
     run_id: Optional[str] = None
     applied_count: int = 0
