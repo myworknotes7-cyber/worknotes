@@ -23,6 +23,20 @@ NR_SEED_DOMAINS = [
 ]
 
 USER_TAGS = ["#work", "#idea", "#todo", "#read", "#code"]
+LARGE_USER_TAGS = [
+    "#work",
+    "#idea",
+    "#todo",
+    "#read",
+    "#code",
+    "#devops",
+    "#design",
+    "#bug",
+    "#mvp",
+    "#plan",
+    "#docs",
+    "#research",
+]
 SYSTEM_TAGS = ["#video", "#audio", "#photo", "#doc", "#linkfile"]
 
 RULES_PAYLOAD = {
@@ -69,6 +83,7 @@ async def _create_note(
     status: str = "active",
     tags: list[Tag] | None = None,
     mark_seed: bool = True,
+    is_pinned: bool = False,
 ) -> Note:
     """
     IMPORTANT (Async SQLAlchemy):
@@ -81,6 +96,7 @@ async def _create_note(
         type=note_type,
         text=_seed_text(text) if mark_seed else text,
         status=status,
+        is_pinned=is_pinned,
     )
 
     # Assign relationship collection upfront (no lazy-load on a new Note)
@@ -195,6 +211,208 @@ async def seed_needs_review(user_id: int, reset: bool = False) -> dict:
         return {"created": created, "updated": updated, "totals": totals}
 
 
+async def seed_large(user_id: int, reset: bool = False) -> dict:
+    if not settings.dev_mode:
+        raise RuntimeError("seed_user is DEV-only")
+
+    created = {
+        "video": 0,
+        "audio": 0,
+        "photo": 0,
+        "doc": 0,
+        "linkfile": 0,
+        "inbox_manual": 0,
+        "inbox_autosort": 0,
+        "archived": 0,
+        "deleted": 0,
+        "user_tags": 0,
+        "domain_rules": 0,
+    }
+    updated = {"rules": False}
+
+    async with SessionLocal() as s:
+        res = await s.execute(select(User).where(User.id == user_id))
+        user = res.scalar_one()
+
+        # Ensure rules are set (used by autosort logic)
+        if user.rules != RULES_PAYLOAD:
+            user.rules = RULES_PAYLOAD
+            updated["rules"] = True
+            await s.commit()
+
+        # Idempotency check (skip if already seeded)
+        if not reset:
+            existing = int(
+                (
+                    await s.execute(
+                        select(func.count())
+                        .select_from(Note)
+                        .where(Note.user_id == user_id, Note.text.ilike(f"%{SEED_MARKER}%"))
+                    )
+                ).scalar_one()
+            )
+            if existing > 0:
+                totals = await _totals(s, user_id)
+                return {"created": created, "updated": updated, "totals": totals}
+
+        # Reset: remove only seed data for this user
+        if reset:
+            await s.execute(delete(Note).where(Note.user_id == user_id, Note.text.ilike(f"%{SEED_MARKER}%")))
+            await s.execute(
+                delete(DomainRule).where(
+                    DomainRule.user_id == user_id,
+                    DomainRule.domain.in_([d for d, *_ in SEED_DOMAINS]),
+                )
+            )
+            await s.commit()
+
+        # Tags (system + user)
+        sys_tags, _ = await _ensure_tags(s, user_id, SYSTEM_TAGS)
+        user_tags, created_user_tags = await _ensure_tags(s, user_id, LARGE_USER_TAGS)
+        created["user_tags"] = created_user_tags
+
+        # Domain rules (suggest)
+        for domain, mode, tag_name, include_subdomains, is_pinned in SEED_DOMAINS:
+            res = await s.execute(select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.domain == domain))
+            if res.scalar_one_or_none():
+                continue
+            rule = DomainRule(
+                user_id=user_id,
+                domain=domain,
+                mode=mode,
+                tag_name=tag_name,
+                include_subdomains=include_subdomains,
+                is_pinned=is_pinned,
+            )
+            s.add(rule)
+            created["domain_rules"] += 1
+
+        # A) Tagged active notes (system boxes)
+        for i in range(12):
+            await _create_note(
+                s,
+                user_id,
+                "video",
+                f"Video seed {i + 1}",
+                tags=[sys_tags["#video"]],
+                is_pinned=(i < 2),
+            )
+        created["video"] = 12
+
+        for i in range(12):
+            ntype = "audio" if i < 8 else "voice"
+            await _create_note(
+                s,
+                user_id,
+                ntype,
+                f"Audio seed {i + 1}",
+                tags=[sys_tags["#audio"]],
+                is_pinned=(i == 0),
+            )
+        created["audio"] = 12
+
+        for i in range(12):
+            await _create_note(s, user_id, "photo", f"Photo seed {i + 1}", tags=[sys_tags["#photo"]])
+        created["photo"] = 12
+
+        for i in range(12):
+            await _create_note(s, user_id, "document", f"Doc seed {i + 1}", tags=[sys_tags["#doc"]])
+        created["doc"] = 12
+
+        for i in range(12):
+            await _create_note(
+                s,
+                user_id,
+                "link",
+                f"https://files.example.com/seed/{i + 1}.pdf",
+                tags=[sys_tags["#linkfile"]],
+            )
+        created["linkfile"] = 12
+
+        # B) Manual inbox (untagged, no URL)
+        base_texts = [
+            "Daily log: review backlog and prioritize tasks.",
+            "Meeting notes: sync with design and product.",
+            "Idea: build weekly review template for planning.",
+            "Checklist:\n- build\n- test\n- deploy\n- verify",
+            "Draft: onboarding steps for new users.",
+            "Notes on UX improvements from last sprint.",
+            "Action items: finalize copy, update layout, ship.",
+            "Thoughts: reduce friction in tag assignment flow.",
+            "Reminder: update analytics dashboard for MVP.",
+            "Retro: focus on reliability and speed.",
+        ]
+        manual_count = 0
+        for txt in base_texts:
+            await _create_note(s, user_id, "text", txt)
+            manual_count += 1
+        for i in range(60):
+            await _create_note(s, user_id, "text", f"Manual inbox note {i + 1}")
+            manual_count += 1
+        created["inbox_manual"] = manual_count
+
+        # C) Inbox with URLs for autosort preview
+        domains = [
+            "youtube.com",
+            "docs.google.com",
+            "github.com",
+            "arxiv.org",
+            "news.ycombinator.com",
+            "medium.com",
+            "backend.local",
+            "example.com",
+            "cdn.example.net",
+            "files.example.com",
+            "media.example.org",
+            "podcasts.example.com",
+        ]
+        autosort_count = 0
+        for domain in domains:
+            for i in range(18):
+                await _create_note(
+                    s,
+                    user_id,
+                    "link",
+                    f"https://{domain}/seed/{i + 1}",
+                )
+                autosort_count += 1
+
+        # Needs-review conflicts: multiple domains in one note
+        conflict_pairs = [
+            ("youtube.com", "docs.google.com"),
+            ("github.com", "arxiv.org"),
+            ("news.ycombinator.com", "medium.com"),
+        ]
+        for idx, (domain_a, domain_b) in enumerate(conflict_pairs, start=1):
+            await _create_note(
+                s,
+                user_id,
+                "link",
+                f"https://{domain_a}/conflict/{idx} https://{domain_b}/conflict/{idx}",
+            )
+            autosort_count += 1
+
+        created["inbox_autosort"] = autosort_count
+
+        # D) Archived / deleted
+        for i in range(8):
+            tags = [user_tags["#work"]] if i == 0 else None
+            await _create_note(s, user_id, "text", f"Archived note {i + 1}", status="archived", tags=tags)
+        for i in range(6):
+            await _create_note(s, user_id, "photo", f"Archived photo {i + 1}", status="archived")
+        created["archived"] = 14
+
+        for i in range(5):
+            tags = [user_tags["#read"]] if i == 2 else None
+            await _create_note(s, user_id, "text", f"Deleted note {i + 1}", status="deleted", tags=tags)
+        created["deleted"] = 5
+
+        await s.commit()
+
+        totals = await _totals(s, user_id)
+        return {"created": created, "updated": updated, "totals": totals}
+
+
 async def seed_user(user_id: int, reset: bool = False, dataset: str | None = None) -> dict:
     if not settings.dev_mode:
         raise RuntimeError("seed_user is DEV-only")
@@ -203,6 +421,8 @@ async def seed_user(user_id: int, reset: bool = False, dataset: str | None = Non
         key = str(dataset).strip().upper()
         if key.startswith("NR"):
             return await seed_needs_review(user_id, reset=reset)
+        if key in {"LARGE", "BIG", "FULL"}:
+            return await seed_large(user_id, reset=reset)
 
     created = {
         "video": 0,

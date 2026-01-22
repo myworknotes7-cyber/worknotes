@@ -20,6 +20,7 @@ async def test_ignore_bulk_adds_and_removes_tag(async_client):
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
+    assert resp.json().get("updated_count") == len(ids)
 
     for note_id in ids:
         note = await async_client.get(f"/api/notes/{note_id}", headers=headers)
@@ -32,6 +33,7 @@ async def test_ignore_bulk_adds_and_removes_tag(async_client):
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
+    assert resp.json().get("updated_count") == len(ids)
 
     for note_id in ids:
         note = await async_client.get(f"/api/notes/{note_id}", headers=headers)

@@ -1,4 +1,4 @@
-﻿import re
+import re
 from datetime import date, datetime, time, timedelta
 from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column
 from sqlalchemy.orm import selectinload
@@ -82,11 +82,27 @@ def _url_endswith(text: str | None, exts: list[str]) -> bool:
     return any(url_l.endswith("." + e.lower().lstrip(".")) for e in exts)
 
 async def _get_or_create_tag(s, user_id: int, name: str) -> Tag:
-    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == name))
+    norm = (name or "").strip()
+    if not norm:
+        raise ValueError("empty tag")
+    if not norm.startswith("#"):
+        norm = "#" + norm
+    if len(norm) > 32:
+        raise ValueError("tag too long")
+
+    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == norm))
     tag = res.scalar_one_or_none()
     if tag:
         return tag
-    tag = Tag(user_id=user_id, name=name)
+
+    res = await s.execute(
+        select(Tag).where(Tag.user_id == user_id, func.lower(Tag.name) == norm.lower())
+    )
+    tag = res.scalar_one_or_none()
+    if tag:
+        return tag
+
+    tag = Tag(user_id=user_id, name=norm)
     s.add(tag)
     await s.flush()
     return tag

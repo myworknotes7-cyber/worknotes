@@ -44,14 +44,15 @@ test("Resolve single -> Unsorted -> item removed", async ({ page, request }) => 
   const itemId = idAttr?.replace("manual-item-", "") || "unknown";
 
   await page.getByTestId(`manual-item-checkbox-${itemId}`).check();
-  await page.getByTestId("manual-actions-resolve").click();
+  await page.getByTestId("selection-resolve").click();
 
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
   const applyToggle = page.getByTestId("resolve-apply-system-tags");
   await expect(applyToggle).toBeVisible();
   await expect(applyToggle).toBeChecked();
-  await applyToggle.uncheck();
+  await applyToggle.setChecked(false);
+  await expect(applyToggle).not.toBeChecked();
 
   const domainSelect = page.getByTestId("resolve-domain-select");
   await expect(domainSelect).toBeEnabled();
@@ -100,7 +101,7 @@ test("Bulk resolve -> Unsorted removes all selected", async ({ page, request }) 
   await page.getByTestId(`manual-item-checkbox-${id1}`).check();
   await page.getByTestId(`manual-item-checkbox-${id2}`).check();
 
-  await page.getByTestId("manual-actions-resolve").click();
+  await page.getByTestId("selection-resolve").click();
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
   const ruleSelect = page.getByTestId("resolve-rule-select");
@@ -138,7 +139,7 @@ test("Resolve domain list hides conflict-*", async ({ page, request }) => {
   const id = (await firstItem.getAttribute("data-testid"))!.replace("manual-item-", "");
 
   await page.getByTestId(`manual-item-checkbox-${id}`).check();
-  await page.getByTestId("manual-actions-resolve").click();
+  await page.getByTestId("selection-resolve").click();
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
   const domainSelect = page.getByTestId("resolve-domain-select");

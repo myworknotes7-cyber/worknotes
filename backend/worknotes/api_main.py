@@ -16,6 +16,7 @@ from worknotes.schemas import (
     UserRules, AutoSortStats, AutoSortPreviewBody, AutoSortPreviewResponse, AutoSortApplyBody, AutoSortApplyResponse,
     AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody, AutoSortIgnoreBulkBody,
     AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
+    AutoSortIgnoreBulkResponse,
     BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
     DomainRuleIn, DomainRuleOut,
     ObservedPatternTarget,
@@ -497,19 +498,19 @@ async def api_inbox_auto_sort_ignore(
     return OkResponse(ok=True)
 
 
-@app.post("/api/inbox/auto_sort/ignore_bulk", response_model=OkResponse)
+@app.post("/api/inbox/auto_sort/ignore_bulk", response_model=AutoSortIgnoreBulkResponse)
 async def api_inbox_auto_sort_ignore_bulk(
     body: AutoSortIgnoreBulkBody,
     user_id: int = Depends(current_user_id),
 ):
     try:
         if body.ignored:
-            await bulk_add_tag(user_id, body.note_ids, "autosort_ignored")
+            updated = await bulk_add_tag(user_id, body.note_ids, "autosort_ignored")
         else:
-            await bulk_remove_tag(user_id, body.note_ids, "autosort_ignored")
+            updated = await bulk_remove_tag(user_id, body.note_ids, "autosort_ignored")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return OkResponse(ok=True)
+    return AutoSortIgnoreBulkResponse(ok=True, updated_count=int(updated or 0))
 
 
 @app.post("/api/inbox/auto_sort", response_model=AutoSortQuickApplyResponse)

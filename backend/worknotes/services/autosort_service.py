@@ -4,7 +4,7 @@ import uuid
 from collections import defaultdict
 from typing import Iterable, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 
 from worknotes.db.models import AutoSortPlan, AutoSortRun, DomainRule, Note, Tag
@@ -123,11 +123,23 @@ async def create_autosort_plan(
 
 
 async def _get_or_create_tag(s, user_id: int, name: str) -> Tag:
-    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == name))
+    norm = _normalize_tag(name)
+    if not norm:
+        raise ValueError("empty tag")
+
+    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == norm))
     tag = res.scalar_one_or_none()
     if tag:
         return tag
-    tag = Tag(user_id=user_id, name=name)
+
+    res = await s.execute(
+        select(Tag).where(Tag.user_id == user_id, func.lower(Tag.name) == norm.lower())
+    )
+    tag = res.scalar_one_or_none()
+    if tag:
+        return tag
+
+    tag = Tag(user_id=user_id, name=norm)
     s.add(tag)
     await s.flush()
     return tag

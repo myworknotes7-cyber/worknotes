@@ -203,6 +203,11 @@ class AutoSortIgnoreBulkBody(BaseModel):
     ignored: bool = True
 
 
+class AutoSortIgnoreBulkResponse(BaseModel):
+    ok: bool = True
+    updated_count: int
+
+
 class AutoSortQuickApplyResponse(AutoSortStats):
     run_id: Optional[str] = None
     applied_count: int = 0
