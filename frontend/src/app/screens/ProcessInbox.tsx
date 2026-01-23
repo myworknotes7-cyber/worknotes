@@ -22,6 +22,7 @@ type PreviewItemRule = {
   rule_id?: number | null;
   name?: string | null;
   domain?: string | null;
+  mode?: "auto" | "suggest" | "manual" | null;
 };
 
 type PreviewItem = {
@@ -811,6 +812,7 @@ export default function ProcessInbox(props: { token: string }) {
         is_pinned: rule.is_pinned,
       });
       showToast(`Правило для ${rule.domain} включено в авторазбор.`);
+      await loadPreview();
     } catch (e: any) {
       showToast(formatErrorMessage(e, "Не удалось обновить правило"));
     } finally {
@@ -1638,6 +1640,9 @@ export default function ProcessInbox(props: { token: string }) {
                   const isActive = activeId === noteId;
                   const label = getNoteLabel({ ...item, ...(noteById.get(noteId) ?? {}), id: noteId });
                   const meta = noteMeta(noteById.get(noteId) ?? null);
+                  const ruleMode = item.matched_rule?.mode ?? null;
+                  const ruleModeLabel =
+                    ruleMode === "suggest" ? "suggest" : ruleMode === "manual" ? "manual" : null;
 
                   return (
                     <div
@@ -1670,6 +1675,11 @@ export default function ProcessInbox(props: { token: string }) {
                         </div>
                         {meta ? <div className="small muted" style={{ marginTop: 4 }}>{meta}</div> : null}
                         <div className="small" style={{ marginTop: 4, color: "#555" }}>Теги: {tags}</div>
+                        {ruleModeLabel ? (
+                          <div className="small muted" style={{ marginTop: 4 }}>
+                            Режим правила: {ruleModeLabel}
+                          </div>
+                        ) : null}
                         {url ? <div className="small" style={{ marginTop: 4, wordBreak: "break-all", color: "#555" }}>{url}</div> : null}
 
                         {item.needs_review ? (

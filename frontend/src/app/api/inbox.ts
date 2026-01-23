@@ -38,9 +38,15 @@ export type AutoSortPreviewResponse = {
       title?: string | null;
       match_domain?: string | null;
       tags?: string[];
+      mode?: "auto" | "suggest" | "manual" | null;
     }>;
     selected_rule_id?: string | number | null;
-    matched_rule?: { rule_id?: number | null; name?: string | null; domain?: string | null } | null;
+    matched_rule?: {
+      rule_id?: number | null;
+      name?: string | null;
+      domain?: string | null;
+      mode?: "auto" | "suggest" | "manual" | null;
+    } | null;
     tags_to_add?: string[];
     confidence?: number;
     conflict_reason?: "MULTI_DOMAIN" | "MULTI_RULE" | "CONFLICT_TAGS" | null;

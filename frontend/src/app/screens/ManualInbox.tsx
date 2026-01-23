@@ -12,6 +12,7 @@ type PreviewItemRule = {
   rule_id?: number | null;
   name?: string | null;
   domain?: string | null;
+  mode?: "auto" | "suggest" | "manual" | null;
 };
 
 type PreviewItem = {
@@ -348,6 +349,9 @@ export default function ManualInbox({ token }: { token: string }) {
                   const noteId = item.note_id ?? 0;
                   const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "-";
                   const url = item.detected_urls?.[0] ?? "";
+                  const ruleMode = item.matched_rule?.mode ?? null;
+                  const ruleModeLabel =
+                    ruleMode === "suggest" ? "suggest" : ruleMode === "manual" ? "manual" : null;
                   const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
                   const conflictReason = item.conflict_reason;
                   const explanations = item.explanations ?? [];
@@ -363,6 +367,11 @@ export default function ManualInbox({ token }: { token: string }) {
                           <b>#{noteId}</b> {item.primary_domain ? `· ${item.primary_domain}` : ""}
                         </div>
                         <div className="small muted" style={{ marginTop: 4 }}>Теги: {tags}</div>
+                        {ruleModeLabel ? (
+                          <div className="small muted" style={{ marginTop: 4 }}>
+                            Режим правила: {ruleModeLabel}
+                          </div>
+                        ) : null}
                         {url ? <div className="small muted" style={{ marginTop: 4, wordBreak: "break-all" }}>{url}</div> : null}
 
                         {item.needs_review ? (

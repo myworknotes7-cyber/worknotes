@@ -104,6 +104,7 @@ class AutoSortPlanItemRule(BaseModel):
     rule_id: Optional[int] = None
     name: Optional[str] = None
     domain: Optional[str] = None
+    mode: Optional[Literal["auto", "suggest", "manual"]] = None
 
 
 class AutoSortCandidateRule(BaseModel):
@@ -111,6 +112,7 @@ class AutoSortCandidateRule(BaseModel):
     title: Optional[str] = None
     match_domain: str
     tags: list[str] = Field(default_factory=list)
+    mode: Optional[Literal["auto", "suggest", "manual"]] = None
 
 
 class AutoSortPlanItem(BaseModel):

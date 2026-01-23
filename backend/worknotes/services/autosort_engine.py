@@ -248,6 +248,7 @@ def _candidate_rules(domain_rules: dict[str, object | None]) -> list[dict]:
                 "title": getattr(rule, "tag_name", None) or None,
                 "match_domain": domain,
                 "tags": tags,
+                "mode": getattr(rule, "mode", None),
             }
         )
     return out
@@ -357,6 +358,7 @@ def build_autosort_plan(
                         "rule_id": getattr(matched_rule, "id", None),
                         "name": getattr(matched_rule, "tag_name", None),
                         "domain": getattr(matched_rule, "domain", None),
+                        "mode": getattr(matched_rule, "mode", None),
                     }
                     if matched_rule
                     else None
