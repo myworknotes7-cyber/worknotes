@@ -5,6 +5,7 @@ import { getSummary, BoxesSummary } from "../api/boxes";
 import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
 import { useNavigate } from "react-router-dom";
 import ToastUndo from "../components/ToastUndo";
+import SettingsMenu from "../components/SettingsMenu";
 
 import { Input } from "../../ui/primitives";
 
@@ -152,19 +153,7 @@ export default function Home(props: { token: string }) {
   ];
 
   return (
-    <AppShell
-      title="WorkNotes"
-      right={
-        <button
-          aria-label="Settings"
-          onClick={() => nav("/settings")}
-          className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
-          data-testid="settings-open"
-        >
-          ⚙
-        </button>
-      }
-    >
+    <AppShell title="WorkNotes" right={<SettingsMenu />}>
       <div className="flex flex-col gap-6">
         {/* Global search */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -285,7 +274,7 @@ export default function Home(props: { token: string }) {
               </div>
             </div>
           ))}
-          <button className="text-left text-xs text-white/50 hover:text-white" onClick={() => nav("/box/inbox")}>
+          <button className="text-left text-xs text-white/50 hover:text-white" onClick={() => nav("/library")}>
             Показать всё →
           </button>
         </div>
@@ -294,25 +283,9 @@ export default function Home(props: { token: string }) {
           Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
         </div>
 
-        {/* Archive / Trash */}
-        <div className="flex flex-row gap-3">
-          <button
-            className="flex w-full flex-1 items-center justify-between rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:border-white/20 hover:text-white"
-            data-testid="tile-archived"
-            onClick={() => nav("/box/archived")}
-          >
-            <span>Архив</span>
-            <span className="text-xs text-white/50">{sum?.archived ?? 0}</span>
-          </button>
-          <button
-            className="flex w-full flex-1 items-center justify-between rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:border-white/20 hover:text-white"
-            data-testid="tile-deleted"
-            onClick={() => nav("/box/deleted")}
-          >
-            <span>Корзина</span>
-            <span className="text-xs text-white/50">{sum?.deleted ?? 0}</span>
-          </button>
-        </div>
+        <button className="wn-btn w-full" onClick={() => nav("/library")}>
+          Библиотека (Все заметки)
+        </button>
       </div>
 
       <ToastUndo

@@ -7,6 +7,7 @@ import Pro from "./screens/Pro";
 import Box from "./screens/Box";
 import TagBox from "./screens/TagBox";
 import AutoSort from "./screens/AutoSort";
+import Library from "./screens/Library";
 
 export default function App() {
   const { token, loading } = useAuth();
@@ -22,6 +23,7 @@ export default function App() {
       <Route path="/inbox/manual" element={<Navigate to="/process" replace />} />
       <Route path="/settings" element={<Settings token={token} />} />
       <Route path="/pro" element={<Pro token={token} />} />
+      <Route path="/library" element={<Library />} />
       <Route path="/box/:id" element={<Box token={token} />} />
       <Route path="/box/tag/:tag" element={<TagBox token={token} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
