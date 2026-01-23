@@ -93,7 +93,9 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
     await page.getByTestId(`manual-item-checkbox-${noteId}`).check();
     await expect(page.getByTestId("selection-toolbar")).toBeVisible();
 
-    await page.getByTestId("selection-resolve").click();
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByTestId("manual-focus")).toBeVisible();
+    await page.getByTestId("manual-focus-resolve").click();
     await expect(page.getByTestId("resolve-modal")).toBeVisible();
     await selectResolveDomain(page, "backend.local");
     await expect

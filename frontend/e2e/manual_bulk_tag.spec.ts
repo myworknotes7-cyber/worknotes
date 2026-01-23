@@ -49,7 +49,8 @@ test("manual bulk tag adds tag indicator", async ({ page, request }) => {
     await page.getByTestId(`manual-item-checkbox-${noteId}`).click();
   }
 
-  await page.getByTestId("selection-focus").click();
+  const firstSelectedId = (await items.first().getAttribute("data-testid"))!.replace("manual-item-", "");
+  await page.getByTestId(`manual-item-${firstSelectedId}`).click();
   await expect(page.getByTestId("focus-list")).toBeVisible();
   await page.getByTestId("manual-focus-bulk-tag").click();
   await expect(page.getByTestId("manual-tag-modal")).toBeVisible();

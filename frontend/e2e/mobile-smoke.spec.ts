@@ -49,7 +49,9 @@ test.describe("@mobile @smoke", () => {
     await page.getByTestId(`manual-item-checkbox-${id}`).check();
     await expect(page.getByTestId(`manual-item-checkbox-${id}`)).toBeChecked();
 
-    await page.getByTestId("selection-resolve").click();
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByTestId("manual-focus")).toBeVisible();
+    await page.getByTestId("manual-focus-resolve").click();
     await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
     const domainSelect = page.getByTestId("resolve-domain-select");

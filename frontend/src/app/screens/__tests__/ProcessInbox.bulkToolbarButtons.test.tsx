@@ -86,10 +86,8 @@ test("bulk toolbar shows all required actions", async () => {
   await user.click(await screen.findByTestId("manual-item-checkbox-501"));
 
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
-  expect(screen.getByTestId("selection-select-all")).toBeInTheDocument();
-  expect(screen.getByTestId("selection-clear")).toBeInTheDocument();
-  expect(screen.getByTestId("selection-hide")).toBeInTheDocument();
-  expect(screen.getByTestId("selection-focus")).toBeInTheDocument();
+  expect(screen.getByTestId("action-selectall")).toBeInTheDocument();
+  expect(screen.getByTestId("action-focus")).toBeInTheDocument();
   expect(screen.getByTestId("selection-ignore")).toBeInTheDocument();
   expect(screen.getByTestId("selection-archive")).toBeInTheDocument();
   expect(screen.getByTestId("selection-delete")).toBeInTheDocument();

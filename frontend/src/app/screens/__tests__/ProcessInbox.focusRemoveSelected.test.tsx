@@ -88,7 +88,7 @@ test("remove selected removes only checked focus items", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-1"));
   expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 6");
 
   await user.click(screen.getByTestId("focus-select-2"));

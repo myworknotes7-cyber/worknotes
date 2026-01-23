@@ -88,7 +88,7 @@ test("clear focus list also clears manual selection", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-11"));
   expect(await screen.findByTestId("manual-focus")).toBeInTheDocument();
 
   await user.click(screen.getByTestId("focus-clear-list"));

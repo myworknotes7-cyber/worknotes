@@ -92,7 +92,7 @@ test("file meta renders in inbox and focus views", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-701"));
   expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
 
   await user.click(screen.getByTestId("manual-focus-list-item-701"));

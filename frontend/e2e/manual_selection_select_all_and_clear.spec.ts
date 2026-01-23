@@ -44,10 +44,10 @@ test("manual selection select-all and clear", async ({ page, request }) => {
 
   await page.getByTestId(`manual-item-checkbox-${noteId}`).click();
 
-  await page.getByTestId("selection-select-all").click();
+  await page.getByTestId("action-selectall").click();
   const selectedCount = page.getByTestId("selection-count");
   await expect(selectedCount).toBeVisible();
 
-  await page.getByTestId("selection-clear").click();
+  await page.getByTestId("action-selectall").click();
   await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
 });

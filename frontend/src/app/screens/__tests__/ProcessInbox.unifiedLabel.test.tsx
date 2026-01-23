@@ -94,7 +94,7 @@ test("label matches across inbox, focus list, and focus subtitle", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-401"));
   expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
   expect(screen.getByTestId("focus-list-label-401")).toHaveTextContent("Unified preview text");
 

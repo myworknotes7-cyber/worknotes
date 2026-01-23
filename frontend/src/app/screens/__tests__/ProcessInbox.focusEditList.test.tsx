@@ -88,7 +88,7 @@ test("focus list remove updates count and rows", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-1"));
   expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 6");
 
   await user.click(screen.getByTestId("focus-remove-3"));
@@ -105,7 +105,7 @@ test("clear focus list closes focus modal", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-11"));
   expect(await screen.findByTestId("manual-focus")).toBeInTheDocument();
 
   await user.click(screen.getByTestId("focus-clear-list"));
@@ -121,7 +121,7 @@ test("remove current item in player advances focus", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-21"));
   expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
   expect(screen.getByTestId("focus-title")).toHaveTextContent("Фокус #21 (1/3)");
 
