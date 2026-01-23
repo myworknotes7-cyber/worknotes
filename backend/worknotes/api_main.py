@@ -43,6 +43,7 @@ from worknotes.services.observed_patterns_service import (
     get_suggestion as get_observed_suggestion,
     accept_suggestion as accept_observed_suggestion,
     dismiss_suggestion as dismiss_observed_suggestion,
+    suppress_suggestion as suppress_observed_suggestion,
     resolve_target_title,
 )
 from worknotes.dev.seed import seed_user, seed_e2e
@@ -208,6 +209,14 @@ async def api_observed_patterns_accept(pattern_id: int, user_id: int = Depends(c
 @app.post("/api/observed-patterns/{pattern_id}/dismiss", response_model=OkResponse)
 async def api_observed_patterns_dismiss(pattern_id: int, user_id: int = Depends(current_user_id)):
     await dismiss_observed_suggestion(user_id, pattern_id)
+    return OkResponse(ok=True)
+
+@app.post("/api/observed-patterns/{pattern_id}/ignore", response_model=OkResponse)
+async def api_observed_patterns_ignore(pattern_id: int, user_id: int = Depends(current_user_id)):
+    try:
+        await suppress_observed_suggestion(user_id, pattern_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Not found")
     return OkResponse(ok=True)
 
 @app.get("/api/me/subscription", response_model=SubscriptionOut)

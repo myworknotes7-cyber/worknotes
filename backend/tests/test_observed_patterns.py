@@ -8,6 +8,7 @@ from worknotes.services.observed_patterns_service import (
     THRESHOLD,
     accept_suggestion,
     dismiss_suggestion,
+    suppress_suggestion,
     get_suggestion,
     record_observed_pattern,
 )
@@ -80,7 +81,7 @@ async def test_accept_creates_rule_and_deletes_pattern(app):
 
 
 @pytest.mark.asyncio
-async def test_dismiss_deletes_pattern(app):
+async def test_dismiss_clears_suggestion_but_keeps_pattern(app):
     user = await get_or_create_user_by_tg(1004, "ru")
     for _ in range(THRESHOLD):
         await record_observed_pattern(
@@ -96,7 +97,38 @@ async def test_dismiss_deletes_pattern(app):
 
     async with SessionLocal() as s:
         res = await s.execute(select(ObservedPattern).where(ObservedPattern.id == suggestion.id))
+        row = res.scalar_one_or_none()
+        assert row is not None
+        assert row.suggested_at is None
+
+
+@pytest.mark.asyncio
+async def test_suppress_mutes_future_suggestions(app):
+    user = await get_or_create_user_by_tg(1006, "ru")
+    for _ in range(THRESHOLD):
+        await record_observed_pattern(
+            user.id,
+            file_kind=".pdf",
+            action="move_to_domain",
+            target_id="backend.local",
+        )
+    suggestion = await get_suggestion(user.id)
+    assert suggestion is not None
+
+    await suppress_suggestion(user.id, suggestion.id)
+
+    async with SessionLocal() as s:
+        res = await s.execute(select(ObservedPattern).where(ObservedPattern.id == suggestion.id))
         assert res.scalar_one_or_none() is None
+
+    for _ in range(THRESHOLD + 1):
+        await record_observed_pattern(
+            user.id,
+            file_kind=".pdf",
+            action="move_to_domain",
+            target_id="backend.local",
+        )
+    assert await get_suggestion(user.id) is None
 
 
 @pytest.mark.asyncio

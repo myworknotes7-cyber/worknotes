@@ -13,6 +13,7 @@ import {
   dismissObservedPattern,
   getObservedPatternSuggestion,
   ObservedPatternSuggestion,
+  ignoreObservedPattern,
 } from "../api/observedPatterns";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
@@ -853,6 +854,17 @@ export default function ProcessInbox(props: { token: string }) {
       setObservedBusy(false);
     }
   }
+
+  async function onIgnoreObserved() {
+    if (!props.token || !observedSuggestion || observedBusy) return;
+    setObservedBusy(true);
+    try {
+      await ignoreObservedPattern(props.token, observedSuggestion.id);
+      setObservedSuggestion(null);
+    } finally {
+      setObservedBusy(false);
+    }
+  }
   const focusTitle = useMemo(() => {
     if (!focusId) return "";
     const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : { id: focusId });
@@ -1430,6 +1442,14 @@ export default function ProcessInbox(props: { token: string }) {
                 disabled={observedBusy}
               >
                 Не сейчас
+              </Button>
+              <Button
+                data-testid="observed-pattern-ignore"
+                variant="ghost"
+                onClick={onIgnoreObserved}
+                disabled={observedBusy}
+              >
+                Не предлагать
               </Button>
             </div>
           </Card>

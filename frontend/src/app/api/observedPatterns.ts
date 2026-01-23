@@ -41,3 +41,14 @@ export async function dismissObservedPattern(
     token
   );
 }
+
+export async function ignoreObservedPattern(
+  token: string,
+  id: number
+): Promise<void> {
+  await http(
+    `/api/observed-patterns/${id}/ignore`,
+    { method: "POST" },
+    token
+  );
+}

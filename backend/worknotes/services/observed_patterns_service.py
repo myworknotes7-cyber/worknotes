@@ -7,6 +7,7 @@ from sqlalchemy import select, update, delete
 from worknotes.db.models import ObservedPattern, DomainRule
 from worknotes.db.session import SessionLocal
 from worknotes.services.file_kind_rule_service import create_rule, normalize_file_kind, find_rule
+from worknotes.services.user_service import get_user_rules, set_user_rules
 
 THRESHOLD = 5
 
@@ -22,6 +23,20 @@ def _normalize_action(action: str) -> str:
     return act
 
 
+def _pattern_key(file_kind: str, action: str, target_id: str) -> str:
+    kind = normalize_file_kind(file_kind)
+    act = _normalize_action(action)
+    target = (target_id or "").strip().lower()
+    return f"{kind}|{act}|{target}"
+
+
+async def _is_muted(user_id: int, file_kind: str, action: str, target_id: str) -> bool:
+    rules = await get_user_rules(user_id)
+    muted = rules.get("observed_pattern_mutes") or []
+    key = _pattern_key(file_kind, action, target_id)
+    return key in muted
+
+
 async def record_observed_pattern(
     user_id: int,
     *,
@@ -35,6 +50,8 @@ async def record_observed_pattern(
     act = _normalize_action(action)
     target = (target_id or "").strip()
     if not target:
+        return
+    if await _is_muted(user_id, kind, act, target):
         return
 
     async with SessionLocal() as s:
@@ -69,14 +86,21 @@ async def record_observed_pattern(
 
 
 async def get_suggestion(user_id: int) -> ObservedPattern | None:
+    rules = await get_user_rules(user_id)
+    muted = set(rules.get("observed_pattern_mutes") or [])
     async with SessionLocal() as s:
         res = await s.execute(
             select(ObservedPattern)
             .where(ObservedPattern.user_id == user_id, ObservedPattern.suggested_at.is_not(None))
             .order_by(ObservedPattern.suggested_at.asc(), ObservedPattern.id.asc())
-            .limit(1)
+            .limit(25)
         )
-        return res.scalar_one_or_none()
+        rows = res.scalars().all()
+        for row in rows:
+            key = _pattern_key(row.file_kind, row.action, row.target_id)
+            if key not in muted:
+                return row
+    return None
 
 
 async def accept_suggestion(user_id: int, pattern_id: int) -> ObservedPattern:
@@ -99,6 +123,30 @@ async def accept_suggestion(user_id: int, pattern_id: int) -> ObservedPattern:
 
 
 async def dismiss_suggestion(user_id: int, pattern_id: int) -> None:
+    async with SessionLocal() as s:
+        await s.execute(
+            update(ObservedPattern)
+            .where(ObservedPattern.user_id == user_id, ObservedPattern.id == pattern_id)
+            .values(suggested_at=None, updated_at=_now())
+        )
+        await s.commit()
+
+
+async def suppress_suggestion(user_id: int, pattern_id: int) -> None:
+    async with SessionLocal() as s:
+        res = await s.execute(
+            select(ObservedPattern).where(ObservedPattern.user_id == user_id, ObservedPattern.id == pattern_id)
+        )
+        row = res.scalar_one_or_none()
+        if not row:
+            raise ValueError("suggestion not found")
+        key = _pattern_key(row.file_kind, row.action, row.target_id)
+        rules = await get_user_rules(user_id)
+        muted = list(rules.get("observed_pattern_mutes") or [])
+        if key not in muted:
+            muted.append(key)
+        rules["observed_pattern_mutes"] = muted
+    await set_user_rules(user_id, rules)
     async with SessionLocal() as s:
         await s.execute(delete(ObservedPattern).where(ObservedPattern.user_id == user_id, ObservedPattern.id == pattern_id))
         await s.commit()

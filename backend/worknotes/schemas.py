@@ -89,6 +89,7 @@ class UserRules(BaseModel):
     auto_document: bool = False
     auto_link_files: bool = False
     link_file_exts: list[str] = Field(default_factory=lambda: ["pdf", "zip", "mp3", "mp4"])
+    observed_pattern_mutes: list[str] = Field(default_factory=list)
 
 class AutoSortStats(BaseModel):
     total: int
