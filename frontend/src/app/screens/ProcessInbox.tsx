@@ -4,11 +4,11 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
-import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, ignoreAutoSortBulk } from "../api/inbox";
+import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, ignoreAutoSortBulk, undoAutoSort } from "../api/inbox";
 import { DomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
-import { deleteNote, archiveNote, getNote, listNotes, NoteItem } from "../api/notes";
-import { addTag } from "../api/tags";
+import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../api/notes";
+import { addTag, removeTag } from "../api/tags";
 import {
   acceptObservedPattern,
   dismissObservedPattern,
@@ -212,6 +212,8 @@ export default function ProcessInbox(props: { token: string }) {
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
   const [tagValue, setTagValue] = useState("");
 
+  const [undoAction, setUndoAction] = useState<null | (() => Promise<void>)>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
 
@@ -232,6 +234,26 @@ export default function ProcessInbox(props: { token: string }) {
     if (detail === "chosen_rule_id not in chosen_domain") return "Правило не относится к выбранному домену";
     if (!resolveChoice.domain) return "Выберите домен";
     return detail || "Не удалось применить разбор";
+  }
+
+  function showToast(message: string, undo?: (() => Promise<void>) | null) {
+    setToastMsg(message);
+    setToastOpen(true);
+    setUndoAction(undo ? () => undo : null);
+  }
+
+  async function runUndo() {
+    if (!undoAction || undoBusy) return;
+    const action = undoAction;
+    setUndoBusy(true);
+    setUndoAction(null);
+    try {
+      await action();
+    } catch (e: any) {
+      showToast(formatErrorMessage(e, "Не удалось отменить действие"));
+    } finally {
+      setUndoBusy(false);
+    }
   }
 
   function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
@@ -462,6 +484,7 @@ export default function ProcessInbox(props: { token: string }) {
       try {
         const failed: Array<{ id: number; error: string }> = [];
         const resolved: number[] = [];
+        const runIds: string[] = [];
         const queue = [...ids];
         const concurrency = Math.min(4, queue.length);
         const runWorker = async () => {
@@ -469,12 +492,13 @@ export default function ProcessInbox(props: { token: string }) {
             const id = queue.shift();
             if (!id) continue;
             try {
-              await resolveAutoSortApply(props.token, {
+              const res = await resolveAutoSortApply(props.token, {
                 note_id: id,
                 chosen_domain: resolveChoice.domain,
                 chosen_rule_id: null,
                 apply_system_tags: resolveChoice.applySystemTags,
               });
+              if (res.run_id) runIds.push(res.run_id);
               trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
               resolved.push(id);
             } catch (e: any) {
@@ -484,12 +508,21 @@ export default function ProcessInbox(props: { token: string }) {
         };
         await Promise.all(Array.from({ length: concurrency }, runWorker));
         setResolveReport(failed.length ? { failed } : null);
-        if (failed.length) {
-          setToastMsg(`Разрулено: ${resolved.length}, ошибки: ${failed.length}`);
-        } else {
-          setToastMsg(`Разрулено: ${resolved.length}`);
-        }
-        setToastOpen(true);
+        const message = failed.length
+          ? `Разрулено: ${resolved.length}, ошибки: ${failed.length}`
+          : `Разрулено: ${resolved.length}`;
+        showToast(
+          message,
+          runIds.length
+            ? async () => {
+                for (const runId of runIds) {
+                  await undoAutoSort(props.token, runId);
+                }
+                await loadPreview();
+                showToast("Откат выполнен.");
+              }
+            : null
+        );
         closeResolve();
         await loadPreview();
         clearSelection();
@@ -515,8 +548,17 @@ export default function ProcessInbox(props: { token: string }) {
       });
       trackRuleSuggestion(resolveChoice.ruleId, resolveChoice.domain);
       const addedCount = res.added_tags?.length ?? 0;
-      setToastMsg(`Применено: ${addedCount}`);
-      setToastOpen(true);
+      const runId = res.run_id ?? null;
+      showToast(
+        `Применено: ${addedCount}`,
+        runId
+          ? async () => {
+              await undoAutoSort(props.token, runId);
+              await loadPreview();
+              showToast("Откат выполнен.");
+            }
+          : null
+      );
       closeResolve();
       await loadPreview();
       if (resume && resume.ids.includes(noteId)) {
@@ -533,8 +575,7 @@ export default function ProcessInbox(props: { token: string }) {
     } catch (e: any) {
       const msg = formatResolveError(e);
       setResolveError(msg);
-      setToastMsg(msg);
-      setToastOpen(true);
+      showToast(msg);
     } finally {
       setResolveLoading(false);
     }
@@ -555,9 +596,14 @@ export default function ProcessInbox(props: { token: string }) {
         return prev.map((entry) => (entry.note_id === noteId ? { ...entry, ignored } : entry));
       });
       await loadPreview();
+      const message = ignored ? "Игнор применён" : "Игнор снят";
+      showToast(message, async () => {
+        await ignoreAutoSort(props.token, { note_id: noteId, ignored: !ignored });
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Не удалось применить игнор"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
     } finally {
       setIgnoreBusyId(null);
     }
@@ -645,13 +691,11 @@ export default function ProcessInbox(props: { token: string }) {
       const rules = await listDomainRules(props.token);
       const rule = rules.find((item) => String(item.id) === ruleSuggestion.ruleId);
       if (!rule) {
-        setToastMsg("Правило не найдено.");
-        setToastOpen(true);
+        showToast("Правило не найдено.");
         return;
       }
       if (rule.mode === "auto") {
-        setToastMsg("Правило уже применяется автоматически.");
-        setToastOpen(true);
+        showToast("Правило уже применяется автоматически.");
         return;
       }
       await updateDomainRule(props.token, rule.id, {
@@ -661,11 +705,9 @@ export default function ProcessInbox(props: { token: string }) {
         include_subdomains: rule.include_subdomains,
         is_pinned: rule.is_pinned,
       });
-      setToastMsg(`Правило для ${rule.domain} включено в авторазбор.`);
-      setToastOpen(true);
+      showToast(`Правило для ${rule.domain} включено в авторазбор.`);
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Не удалось обновить правило"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Не удалось обновить правило"));
     } finally {
       setRuleSuggestion(null);
       setRuleSuggestionBusy(false);
@@ -743,14 +785,17 @@ export default function ProcessInbox(props: { token: string }) {
     if (!props.token || actionBusy || !selectedIds.length) return;
     setActionBusy(true);
     try {
-      await ignoreAutoSortBulk(props.token, { note_ids: selectedIds, ignored: true });
+      const targets = [...selectedIds];
+      await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: true });
       clearSelection();
       await loadPreview();
-      setToastMsg("Игнор применён к выбранным");
-      setToastOpen(true);
+      showToast("Игнор применён к выбранным", async () => {
+        await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: false });
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Не удалось применить игнор"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
     } finally {
       setActionBusy(false);
     }
@@ -760,18 +805,23 @@ export default function ProcessInbox(props: { token: string }) {
     if (!props.token || actionBusy || !selectedIds.length) return;
     setActionBusy(true);
     try {
-      if (selectedIds.length === 1) {
-        await archiveNote(props.token, selectedIds[0]);
+      const targets = [...selectedIds];
+      if (targets.length === 1) {
+        await archiveNote(props.token, targets[0]);
       } else {
-        await bulkArchive(props.token, selectedIds);
+        await bulkArchive(props.token, targets);
       }
       clearSelection();
       await loadPreview();
-      setToastMsg("Выбранные отправлены в архив");
-      setToastOpen(true);
+      showToast("Выбранные отправлены в архив", async () => {
+        for (const id of targets) {
+          await unarchiveNote(props.token, id);
+        }
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Не удалось архивировать"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Не удалось архивировать"));
     } finally {
       setActionBusy(false);
     }
@@ -781,24 +831,30 @@ export default function ProcessInbox(props: { token: string }) {
     if (!props.token || actionBusy || !noteIds.length) return;
     setActionBusy(true);
     try {
-      for (const id of noteIds) {
+      const targets = [...noteIds];
+      for (const id of targets) {
         await deleteNote(props.token, id);
       }
       setConfirmDelete({ open: false, noteIds: [] });
       const focusNoteId = focusId;
-      const playerSingle = focusView === "player" && focusNoteId && noteIds.length === 1 && noteIds[0] === focusNoteId && focusIds.length > 1;
+      const playerSingle =
+        focusView === "player" && focusNoteId && targets.length === 1 && targets[0] === focusNoteId && focusIds.length > 1;
       if (playerSingle) {
         advanceFocusAfterRemoval(focusNoteId);
-      } else if (focusNoteId && noteIds.includes(focusNoteId)) {
+      } else if (focusNoteId && targets.includes(focusNoteId)) {
         closeFocus();
       }
-        clearSelection();
+      clearSelection();
       await loadPreview();
-      setToastMsg("Выбранные удалены");
-      setToastOpen(true);
+      showToast("Выбранные удалены", async () => {
+        for (const id of targets) {
+          await restoreNote(props.token, id);
+        }
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Не удалось удалить"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Не удалось удалить"));
     } finally {
       setActionBusy(false);
     }
@@ -808,24 +864,25 @@ export default function ProcessInbox(props: { token: string }) {
     const normalized = normalizeTagName(tagValue);
     if (!props.token || actionBusy || !noteIds.length || !normalized) return;
     if (isSystemTag(normalized)) {
-      setToastMsg("Системные типы нельзя назначать вручную.");
-      setToastOpen(true);
+      showToast("Системные типы нельзя назначать вручную.");
       return;
     }
     setActionBusy(true);
     try {
-      if (noteIds.length === 1) {
-        await addTag(props.token, noteIds[0], normalized);
+      const targets = [...noteIds];
+      if (targets.length === 1) {
+        await addTag(props.token, targets[0], normalized);
       } else {
-        await bulkAddTag(props.token, noteIds, normalized);
+        await bulkAddTag(props.token, targets, normalized);
       }
       setTagValue("");
       setTagModal({ open: false, noteIds: [] });
       const focusNoteId = focusId;
-      const playerSingle = focusView === "player" && focusNoteId && noteIds.length === 1 && noteIds[0] === focusNoteId && focusIds.length > 1;
+      const playerSingle =
+        focusView === "player" && focusNoteId && targets.length === 1 && targets[0] === focusNoteId && focusIds.length > 1;
       if (playerSingle) {
         advanceFocusAfterRemoval(focusNoteId);
-      } else if (focusNoteId && noteIds.includes(focusNoteId)) {
+      } else if (focusNoteId && targets.includes(focusNoteId)) {
         closeFocus();
       }
       if (!playerSingle) {
@@ -835,24 +892,28 @@ export default function ProcessInbox(props: { token: string }) {
       setPreviewItems((prev) =>
         prev.map((item) => {
           const id = item.note_id ?? 0;
-          if (!id || !noteIds.includes(id)) return item;
+          if (!id || !targets.includes(id)) return item;
           const merged = Array.from(new Set([...(item.tags_to_add ?? []), normalized]));
           return { ...item, tags_to_add: merged };
         })
       );
       setLocalTags((prev) => {
         const next: Record<number, string[]> = { ...prev };
-        for (const id of noteIds) {
+        for (const id of targets) {
           const existing = next[id] ?? [];
           if (!existing.includes(normalized)) next[id] = [...existing, normalized];
         }
         return next;
       });
-      setToastMsg(`Тег добавлен: ${normalized}`);
-      setToastOpen(true);
+      showToast(`Тег добавлен: ${normalized}`, async () => {
+        for (const id of targets) {
+          await removeTag(props.token, id, normalized);
+        }
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Bulk tag failed"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Bulk tag failed"));
     } finally {
       setActionBusy(false);
     }
@@ -1002,8 +1063,7 @@ export default function ProcessInbox(props: { token: string }) {
         if (!cancelled) setFocusNote(note);
       } catch (e: any) {
         if (!cancelled) {
-          setToastMsg(formatErrorMessage(e, "Не удалось загрузить детали заметки"));
-          setToastOpen(true);
+          showToast(formatErrorMessage(e, "Не удалось загрузить детали заметки"));
         }
       } finally {
         if (!cancelled) setFocusBusy(false);
@@ -1018,14 +1078,17 @@ export default function ProcessInbox(props: { token: string }) {
     if (!focusId) return;
     setActionBusy(true);
     try {
-      await archiveNote(props.token, focusId);
+      const targetId = focusId;
+      await archiveNote(props.token, targetId);
       await loadPreview();
-      advanceFocusAfterRemoval(focusId);
-      setToastMsg("Отправлено в архив");
-      setToastOpen(true);
+      advanceFocusAfterRemoval(targetId);
+      showToast("Отправлено в архив", async () => {
+        await unarchiveNote(props.token, targetId);
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-        setToastMsg(formatErrorMessage(e, "Не удалось архивировать"));
-        setToastOpen(true);
+        showToast(formatErrorMessage(e, "Не удалось архивировать"));
     } finally {
       setActionBusy(false);
     }
@@ -1058,19 +1121,24 @@ export default function ProcessInbox(props: { token: string }) {
     if (!props.token || actionBusy || !focusIds.length) return;
     setActionBusy(true);
     try {
-      if (focusIds.length === 1) {
-        await archiveNote(props.token, focusIds[0]);
+      const targets = [...focusIds];
+      if (targets.length === 1) {
+        await archiveNote(props.token, targets[0]);
       } else {
-        await bulkArchive(props.token, focusIds);
+        await bulkArchive(props.token, targets);
       }
       closeFocus();
       clearSelection();
       await loadPreview();
-      setToastMsg("Выбранные отправлены в архив");
-      setToastOpen(true);
+      showToast("Выбранные отправлены в архив", async () => {
+        for (const id of targets) {
+          await unarchiveNote(props.token, id);
+        }
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Не удалось архивировать"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Не удалось архивировать"));
     } finally {
       setActionBusy(false);
     }
@@ -1080,15 +1148,18 @@ export default function ProcessInbox(props: { token: string }) {
     if (!props.token || actionBusy || !focusIds.length) return;
     setActionBusy(true);
     try {
-      await ignoreAutoSortBulk(props.token, { note_ids: focusIds, ignored: true });
+      const targets = [...focusIds];
+      await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: true });
       closeFocus();
       clearSelection();
       await loadPreview();
-      setToastMsg("Игнор применён к выбранным");
-      setToastOpen(true);
+      showToast("Игнор применён к выбранным", async () => {
+        await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: false });
+        await loadPreview();
+        showToast("Откат выполнен.");
+      });
     } catch (e: any) {
-      setToastMsg(formatErrorMessage(e, "Не удалось применить игнор"));
-      setToastOpen(true);
+      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
     } finally {
       setActionBusy(false);
     }
@@ -1696,7 +1767,9 @@ export default function ProcessInbox(props: { token: string }) {
         open={toastOpen}
         message={toastMsg}
         onClose={() => setToastOpen(false)}
-        disableUndo
+        onUndo={undoAction ? () => void runUndo() : undefined}
+        undoLabel="Undo"
+        disableUndo={!undoAction || undoBusy}
       />
     </AppShell>
   );
