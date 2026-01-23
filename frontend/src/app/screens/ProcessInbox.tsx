@@ -722,16 +722,7 @@ export default function ProcessInbox(props: { token: string }) {
   const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
   const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
 
-  function openResolveFromToolbar() {
-    if (!selectedIds.length) return;
-    if (selectedIds.length === 1) {
-      const item = previewItems.find((entry) => entry.note_id === selectedIds[0]);
-      if (item) openResolve(item);
-      return;
-    }
-    openResolveBulk(selectedIds);
-  }
-
+  
   useEffect(() => {
     if (!selectedIds.length) setSelectionBarHidden(false);
   }, [selectedIds.length]);
@@ -1380,6 +1371,12 @@ export default function ProcessInbox(props: { token: string }) {
     openResolve(focusItem);
   }
 
+  function focusResolveBulk() {
+    if (!focusIds.length) return;
+    closeFocus();
+    openResolveBulk(focusIds);
+  }
+
   function focusTag() {
     if (!focusId) return;
     setTagModal({ open: true, noteIds: [focusId] });
@@ -1864,6 +1861,9 @@ export default function ProcessInbox(props: { token: string }) {
                 </div>
 
                 <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
+                  <Button data-testid="manual-focus-bulk-resolve" onClick={focusResolveBulk} disabled={actionBusy}>
+                    ?????????
+                  </Button>
                   <Button data-testid="manual-focus-bulk-ignore" onClick={applyFocusBulkIgnore} disabled={actionBusy}>
                     Игнор
                   </Button>
@@ -1954,7 +1954,7 @@ export default function ProcessInbox(props: { token: string }) {
 
                 <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
                   <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusId}>
-                    Разобрать
+                    ?????????
                   </Button>
                   <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
                     Игнор
