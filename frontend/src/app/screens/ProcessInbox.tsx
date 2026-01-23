@@ -2110,33 +2110,68 @@ export default function ProcessInbox(props: { token: string }) {
                 </div>
 
                 <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
-                  <Button data-testid="manual-focus-bulk-resolve" onClick={focusResolveBulk} disabled={actionBusy}>
-                    Применить
+                  <Button
+                    data-testid="manual-focus-bulk-resolve"
+                    onClick={focusResolveBulk}
+                    disabled={actionBusy}
+                    title="Применить"
+                    aria-label="Применить"
+                    className="focusIconButton"
+                  >
+                    ✅
                   </Button>
-                  <Button data-testid="manual-focus-bulk-tag" variant="secondary" onClick={() => setTagModal({ open: true, noteIds: focusIds })}>
-                    Тег
+                  <Button
+                    data-testid="manual-focus-bulk-tag"
+                    variant="secondary"
+                    onClick={() => setTagModal({ open: true, noteIds: focusIds })}
+                    title="Тег"
+                    aria-label="Тег"
+                    className="focusIconButton"
+                  >
+                    🏷️
                   </Button>
-                  <Button data-testid="manual-focus-bulk-archive" variant="secondary" onClick={applyFocusBulkArchive} disabled={actionBusy}>
-                    Архив
+                  <Button
+                    data-testid="manual-focus-bulk-archive"
+                    variant="secondary"
+                    onClick={applyFocusBulkArchive}
+                    disabled={actionBusy}
+                    title="Архив"
+                    aria-label="Архив"
+                    className="focusIconButton"
+                  >
+                    📦
                   </Button>
-                  <Button data-testid="manual-focus-bulk-ignore" onClick={applyFocusBulkIgnore} disabled={actionBusy}>
-                    Игнор
+                  <Button
+                    data-testid="manual-focus-bulk-ignore"
+                    onClick={applyFocusBulkIgnore}
+                    disabled={actionBusy}
+                    title="Игнор"
+                    aria-label="Игнор"
+                    className="focusIconButton"
+                  >
+                    🚫
                   </Button>
                   <Button
                     data-testid="manual-focus-bulk-delete"
                     variant="secondary"
                     onClick={() => setConfirmDelete({ open: true, noteIds: focusIds })}
                     disabled={actionBusy}
+                    title="Удалить"
+                    aria-label="Удалить"
+                    className="focusIconButton"
                   >
-                    Удалить
+                    🗑️
                   </Button>
                   <Button
                     data-testid="focus-create-rule"
                     variant="secondary"
                     onClick={openCreateRule}
                     disabled={!focusCount}
+                    title="Создать правило"
+                    aria-label="Создать правило"
+                    className="focusIconButton"
                   >
-                    Создать правило
+                    ➕
                   </Button>
                 </div>
               </>
@@ -2222,23 +2257,70 @@ export default function ProcessInbox(props: { token: string }) {
                 </div>
 
                 <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
-                  <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusId}>
-                    Применить
+                  <Button
+                    data-testid="manual-focus-resolve"
+                    onClick={focusResolve}
+                    disabled={!focusId}
+                    title="Применить"
+                    aria-label="Применить"
+                    className="focusIconButton"
+                  >
+                    ✅
                   </Button>
-                  <Button data-testid="manual-focus-tag" variant="secondary" onClick={focusTag} disabled={!focusId}>
-                    Тег
+                  <Button
+                    data-testid="manual-focus-tag"
+                    variant="secondary"
+                    onClick={focusTag}
+                    disabled={!focusId}
+                    title="Тег"
+                    aria-label="Тег"
+                    className="focusIconButton"
+                  >
+                    🏷️
                   </Button>
-                  <Button data-testid="manual-focus-archive" variant="secondary" onClick={focusArchive} disabled={!focusId}>
-                    Архив
+                  <Button
+                    data-testid="manual-focus-archive"
+                    variant="secondary"
+                    onClick={focusArchive}
+                    disabled={!focusId}
+                    title="Архив"
+                    aria-label="Архив"
+                    className="focusIconButton"
+                  >
+                    📦
                   </Button>
-                  <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
-                    Игнор
+                  <Button
+                    data-testid="manual-focus-ignore"
+                    variant="secondary"
+                    onClick={focusIgnore}
+                    disabled={!focusId}
+                    title="Игнор"
+                    aria-label="Игнор"
+                    className="focusIconButton"
+                  >
+                    🚫
                   </Button>
-                  <Button data-testid="manual-focus-delete" variant="secondary" onClick={focusDelete} disabled={!focusId}>
-                    Удалить
+                  <Button
+                    data-testid="manual-focus-delete"
+                    variant="secondary"
+                    onClick={focusDelete}
+                    disabled={!focusId}
+                    title="Удалить"
+                    aria-label="Удалить"
+                    className="focusIconButton"
+                  >
+                    🗑️
                   </Button>
-                  <Button data-testid="focus-create-rule" variant="secondary" onClick={openCreateRule} disabled={!focusId}>
-                    Создать правило
+                  <Button
+                    data-testid="focus-create-rule"
+                    variant="secondary"
+                    onClick={openCreateRule}
+                    disabled={!focusId}
+                    title="Создать правило"
+                    aria-label="Создать правило"
+                    className="focusIconButton"
+                  >
+                    ➕
                   </Button>
                 </div>
               </>

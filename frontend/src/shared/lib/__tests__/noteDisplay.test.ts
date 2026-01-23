@@ -5,6 +5,7 @@ describe("getDisplayTitle", () => {
   test("strips seed markers and prefixes", () => {
     expect(getDisplayTitle({ text_preview: "[seed] Image drop: IMG_2048.png" })).toBe("IMG_2048.png");
     expect(getDisplayTitle({ text_preview: "seed Backup archive: backup_2024.zip" })).toBe("backup_2024.zip");
+    expect(getDisplayTitle({ text_preview: "[seed] Voice memo file: interview.mp3" })).toBe("interview.mp3");
   });
 
   test("prefers file name when present", () => {

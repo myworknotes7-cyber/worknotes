@@ -10,12 +10,13 @@
 
 function stripMarkers(value: string): string {
   let next = value;
-  next = next.replace(/^\[[^\]]+\]\s*/i, "");
-  next = next.replace(/^(seed|debug|test)\s*[:\-]\s*/i, "");
-  next = next.replace(
-    /^(image drop|backup archive|voice memo file|invoice from finance|contract draft)\s*[:\-]\s*/i,
-    ""
-  );
+  next = next.replace(/^\[[^\]]*seed[^\]]*\]\s*/i, "");
+  next = next.replace(/^seed\b[\s:.-]*/i, "");
+  const colonIndex = next.lastIndexOf(":");
+  if (colonIndex !== -1) {
+    const after = next.slice(colonIndex + 1).trim();
+    if (after) return after;
+  }
   return next.trim();
 }
 

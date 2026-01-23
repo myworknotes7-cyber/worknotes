@@ -25,7 +25,7 @@ async function fetchToken(request, label: string) {
 }
 
 test.describe("focus modal cleanup", () => {
-  test("no remove button and no seed labels", async ({ page, request }) => {
+  test("no seed labels and icon-only actions", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "focus-no-remove");
     const token = tokenJson.access_token as string;
 
@@ -46,9 +46,26 @@ test.describe("focus modal cleanup", () => {
     await page.getByTestId("action-focus").click();
     await expect(page.getByTestId("focus-list")).toBeVisible();
 
-    await expect(page.getByText("Убрать")).toHaveCount(0);
-    await expect(page.locator("text=/seed/i")).toHaveCount(0);
-    await expect(page.locator("text=/Image drop/i")).toHaveCount(0);
-    await expect(page.locator("text=/Backup archive/i")).toHaveCount(0);
+    const focusModal = page.getByTestId("manual-focus");
+
+    await expect(focusModal.getByText("Убрать")).toHaveCount(0);
+    await expect(focusModal.getByText(/\[seed\]/i)).toHaveCount(0);
+    await expect(focusModal.getByText(/backup archive/i)).toHaveCount(0);
+    await expect(focusModal.getByText(/image drop/i)).toHaveCount(0);
+    await expect(focusModal.getByText(/\bseed\b/i)).toHaveCount(0);
+
+    await expect(focusModal.getByRole("button", { name: "Применить" })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: "Тег" })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: "Архив" })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: "Игнор" })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: "Удалить" })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: "Создать правило" })).toBeVisible();
+
+    await expect(focusModal.getByText("Применить")).toHaveCount(0);
+    await expect(focusModal.getByText("Тег")).toHaveCount(0);
+    await expect(focusModal.getByText("Архив")).toHaveCount(0);
+    await expect(focusModal.getByText("Игнор")).toHaveCount(0);
+    await expect(focusModal.getByText("Удалить")).toHaveCount(0);
+    await expect(focusModal.getByText("Создать правило")).toHaveCount(0);
   });
 });
