@@ -718,7 +718,8 @@ export default function ProcessInbox(props: { token: string }) {
     .map((x) => parseInt(x, 10))
     .filter((n) => Number.isFinite(n));
   const hasSelection = selectedIds.length > 0;
-  const showManualActions = !hasSelection || selectionBarHidden;
+  const focusOpen = focusIds.length > 0;
+  const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
 
   function openResolveFromToolbar() {
     if (!selectedIds.length) return;
@@ -1471,41 +1472,6 @@ export default function ProcessInbox(props: { token: string }) {
             Обновить
           </Button>
         </div>
-
-        {showManualActions ? (
-          <div className="row" style={{ gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-            <Button
-              data-testid="manual-actions-select-all"
-              onClick={selectAllVisible}
-              disabled={actionBusy || !filteredItems.length}
-            >
-              Выбрать все
-            </Button>
-            <Button
-              data-testid="manual-actions-clear-selection"
-              variant="secondary"
-              onClick={clearSelection}
-              disabled={actionBusy || !hasSelection}
-            >
-              Снять выделение
-            </Button>
-            <Button
-              data-testid="manual-actions-delete"
-              variant="secondary"
-              onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-              disabled={actionBusy || !hasSelection}
-            >
-              Удалить
-            </Button>
-            <Button
-              data-testid="manual-actions-resolve"
-              onClick={openResolveFromToolbar}
-              disabled={actionBusy || !hasSelection}
-            >
-              Разобрать выбранные
-            </Button>
-          </div>
-        ) : null}
 
         {hasSelection && !selectionBarHidden ? (
           <div className="selectionOverlay" data-testid="selection-toolbar">
