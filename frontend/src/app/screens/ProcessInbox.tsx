@@ -1048,6 +1048,35 @@ export default function ProcessInbox(props: { token: string }) {
       setCreateRuleTarget(domains[0]);
     }
   }, [createRuleOpen, createRuleTarget, domains]);
+
+  useEffect(() => {
+    if (!focusOpen || focusView !== "player") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setFocusIndex((prev) => Math.max(0, prev - 1));
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1));
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        focusResolve();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeFocus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeFocus, focusCount, focusOpen, focusResolve, focusView]);
   const resolveNote = resolveNoteId ? noteById.get(resolveNoteId) ?? null : null;
   const resolvePreviewTitle = resolveNoteId
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
