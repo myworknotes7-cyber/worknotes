@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -67,6 +67,14 @@ const RULE_SUGGESTION_KEY = "manualResolveRuleAutoCounts";
 const RULE_SUGGESTION_THRESHOLD = 3;
 
 const SYSTEM_TAGS = new Set(["#video", "#audio", "#photo", "#doc", "#linkfile"]);
+
+const PREVIEW_PAGE_SIZE = 60;
+const PREVIEW_PAGE_STEP = 60;
+const PREVIEW_MAX_LIMIT = 600;
+const VIRTUAL_ROW_HEIGHT = 150;
+const VIRTUAL_HEADER_HEIGHT = 34;
+const VIRTUAL_GROUP_GAP = 12;
+const VIRTUAL_OVERSCAN = 6;
 
 function isSystemTag(tag: string): boolean {
   return SYSTEM_TAGS.has(tag.toLowerCase());
@@ -173,9 +181,11 @@ export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadMoreBusy, setLoadMoreBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showIgnored, setShowIgnored] = useState(false);
   const [search, setSearch] = useState("");
+  const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
   const [selected, setSelected] = useState<Record<number, true>>({});
   const [activeId, setActiveId] = useState<number | null>(null);
   const [selectionBarHidden, setSelectionBarHidden] = useState(false);
@@ -222,6 +232,11 @@ export default function ProcessInbox(props: { token: string }) {
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
+  const [scrollTop, setScrollTop] = useState<number>(() => (typeof window !== "undefined" ? window.scrollY : 0));
+  const [listOffsetTop, setListOffsetTop] = useState(0);
 
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
@@ -304,13 +319,14 @@ export default function ProcessInbox(props: { token: string }) {
     saveRuleSuggestionCounts(counts);
   }
 
-  async function loadPreview() {
+  async function loadPreview(limitOverride?: number) {
     if (!props.token) return;
     setLoading(true);
     setError(null);
     try {
+      const limit = limitOverride ?? previewLimit;
       const [res, suggestion] = await Promise.all([
-        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored }),
+        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored, limit }),
         getObservedPatternSuggestion(props.token).catch(() => null),
       ]);
       const items = (res?.items ?? []) as PreviewItem[];
@@ -355,7 +371,8 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   useEffect(() => {
-    void loadPreview();
+    setPreviewLimit(PREVIEW_PAGE_SIZE);
+    void loadPreview(PREVIEW_PAGE_SIZE);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.token, showIgnored]);
 
@@ -665,6 +682,36 @@ export default function ProcessInbox(props: { token: string }) {
     })).filter((group) => group.items.length);
   }, [filteredItems]);
 
+  const viewportStart = Math.max(0, scrollTop - listOffsetTop);
+  const viewportEnd = viewportStart + (viewportHeight || 800);
+
+  const virtualGroups = useMemo(() => {
+    let offset = 0;
+    return grouped.map((group, index) => {
+      const totalItems = group.items.length;
+      const itemsStart = offset + VIRTUAL_HEADER_HEIGHT;
+      const viewStart = viewportStart - itemsStart;
+      const viewEnd = viewportEnd - itemsStart;
+      const startIndex = Math.max(0, Math.floor(viewStart / VIRTUAL_ROW_HEIGHT) - VIRTUAL_OVERSCAN);
+      const endIndex = Math.min(totalItems, Math.ceil(viewEnd / VIRTUAL_ROW_HEIGHT) + VIRTUAL_OVERSCAN);
+      const topSpacer = Math.max(0, startIndex * VIRTUAL_ROW_HEIGHT);
+      const bottomSpacer = Math.max(0, (totalItems - endIndex) * VIRTUAL_ROW_HEIGHT);
+      const groupHeight =
+        VIRTUAL_HEADER_HEIGHT +
+        totalItems * VIRTUAL_ROW_HEIGHT +
+        (index < grouped.length - 1 ? VIRTUAL_GROUP_GAP : 0);
+      const slice = {
+        ...group,
+        visibleItems: group.items.slice(startIndex, endIndex),
+        topSpacer,
+        bottomSpacer,
+        totalItems,
+      };
+      offset += groupHeight;
+      return slice;
+    });
+  }, [grouped, viewportEnd, viewportStart]);
+
   const selectedIds = Object.keys(selected)
     .map((x) => parseInt(x, 10))
     .filter((n) => Number.isFinite(n));
@@ -704,6 +751,30 @@ export default function ProcessInbox(props: { token: string }) {
     void loadDomains();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolveOpen, props.token]);
+
+  useEffect(() => {
+    const updateMetrics = () => {
+      setViewportHeight(window.innerHeight || 800);
+      setScrollTop(window.scrollY || 0);
+      if (listRef.current) {
+        const rect = listRef.current.getBoundingClientRect();
+        setListOffsetTop(rect.top + window.scrollY);
+      }
+    };
+    updateMetrics();
+    window.addEventListener("scroll", updateMetrics, { passive: true });
+    window.addEventListener("resize", updateMetrics);
+    return () => {
+      window.removeEventListener("scroll", updateMetrics);
+      window.removeEventListener("resize", updateMetrics);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!listRef.current) return;
+    const rect = listRef.current.getBoundingClientRect();
+    setListOffsetTop(rect.top + (window.scrollY || 0));
+  }, [grouped.length, previewItems.length, search]);
 
   useEffect(() => {
     if (domainsStatus !== "ready") return;
@@ -817,6 +888,19 @@ export default function ProcessInbox(props: { token: string }) {
   function openArchiveConfirm(noteIds: number[]) {
     if (!noteIds.length) return;
     setConfirmArchive({ open: true, noteIds });
+  }
+
+  async function loadMorePreview() {
+    if (loadMoreBusy) return;
+    const next = Math.min(previewLimit + PREVIEW_PAGE_STEP, PREVIEW_MAX_LIMIT);
+    if (next <= previewLimit) return;
+    setLoadMoreBusy(true);
+    try {
+      setPreviewLimit(next);
+      await loadPreview(next);
+    } finally {
+      setLoadMoreBusy(false);
+    }
   }
 
   async function applyBulkIgnore(noteIds: number[]) {
@@ -1502,13 +1586,19 @@ export default function ProcessInbox(props: { token: string }) {
           />
         ) : null}
 
-        <div className="col" style={{ marginTop: 12 }}>
-          {grouped.map((group) => (
-            <Card key={group.key} className="p-3" data-testid={`manual-group-${group.key}`}>
+        <div className="col" style={{ marginTop: 12 }} ref={listRef}>
+          {virtualGroups.map((group, index) => (
+            <Card
+              key={group.key}
+              className="p-3"
+              data-testid={`manual-group-${group.key}`}
+              style={{ marginBottom: index < virtualGroups.length - 1 ? VIRTUAL_GROUP_GAP : 0 }}
+            >
               <div style={{ fontWeight: 700 }}>{group.label}</div>
 
               <div className="col" style={{ marginTop: 10 }}>
-                {group.items.map((item) => {
+                {group.topSpacer ? <div style={{ height: group.topSpacer }} /> : null}
+                {group.visibleItems.map((item) => {
                   const noteId = item.note_id ?? 0;
                   const appliedTags = localTags[noteId] ?? [];
                   const tagsList = [
@@ -1602,10 +1692,25 @@ export default function ProcessInbox(props: { token: string }) {
                     </div>
                   );
                 })}
+                {group.bottomSpacer ? <div style={{ height: group.bottomSpacer }} /> : null}
               </div>
             </Card>
           ))}
         </div>
+
+        {!loading && !error && previewItems.length >= previewLimit && previewLimit < PREVIEW_MAX_LIMIT ? (
+          <div style={{ marginTop: 8 }}>
+            <Button
+              data-testid="manual-load-more"
+              onClick={() => void loadMorePreview()}
+              disabled={loadMoreBusy}
+              variant="secondary"
+              style={{ width: "100%" }}
+            >
+              {loadMoreBusy ? "Загрузка..." : "Показать ещё"}
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <ResolveModal
