@@ -1,9 +1,10 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import { inboxAutoSort, undoAutoSort } from "../api/inbox";
 import { getSummary, BoxesSummary } from "../api/boxes";
 import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
 import { useNavigate } from "react-router-dom";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import ToastUndo from "../components/ToastUndo";
 import SettingsMenu from "../components/SettingsMenu";
 import { useAutoProcessToast } from "../state/autoProcessToastContext";
@@ -22,6 +23,8 @@ export default function Home(props: { token: string }) {
   const [toastMsg, setToastMsg] = useState("");
   const [undoBusy, setUndoBusy] = useState(false);
   const { showToast, clearToast } = useAutoProcessToast();
+  const [autoProgress, setAutoProgress] = useState<number | null>(null);
+  const progressTimer = useRef<number | null>(null);
 
   const [lastRunId, setLastRunId] = useState<string | null>(() => {
     try {
@@ -43,9 +46,40 @@ export default function Home(props: { token: string }) {
     refresh();
   }, [props.token]);
 
+  useEffect(() => {
+    return () => {
+      if (progressTimer.current !== null) {
+        window.clearInterval(progressTimer.current);
+        progressTimer.current = null;
+      }
+    };
+  }, []);
+
+  function startProgress() {
+    setAutoProgress(0);
+    if (progressTimer.current !== null) {
+      window.clearInterval(progressTimer.current);
+    }
+    progressTimer.current = window.setInterval(() => {
+      setAutoProgress((prev) => {
+        if (prev === null) return prev;
+        return Math.min(prev + 7, 90);
+      });
+    }, 250);
+  }
+
+  function stopProgress() {
+    if (progressTimer.current !== null) {
+      window.clearInterval(progressTimer.current);
+      progressTimer.current = null;
+    }
+    setAutoProgress(null);
+  }
+
   async function runAuto() {
     if (busy) return;
     setBusy(true);
+    startProgress();
     try {
       const res = await inboxAutoSort(props.token);
       if (!res) {
@@ -70,6 +104,7 @@ export default function Home(props: { token: string }) {
       setToastMsg(e?.message ?? "Не удалось выполнить авторазбор");
       setToastOpen(true);
     } finally {
+      stopProgress();
       setBusy(false);
     }
   }
@@ -183,7 +218,24 @@ export default function Home(props: { token: string }) {
                 {busy ? "Разбираю…" : "Авторазобрать сейчас"}
               </button>
               <p className="text-xs text-white/50">
-                Заметки покидают Inbox, если получили хотя бы один тег.
+                Заметки покидают Inbox, если получили хотя бы один тег{" "}
+                <Tooltip.Provider>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger asChild>
+                      <span className="inline-flex items-center text-[12px] opacity-60 hover:opacity-100">ℹ️</span>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content
+                      side="top"
+                      align="center"
+                      className="z-50 max-w-[260px] rounded-lg border border-white/10 bg-black/80 px-3 py-2 text-xs text-white shadow-xl"
+                    >
+                      Inbox содержит только заметки без тегов.
+                      <br />
+                      Если теги добавлены — заметка перемещается в Библиотеку.
+                      <Tooltip.Arrow className="fill-black/80" />
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+                </Tooltip.Provider>
               </p>
               {manualCount > 0 ? (
                 <p className="text-sm text-yellow-400">
@@ -257,7 +309,24 @@ export default function Home(props: { token: string }) {
         </button>
       </div>
 
+      {autoProgress !== null ? (
+        <div className="fixed inset-0 z-50 pointer-events-none">
+          <div className="pointer-events-auto absolute left-1/2 top-1/2 w-[360px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
+            <div className="text-sm font-semibold">🔄 Авторазбор запущен…</div>
+            <div className="mt-3 h-2 w-full rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-white/70 transition-all"
+                style={{ width: `${autoProgress}%` }}
+              />
+            </div>
+            <div className="mt-2 text-xs text-white/60">{autoProgress}%</div>
+          </div>
+        </div>
+      ) : null}
+
       <ToastUndo open={toastOpen} message={toastMsg} onClose={() => setToastOpen(false)} />
     </AppShell>
   );
 }
+
+
