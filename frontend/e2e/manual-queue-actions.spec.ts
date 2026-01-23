@@ -106,7 +106,7 @@ test("Resolve prefill uses primary domain", async ({ page, request }) => {
   await expect(page.getByTestId("resolve-domain-select")).toHaveValue(seed.manual_queue.primary_domain);
 });
 
-test("Bulk ignore uses single request", async ({ page, request }) => {
+test("Bulk ignore uses per-item requests", async ({ page, request }) => {
   const tokenJson = await fetchToken(request, "manual-bulk-ignore");
   const token = tokenJson.access_token as string;
 
@@ -117,32 +117,46 @@ test("Bulk ignore uses single request", async ({ page, request }) => {
   const seed = await devSeedE2E(request, token, "manual-bulk-ignore");
   expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(2);
 
-  let bulkCount = 0;
-  let singleCount = 0;
+  const ignoreRequests: Array<{ noteId: number | null; ignored: boolean | null }> = [];
   page.on("request", (req) => {
     const url = req.url();
-    if (url.includes("/api/inbox/auto_sort/ignore_bulk")) bulkCount += 1;
-    if (url.includes("/api/inbox/auto_sort/ignore") && !url.includes("ignore_bulk")) singleCount += 1;
+    if (req.method() === "POST" && url.includes("/api/inbox/auto_sort/ignore") && !url.includes("ignore_bulk")) {
+      try {
+        const body = JSON.parse(req.postData() || "{}");
+        ignoreRequests.push({
+          noteId: typeof body.note_id === "number" ? body.note_id : null,
+          ignored: typeof body.ignored === "boolean" ? body.ignored : null,
+        });
+      } catch {
+        ignoreRequests.push({ noteId: null, ignored: null });
+      }
+    }
   });
 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
-  const [firstId, secondId] = seed.manual_queue.ids;
-  await expect(page.getByTestId(`manual-item-${firstId}`)).toBeVisible();
-  await expect(page.getByTestId(`manual-item-${secondId}`)).toBeVisible();
-
-  await page.getByTestId(`manual-item-checkbox-${firstId}`).check();
-  await page.getByTestId(`manual-item-checkbox-${secondId}`).check();
+  const selectedIds = seed.manual_queue.ids.slice(0, Math.min(3, seed.manual_queue.ids.length));
+  for (const id of selectedIds) {
+    await expect(page.getByTestId(`manual-item-${id}`)).toBeVisible();
+    await page.getByTestId(`manual-item-checkbox-${id}`).check();
+  }
   await expect(page.getByTestId("selection-toolbar")).toBeVisible();
 
-  const ignoreResp = page.waitForResponse((resp) => resp.url().includes("/api/inbox/auto_sort/ignore_bulk"));
+  const ignoreResp = page.waitForResponse((resp) => resp.url().includes("/api/inbox/auto_sort/ignore"));
   await page.getByTestId("selection-ignore").click();
   await expect(await ignoreResp).toBeTruthy();
 
-  expect(bulkCount).toBe(1);
-  expect(singleCount).toBe(0);
+  await expect
+    .poll(() => ignoreRequests.length, { timeout: 15000 })
+    .toBe(selectedIds.length);
+  const sentIds = ignoreRequests
+    .map((entry) => entry.noteId)
+    .filter((id): id is number => Number.isFinite(id));
+  expect(sentIds.sort()).toEqual([...selectedIds].sort());
+  expect(ignoreRequests.every((entry) => entry.ignored === true)).toBe(true);
 
-  await expect(page.getByTestId(`manual-item-${firstId}`)).toBeHidden();
-  await expect(page.getByTestId(`manual-item-${secondId}`)).toBeHidden();
+  for (const id of selectedIds) {
+    await expect(page.getByTestId(`manual-item-${id}`)).toBeHidden();
+  }
 });

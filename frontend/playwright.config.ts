@@ -1,11 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL =
-  process.env.E2E_BASE_URL ||
-  process.env.BASE_URL ||
-  process.env.PLAYWRIGHT_BASE_URL ||
-  "http://127.0.0.1:5173";
-
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
@@ -17,9 +11,10 @@ export default defineConfig({
   outputDir: "test-results",
   preserveOutput: "always",
   use: {
-    baseURL,
-    trace: "on-first-retry",
+    baseURL: "http://localhost:5173",
+    headless: false,
     screenshot: "only-on-failure",
+    trace: "retain-on-failure",
     video: "retain-on-failure",
   },
   timeout: 60_000,

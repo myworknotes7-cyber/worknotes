@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Проверка доступности backend
+curl -s --fail http://localhost:8000/api/dev/token > /dev/null
+if [ $? -ne 0 ]; then
+  echo "❌ Backend не доступен на http://localhost:8000"
+  echo "Убедись, что он запущен и работает в dev-режиме"
+  exit 1
+fi
+
 cd /work/frontend
 
 PORT="${E2E_PORT:-5173}"
