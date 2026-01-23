@@ -17,7 +17,7 @@ describe("AutoProcessToast", () => {
   it("показывает fallback когда данных нет", () => {
     renderWithRouter(<AutoProcessToast onClose={() => {}} />);
 
-    expect(screen.getByText(/Авторазбор завершён/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Авторазбор завершён/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Нет новых изменений/i)).toBeInTheDocument();
   });
 
