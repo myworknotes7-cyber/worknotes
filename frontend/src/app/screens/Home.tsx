@@ -1,23 +1,13 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import AppShell from "../components/AppShell";
-import PrimaryButton from "../components/PrimaryButton";
 import { inboxAutoSort, undoAutoSort } from "../api/inbox";
 import { getSummary, BoxesSummary } from "../api/boxes";
 import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
 import { useNavigate } from "react-router-dom";
 import ToastUndo from "../components/ToastUndo";
+import SettingsMenu from "../components/SettingsMenu";
 
-import { Button, Card, Input } from "../../ui/primitives";
-
-function Tile(props: { title: string; count: number; hint: string; onClick: () => void; testId?: string }) {
-  return (
-    <button className="tile" data-testid={props.testId} onClick={props.onClick} style={{ textAlign: "left" }}>
-      <div className="tileTitle">{props.title}</div>
-      <div className="tileCount">{props.count}</div>
-      <div className="tileHint">{props.hint}</div>
-    </button>
-  );
-}
+import { Input } from "../../ui/primitives";
 
 const LAST_AUTOSORT_RUN_KEY = "lastAutoSortRunId";
 
@@ -63,7 +53,6 @@ export default function Home(props: { token: string }) {
   });
 
   const [globalQ, setGlobalQ] = useState<string>("");
-  const [domainsExpanded, setDomainsExpanded] = useState(false);
 
   async function refresh() {
     const [s, d] = await Promise.all([getSummary(props.token), pinnedDomains(props.token)]);
@@ -141,133 +130,140 @@ export default function Home(props: { token: string }) {
     nav(`/box/all?${qs.toString()}`);
   }
 
-  const DOMAINS_COLLAPSED_COUNT = 2;
-  const visibleDomains = domainsExpanded ? domains : domains.slice(0, DOMAINS_COLLAPSED_COUNT);
-  const hiddenCount = Math.max(0, domains.length - DOMAINS_COLLAPSED_COUNT);
+  const DOMAINS_PREVIEW_COUNT = 4;
+  const domainRules = domains.filter((rule) => (rule.count ?? 0) > 0);
+  const visibleDomains = domainRules.slice(0, DOMAINS_PREVIEW_COUNT);
+  const hiddenCount = Math.max(0, domainRules.length - DOMAINS_PREVIEW_COUNT);
+  const timelineSections = [
+    {
+      title: "Сегодня",
+      items: [
+        { icon: "📄", title: "Рабочие заметки.pdf", time: "12:40" },
+        { icon: "🎧", title: "Новая запись встречи", time: "09:10" },
+        { icon: "🖼️", title: "Фото с экрана", time: "08:25" },
+      ],
+    },
+    {
+      title: "Вчера",
+      items: [
+        { icon: "🔗", title: "Ссылка на доклад", time: "19:18" },
+        { icon: "📄", title: "Конспект главы 3", time: "16:02" },
+      ],
+    },
+  ];
 
   return (
-    <AppShell
-      title="WorkNotes"
-      right={
-        <Button
-          variant="ghost"
-          aria-label="Settings"
-          onClick={() => nav("/settings")}
-          className="h-9 w-10 justify-center px-0"
-          data-testid="settings-open"
-        >
-          ⚙
-        </Button>
-      }
-    >
-      <div className="col">
+    <AppShell title="WorkNotes" right={<SettingsMenu />}>
+      <div className="flex flex-col gap-6">
         {/* Global search */}
-        <div className="row" style={{ gap: 10 }}>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <Input
             id="global-search-input"
             name="global-search"
-            placeholder="Поиск по всем заметкам…"
+            placeholder="Быстро найти…"
             value={globalQ}
             onChange={(e) => setGlobalQ(e.target.value)}
             aria-label="Global search"
             onKeyDown={(e) => {
               if (e.key === "Enter") goSearch();
             }}
+            className="bg-white/5 text-white placeholder:text-white/40 border-white/10 shadow-none focus-visible:ring-white/20"
           />
-          <Button onClick={goSearch} disabled={!globalQ.trim()}>
+          <button className="wn-btn w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
             Найти
-          </Button>
+          </button>
         </div>
 
-        {/* Main tiles (kept as-is to avoid changing layout CSS) */}
-        <div className="grid">
-          <Tile title="Инбокс" count={sum?.inbox ?? 0} hint="Без тегов" onClick={() => nav("/box/inbox")} testId="tile-inbox" />
-          <Tile title="Видео" count={sum?.video ?? 0} hint="#video" onClick={() => nav("/box/video")} testId="tile-video" />
-          <Tile title="Аудио" count={sum?.audio ?? 0} hint="#audio" onClick={() => nav("/box/audio")} testId="tile-audio" />
-          <Tile title="Фото" count={sum?.photo ?? 0} hint="#photo" onClick={() => nav("/box/photo")} testId="tile-photo" />
-          <Tile title="Документы" count={sum?.doc ?? 0} hint="#doc" onClick={() => nav("/box/doc")} testId="tile-doc" />
-          <Tile title="LinkFiles" count={sum?.linkfile ?? 0} hint="#linkfile" onClick={() => nav("/box/linkfile")} testId="tile-linkfile" />
-        </div>
-
-        {/* Auto-sort primary action */}
-        <div className="splitBtn">
-          <Button className="splitBtnMain" data-testid="autosort-run" onClick={runAuto} disabled={busy} type="button">
-            {busy ? "Разбираю…" : "Авторазобрать сейчас"}
-          </Button>
-        </div>
-
-        {lastAutoMsg ? <div className="small">{lastAutoMsg}</div> : null}
-
-        {/* Domain folders (compact + expandable with internal scroll) */}
-        {domains.length ? (
-          <Card className="p-4">
-            <div className="row" style={{ alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-              <div style={{ fontWeight: 800 }}>Доменные папки</div>
-              <Button
-                variant="ghost"
-                aria-label="Настройки доменных правил"
-                className="h-9 w-10 justify-center px-0"
-                onClick={() => nav("/settings#domains")}
-              >
-                ⚙
-              </Button>
-            </div>
-
-            <div className="small" style={{ marginTop: 6 }}>
-              Закреплённые правила доменов. Открытие — это фильтр по тегу.
-            </div>
-
-            <div
-              className="col"
-              style={{
-                marginTop: 10,
-                maxHeight: domainsExpanded ? 320 : undefined,
-                overflowY: domainsExpanded ? "auto" : "visible",
-                paddingRight: domainsExpanded ? 2 : 0,
-              }}
-            >
-              {visibleDomains.map((d) => (
-                <Button
-                  key={d.id}
-                  variant="secondary"
-                  onClick={() => nav(`/box/tag/${encodeURIComponent(d.tag_name)}`)}
-                  style={{ textAlign: "left", justifyContent: "flex-start" }}
-                >
-                  <b>{d.domain}</b> · {d.tag_name} <span className="muted">({d.count})</span>
-                </Button>
-              ))}
-            </div>
-
-            {hiddenCount > 0 ? (
-              <div style={{ marginTop: 10 }}>
-                <Button
-                  variant="ghost"
-                  onClick={() => setDomainsExpanded((v) => !v)}
-                  style={{ justifyContent: "flex-start" }}
-                >
-                  {domainsExpanded ? "Свернуть ▴" : `Показать ещё ${hiddenCount} ▾`}
-                </Button>
+        <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+          {/* Inbox focus */}
+          <div className="wn-surface p-4 md:p-5">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <div className="wn-title">Инбокс</div>
+                <span className="wn-chip">{sum?.inbox ?? 0}</span>
               </div>
-            ) : null}
-          </Card>
-        ) : null}
+              <div className="wn-muted text-sm">без тегов · требуют разбора</div>
+            </div>
+            <div className="wn-divider my-4" />
+            <div className="flex flex-col gap-3">
+              <button
+                className="wn-btn-primary w-full"
+                onClick={() => nav("/process")}
+                disabled={(sum?.inbox ?? 0) === 0 || busy}
+              >
+                Разобрать вручную
+              </button>
+              <button
+                className="wn-btn-primary w-full"
+                data-testid="autosort-run"
+                onClick={runAuto}
+                disabled={busy}
+              >
+                {busy ? "Разбираю…" : "Авторазобрать сейчас"}
+              </button>
+              {lastAutoMsg ? <div className="wn-muted">{lastAutoMsg}</div> : null}
+            </div>
+          </div>
 
-        {/* Manual processing CTA (stays right under domains section) */}
-        <PrimaryButton onClick={() => nav("/process")} disabled={(sum?.inbox ?? 0) === 0 || busy}>
-          Разобрать вручную
-        </PrimaryButton>
+          {/* Domain rules */}
+          {domainRules.length ? (
+            <div className="wn-surface p-4 md:p-5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="wn-title">Доменные правила</div>
+                <button
+                  className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
+                  aria-label="Настройки доменных правил"
+                  onClick={() => nav("/settings#domains")}
+                >
+                  ⚙
+                </button>
+              </div>
 
-        {/* Archive / Trash */}
-        <div className="row">
-          <Button data-testid="tile-archived" style={{ flex: 1 }} onClick={() => nav("/box/archived")} variant="secondary">
-            Архив ({sum?.archived ?? 0})
-          </Button>
-          <Button data-testid="tile-deleted" style={{ flex: 1 }} onClick={() => nav("/box/deleted")} variant="secondary">
-            Корзина ({sum?.deleted ?? 0})
-          </Button>
+              <div className="mt-3 flex flex-col gap-1">
+                {visibleDomains.map((d) => (
+                  <div key={d.id} className="wn-row px-3 py-2 text-left">
+                    <div className="flex flex-col">
+                      <span className="font-semibold">{d.domain}</span>
+                      <span className="wn-muted">→ {d.tag_name}</span>
+                    </div>
+                    <span className="wn-chip">({d.count})</span>
+                  </div>
+                ))}
+              </div>
+
+              {hiddenCount > 0 ? <div className="mt-3 text-xs text-white/50">+ ещё {hiddenCount}</div> : null}
+            </div>
+          ) : null}
         </div>
 
-        <div className="small">Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.</div>
+        {/* Timeline */}
+        <div className="flex flex-col gap-4">
+          {timelineSections.map((section) => (
+            <div key={section.title} className="flex flex-col gap-2">
+              <div className="wn-muted text-xs uppercase tracking-widest">{section.title}</div>
+              <div className="flex flex-col">
+                {section.items.map((item) => (
+                  <div
+                    key={`${section.title}-${item.title}-${item.time}`}
+                    className="flex items-center gap-2 border-b border-white/5 py-1.5 last:border-b-0"
+                  >
+                    <span className="text-sm">{item.icon}</span>
+                    <span className="flex-1 text-sm">{item.title}</span>
+                    <span className="wn-muted text-xs">{item.time}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="wn-muted">
+          Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
+        </div>
+
+        <button className="wn-btn w-full" onClick={() => nav("/library")}>
+          Библиотека (Все заметки)
+        </button>
       </div>
 
       <ToastUndo
