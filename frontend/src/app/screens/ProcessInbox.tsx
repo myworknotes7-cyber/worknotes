@@ -334,6 +334,29 @@ function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
   return { kind: "unknown", icon: "❔" };
 }
 
+function FileVisual(props: {
+  visual: { kind: string; icon: string; thumbUrl?: string };
+  size: number;
+  showThumb?: boolean;
+  iconTestId?: string;
+  thumbTestId?: string;
+}) {
+  const { visual, size, showThumb, iconTestId = "file-icon", thumbTestId = "file-thumb" } = props;
+  const style = { width: size, height: size };
+  if (showThumb && visual.kind === "image") {
+    return (
+      <div className="fileThumb" data-testid={thumbTestId} style={style}>
+        {visual.thumbUrl ? <img src={visual.thumbUrl} alt="" /> : <span className="fileThumbPlaceholder">preview</span>}
+      </div>
+    );
+  }
+  return (
+    <div className="fileIcon" data-testid={iconTestId} style={style}>
+      {visual.icon}
+    </div>
+  );
+}
+
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
@@ -1172,6 +1195,11 @@ export default function ProcessInbox(props: { token: string }) {
     if (!confidenceValue && !conflictReason && !explanations.length) return null;
     return { confidenceValue, conflictReason, explanations };
   }, [focusItem]);
+  const focusVisual = useMemo(() => {
+    if (!focusId) return null;
+    const note = focusNote || noteById.get(focusId) || null;
+    return focusItem ? getNoteVisual(focusItem, note) : { kind: "text", icon: "📝" };
+  }, [focusId, focusItem, focusNote, noteById]);
   const showFocusBack = focusIds.length > 1 && focusView === "player" && focusReturnView === "list";
 
   function setSelectedFor(noteId: number, checked: boolean) {
@@ -1954,19 +1982,7 @@ export default function ProcessInbox(props: { token: string }) {
                         />
 
                         <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
-                          {showThumb ? (
-                            <div className="fileThumb" data-testid="file-thumb">
-                              {visual.thumbUrl ? (
-                                <img src={visual.thumbUrl} alt="" />
-                              ) : (
-                                <span className="fileThumbPlaceholder">preview</span>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="fileIcon" data-testid="file-icon">
-                              {visual.icon}
-                            </div>
-                          )}
+                          <FileVisual visual={visual} size={isQueueMode ? 56 : 36} showThumb={showThumb} />
                           <div className="fileMain">
                             <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
                               {label}
@@ -2153,12 +2169,17 @@ export default function ProcessInbox(props: { token: string }) {
                   {focusIds.map((id, index) => {
                     const item = previewItems.find((entry) => entry.note_id === id);
                     const title = getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
+                    const note = noteById.get(id) ?? null;
+                    const metaSource = getSourceLabel(item ?? null, note);
+                    const metaTime = formatShortDate(note?.created_at ?? "");
+                    const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
+                    const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📝" };
                     const isFocusSelected = focusSelectedIds.includes(id);
                     return (
                       <div
                         key={id}
                         className="focusListItem"
-                        data-testid={`manual-focus-list-item-${id}`}
+                        data-testid="focus-list-row"
                         onClick={() => {
                           setFocusIndex(index);
                           if (focusIds.length > 1) setFocusReturnView("list");
@@ -2172,13 +2193,15 @@ export default function ProcessInbox(props: { token: string }) {
                           onClick={(event) => event.stopPropagation()}
                           onChange={() => toggleFocusSelected(id)}
                         />
+                        <FileVisual visual={visual} size={28} showThumb={visual.kind === "image"} />
                         <button
                           type="button"
                           className="focusListSelect"
+                          data-testid={`manual-focus-list-item-${id}`}
                           onClick={(event) => event.preventDefault()}
                         >
-                          <span className="small">#{id}</span>
                           <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>{title}</span>
+                          {meta ? <span className="focusListMeta">{meta}</span> : null}
                         </button>
                         <Button
                           data-testid={`focus-remove-${id}`}
@@ -2256,7 +2279,10 @@ export default function ProcessInbox(props: { token: string }) {
                 <div style={{ marginTop: 10 }} data-testid="focus-player">
                   {focusNote ? (
                     <>
-                      <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
+                      <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                        {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
+                        <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
+                      </div>
                       {focusNote.file_name ? (
                         <div className="small" style={{ marginTop: 6 }}>
                           {focusNote.file_name}{focusNote.mime ? ` (${focusNote.mime})` : ""}
