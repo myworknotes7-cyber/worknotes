@@ -721,8 +721,10 @@ export default function ProcessInbox(props: { token: string }) {
   const focusOpen = focusIds.length > 0;
   const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
   const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
+  const focusEnabled = selectedIds.length >= 1;
+  const focusLayout = selectedIds.length <= 5 ? "player" : "list";
 
-  
+
   useEffect(() => {
     if (!selectedIds.length) setSelectionBarHidden(false);
   }, [selectedIds.length]);
@@ -1497,9 +1499,9 @@ export default function ProcessInbox(props: { token: string }) {
                 <Button
                   data-testid="action-focus"
                   variant="ghost"
-                  title="Фокус"
+                  title={focusLayout === "player" ? "Фокус (плеер)" : "Фокус (список)"}
                   onClick={() => openFocusIds(selectedIds)}
-                  disabled={actionBusy || selectedIds.length !== 1}
+                  disabled={actionBusy || !focusEnabled}
                 >
                   👁
                 </Button>
