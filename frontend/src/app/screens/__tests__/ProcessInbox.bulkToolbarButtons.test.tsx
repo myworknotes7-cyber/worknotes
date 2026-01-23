@@ -10,22 +10,21 @@ vi.mock("../../api/inbox", () => ({
   previewAutoSort: vi.fn(),
   resolveAutoSortApply: vi.fn(),
   ignoreAutoSort: vi.fn(),
-}));
-
-vi.mock("../../api/bulk", () => ({
-  bulkAddTag: vi.fn(),
-  bulkArchive: vi.fn(),
+  undoAutoSort: vi.fn(),
 }));
 
 vi.mock("../../api/notes", () => ({
   deleteNote: vi.fn(),
   archiveNote: vi.fn(),
+  unarchiveNote: vi.fn(),
+  restoreNote: vi.fn(),
   getNote: vi.fn(),
   listNotes: vi.fn(),
 }));
 
 vi.mock("../../api/tags", () => ({
   addTag: vi.fn(),
+  removeTag: vi.fn(),
 }));
 
 const previewAutoSortMock = vi.mocked(previewAutoSort);
