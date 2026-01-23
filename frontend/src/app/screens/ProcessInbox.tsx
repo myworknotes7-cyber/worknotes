@@ -1637,7 +1637,12 @@ export default function ProcessInbox(props: { token: string }) {
                         background: isActive ? "var(--surface2)" : "transparent",
                       }}
                       data-testid={`manual-item-${noteId}`}
-                      onClick={() => setActiveId(noteId)}
+                      onClick={() => {
+                        setActiveId(noteId);
+                        if (mode === "selection" && selectedIds.length > 1 && selectedIds.includes(noteId)) {
+                          openFocus(item);
+                        }
+                      }}
                     >
                       <input
                         type="checkbox"
