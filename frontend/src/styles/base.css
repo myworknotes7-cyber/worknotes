@@ -222,10 +222,131 @@ a{ color: inherit; text-decoration: none; }
   width: 100%;
 }
 
+.manualItem{
+  width: 100%;
+}
+.fileCard{
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  min-height: 112px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.fileRow{
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  min-height: 52px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.fileActive{
+  border-color: rgba(0, 0, 0, 0.2);
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.05);
+}
+.fileCardHeader,
+.fileRowHeader{
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+}
+.fileRowHeader{
+  align-items: center;
+}
+.fileMain{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.fileTitle{
+  font-weight: 700;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fileMeta{
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fileStatus{
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.fileHelper{
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.fileNotice{
+  font-size: 12px;
+  color: #b85b00;
+  margin-top: 6px;
+}
+.fileNotice.muted{
+  color: var(--muted);
+}
+.fileActions{
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.fileIcon{
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--surface2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.fileThumb{
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--surface2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.fileThumb img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fileThumbPlaceholder{
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
 .focusList{
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin-top: 10px;
   max-height: 320px;
   overflow: auto;
@@ -235,6 +356,7 @@ a{ color: inherit; text-decoration: none; }
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
+  min-height: 52px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);

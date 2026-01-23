@@ -5,9 +5,10 @@ import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveM
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../api/inbox";
-import { DomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
+import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag, removeTag } from "../api/tags";
+import { createFileKindRule } from "../api/fileKindRules";
 import {
   acceptObservedPattern,
   dismissObservedPattern,
@@ -70,10 +71,43 @@ const RULE_SUGGESTION_THRESHOLD = 3;
 
 const SYSTEM_TAGS = new Set(["#video", "#audio", "#photo", "#doc", "#linkfile"]);
 
+const HELPER_NO_RULE =
+  "Добавьте правило — и такие файлы будут разбираться автоматически";
+
+const HARD_EXTENSIONS = new Set([
+  ".pdf",
+  ".mp3",
+  ".png",
+  ".mp4",
+  ".docx",
+  ".xlsx",
+  ".pptx",
+  ".zip",
+]);
+
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"]);
+const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".flac"]);
+const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".avi", ".mkv", ".webm"]);
+const DOC_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx"]);
+const ARCHIVE_EXTENSIONS = new Set([".zip", ".rar", ".7z", ".tar", ".gz"]);
+
+const HARD_DOMAINS = [
+  "youtube.com",
+  "youtu.be",
+  "docs.google.com",
+  "drive.google.com",
+  "github.com",
+  "figma.com",
+  "notion.so",
+  "medium.com",
+  "substack.com",
+  "arxiv.org",
+  "habr.com",
+];
+
 const PREVIEW_PAGE_SIZE = 60;
 const PREVIEW_PAGE_STEP = 60;
 const PREVIEW_MAX_LIMIT = 600;
-const VIRTUAL_ROW_HEIGHT = 150;
 const VIRTUAL_HEADER_HEIGHT = 34;
 const VIRTUAL_GROUP_GAP = 12;
 const VIRTUAL_OVERSCAN = 6;
@@ -179,6 +213,127 @@ function getFileKindLabel(note: NoteItem | null): string {
   return "";
 }
 
+function normalizeTagLabel(tag: string): string {
+  const trimmed = (tag || "").trim();
+  if (!trimmed) return "";
+  return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+}
+
+function extractExtension(value: string | null | undefined): string {
+  const raw = (value ?? "").trim().toLowerCase();
+  if (!raw) return "";
+  const clean = raw.split("?")[0].split("#")[0];
+  const idx = clean.lastIndexOf(".");
+  if (idx <= 0 || idx === clean.length - 1) return "";
+  const ext = clean.slice(idx);
+  return ext.length <= 16 ? ext : "";
+}
+
+function extractDomain(value: string | null | undefined): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  if (!raw.includes("://") && !raw.includes("/")) return raw.toLowerCase();
+  try {
+    const normalized = raw.includes("://") ? raw : `https://${raw}`;
+    return new URL(normalized).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function formatShortDate(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getSourceLabel(item: PreviewItem | null, note: NoteItem | null): string {
+  const primary = (item?.primary_domain ?? "").trim();
+  if (primary) return primary;
+  const url = note?.url || item?.detected_urls?.[0] || "";
+  const domain = extractDomain(url);
+  if (domain) return domain;
+  return "telegram";
+}
+
+function getSuggestionTag(item: PreviewItem, note: NoteItem | null): string {
+  const tagFromItem = (item.tags_to_add ?? []).find(Boolean) ?? "";
+  const tagFromNote = note?.suggested_tag ?? "";
+  const tagFromRule = item.matched_rule?.name ?? "";
+  const resolved = normalizeTagLabel(tagFromItem || tagFromNote || tagFromRule);
+  if (resolved) return resolved;
+  const ext = extractExtension(note?.file_name) || extractExtension(note?.url) || extractExtension(item.detected_urls?.[0]);
+  if (ext) {
+    if (IMAGE_EXTENSIONS.has(ext)) return "#photo";
+    if (AUDIO_EXTENSIONS.has(ext)) return "#audio";
+    if (VIDEO_EXTENSIONS.has(ext)) return "#video";
+    if (DOC_EXTENSIONS.has(ext)) return "#doc";
+    if (ARCHIVE_EXTENSIONS.has(ext)) return "#linkfile";
+  }
+  const type = note?.type ?? "";
+  if (type === "photo") return "#photo";
+  if (type === "audio" || type === "voice") return "#audio";
+  if (type === "video") return "#video";
+  if (type === "document") return "#doc";
+  if (type === "link") return "#linkfile";
+  return "";
+}
+
+function hasHardSignal(item: PreviewItem, note: NoteItem | null): boolean {
+  const fileName = note?.file_name ?? "";
+  const url = note?.url || item.detected_urls?.[0] || "";
+  const ext = extractExtension(fileName) || extractExtension(url);
+  if (ext && HARD_EXTENSIONS.has(ext)) return true;
+  const mime = (note?.mime ?? "").toLowerCase();
+  if (mime.startsWith("image/") || mime.startsWith("audio/") || mime.startsWith("video/") || mime === "application/pdf") {
+    return true;
+  }
+  const type = note?.type ?? "";
+  if (["photo", "voice", "audio", "video", "document"].includes(type)) return true;
+  const domain = extractDomain(item.primary_domain || url);
+  if (domain && HARD_DOMAINS.some((hard) => domain === hard || domain.endsWith(`.${hard}`))) return true;
+  if (item.matched_rule?.rule_id != null) return true;
+  return false;
+}
+
+function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
+  const url = note?.url || item.detected_urls?.[0] || "";
+  const fileName = note?.file_name ?? "";
+  const ext = extractExtension(fileName) || extractExtension(url);
+  const mime = (note?.mime ?? "").toLowerCase();
+  const type = note?.type ?? "";
+  const hasImage =
+    type === "photo" || mime.startsWith("image/") || (ext && IMAGE_EXTENSIONS.has(ext));
+  if (hasImage) {
+    return { kind: "image", icon: "🖼️", thumbUrl: url && IMAGE_EXTENSIONS.has(ext) ? url : "" };
+  }
+  if (type === "audio" || type === "voice" || mime.startsWith("audio/") || (ext && AUDIO_EXTENSIONS.has(ext))) {
+    return { kind: "audio", icon: "🎵" };
+  }
+  if (type === "video" || mime.startsWith("video/") || (ext && VIDEO_EXTENSIONS.has(ext))) {
+    return { kind: "video", icon: "🎞️" };
+  }
+  if (ext && ARCHIVE_EXTENSIONS.has(ext)) {
+    return { kind: "archive", icon: "🗜️" };
+  }
+  if (ext && DOC_EXTENSIONS.has(ext)) {
+    return { kind: "doc", icon: "📄" };
+  }
+  if (type === "link" || url) {
+    return { kind: "link", icon: "🔗" };
+  }
+  if (type === "text") {
+    return { kind: "text", icon: "📝" };
+  }
+  return { kind: "unknown", icon: "❔" };
+}
+
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
@@ -213,6 +368,14 @@ export default function ProcessInbox(props: { token: string }) {
   const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
   const [ruleSuggestion, setRuleSuggestion] = useState<{ ruleId: string; domain?: string } | null>(null);
   const [ruleSuggestionBusy, setRuleSuggestionBusy] = useState(false);
+  const [createRuleOpen, setCreateRuleOpen] = useState(false);
+  const [createRuleMode, setCreateRuleMode] = useState<"domain" | "type" | "extension">("domain");
+  const [createRuleDomain, setCreateRuleDomain] = useState("");
+  const [createRuleTarget, setCreateRuleTarget] = useState("");
+  const [createRuleTag, setCreateRuleTag] = useState("");
+  const [createRuleFileKind, setCreateRuleFileKind] = useState("");
+  const [createRuleBusy, setCreateRuleBusy] = useState(false);
+  const [createRuleError, setCreateRuleError] = useState<string | null>(null);
 
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
@@ -422,6 +585,97 @@ export default function ProcessInbox(props: { token: string }) {
       if (!parts.includes(file)) parts.push(file);
     }
     return parts.join(" · ");
+  }
+
+  function defaultFileKind(note: NoteItem | null, item: PreviewItem | null): string {
+    const url = note?.url || item?.detected_urls?.[0] || "";
+    const fileName = note?.file_name || "";
+    const ext = extractExtension(fileName) || extractExtension(url);
+    if (ext) return ext;
+    const mime = note?.mime || "";
+    if (mime && mime.includes("/")) {
+      return `${mime.split("/", 1)[0]}/*`;
+    }
+    const type = note?.type || "";
+    if (type === "photo") return "image/*";
+    if (type === "audio" || type === "voice") return "audio/*";
+    if (type === "video") return "video/*";
+    if (type === "document") return "application/*";
+    return "";
+  }
+
+  function openCreateRule() {
+    const note = focusNote || noteById.get(focusId) || null;
+    const domain = (focusItem?.primary_domain ?? extractDomain(note?.url ?? "")).trim();
+    const fileKind = defaultFileKind(note, focusItem);
+    const suggestedTag = normalizeTagName(focusItem?.matched_rule?.name ?? note?.suggested_tag ?? "");
+
+    setCreateRuleMode(domain ? "domain" : fileKind ? "type" : "extension");
+    setCreateRuleDomain(domain);
+    setCreateRuleTarget(domain || domains[0] || "unsorted");
+    setCreateRuleTag(suggestedTag);
+    setCreateRuleFileKind(fileKind);
+    setCreateRuleError(null);
+    setCreateRuleOpen(true);
+  }
+
+  function closeCreateRule() {
+    setCreateRuleOpen(false);
+    setCreateRuleBusy(false);
+    setCreateRuleError(null);
+  }
+
+  async function applyCreateRule() {
+    if (!props.token || createRuleBusy) return;
+    setCreateRuleBusy(true);
+    setCreateRuleError(null);
+    try {
+      if (createRuleMode === "domain") {
+        const domain = createRuleDomain.trim();
+        const tag = normalizeTagName(createRuleTag);
+        if (!domain) {
+          setCreateRuleError("Введите домен.");
+          return;
+        }
+        if (!tag) {
+          setCreateRuleError("Введите тег.");
+          return;
+        }
+        await createDomainRule(props.token, {
+          domain,
+          mode: "manual",
+          tag_name: tag,
+          include_subdomains: true,
+          is_pinned: true,
+        });
+      } else {
+        let kind = createRuleFileKind.trim();
+        if (!kind) {
+          setCreateRuleError("Введите тип или расширение.");
+          return;
+        }
+        if (!kind.includes("/") && !kind.startsWith(".")) {
+          kind = `.${kind}`;
+        }
+        const target = createRuleTarget.trim();
+        if (!target) {
+          setCreateRuleError("Выберите целевую папку.");
+          return;
+        }
+        await createFileKindRule(props.token, {
+          file_kind: kind,
+          action: "move_to_domain",
+          target_id: target,
+        });
+      }
+      showToast("Правило создано.");
+      closeCreateRule();
+      void loadDomains();
+    } catch (e: any) {
+      setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
+    } finally {
+      setCreateRuleBusy(false);
+    }
   }
 
   function openResolve(item: PreviewItem) {
@@ -684,6 +938,17 @@ export default function ProcessInbox(props: { token: string }) {
     })).filter((group) => group.items.length);
   }, [filteredItems]);
 
+  const selectedIds = Object.keys(selected)
+    .map((x) => parseInt(x, 10))
+    .filter((n) => Number.isFinite(n));
+  const hasSelection = selectedIds.length > 0;
+  const focusOpen = focusIds.length > 0;
+  const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
+  const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
+  const focusEnabled = selectedIds.length >= 1;
+  const focusLayout = selectedIds.length <= 5 ? "player" : "list";
+  const rowHeight = mode === "queue" ? 150 : 56;
+
   const viewportStart = Math.max(0, scrollTop - listOffsetTop);
   const viewportEnd = viewportStart + (viewportHeight || 800);
 
@@ -694,13 +959,13 @@ export default function ProcessInbox(props: { token: string }) {
       const itemsStart = offset + VIRTUAL_HEADER_HEIGHT;
       const viewStart = viewportStart - itemsStart;
       const viewEnd = viewportEnd - itemsStart;
-      const startIndex = Math.max(0, Math.floor(viewStart / VIRTUAL_ROW_HEIGHT) - VIRTUAL_OVERSCAN);
-      const endIndex = Math.min(totalItems, Math.ceil(viewEnd / VIRTUAL_ROW_HEIGHT) + VIRTUAL_OVERSCAN);
-      const topSpacer = Math.max(0, startIndex * VIRTUAL_ROW_HEIGHT);
-      const bottomSpacer = Math.max(0, (totalItems - endIndex) * VIRTUAL_ROW_HEIGHT);
+      const startIndex = Math.max(0, Math.floor(viewStart / rowHeight) - VIRTUAL_OVERSCAN);
+      const endIndex = Math.min(totalItems, Math.ceil(viewEnd / rowHeight) + VIRTUAL_OVERSCAN);
+      const topSpacer = Math.max(0, startIndex * rowHeight);
+      const bottomSpacer = Math.max(0, (totalItems - endIndex) * rowHeight);
       const groupHeight =
         VIRTUAL_HEADER_HEIGHT +
-        totalItems * VIRTUAL_ROW_HEIGHT +
+        totalItems * rowHeight +
         (index < grouped.length - 1 ? VIRTUAL_GROUP_GAP : 0);
       const slice = {
         ...group,
@@ -712,17 +977,7 @@ export default function ProcessInbox(props: { token: string }) {
       offset += groupHeight;
       return slice;
     });
-  }, [grouped, viewportEnd, viewportStart]);
-
-  const selectedIds = Object.keys(selected)
-    .map((x) => parseInt(x, 10))
-    .filter((n) => Number.isFinite(n));
-  const hasSelection = selectedIds.length > 0;
-  const focusOpen = focusIds.length > 0;
-  const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
-  const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
-  const focusEnabled = selectedIds.length >= 1;
-  const focusLayout = selectedIds.length <= 5 ? "player" : "list";
+  }, [grouped, rowHeight, viewportEnd, viewportStart]);
 
 
   useEffect(() => {
@@ -748,6 +1003,12 @@ export default function ProcessInbox(props: { token: string }) {
     void loadDomains();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolveOpen, props.token]);
+
+  useEffect(() => {
+    if (!createRuleOpen) return;
+    void loadDomains();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createRuleOpen, props.token]);
 
   useEffect(() => {
     const updateMetrics = () => {
@@ -780,6 +1041,13 @@ export default function ProcessInbox(props: { token: string }) {
       setResolveChoice((prev) => ({ ...prev, domain: "", ruleId: "" }));
     }
   }, [domains, domainsStatus, resolveChoice.domain]);
+
+  useEffect(() => {
+    if (!createRuleOpen) return;
+    if (!createRuleTarget && domains.length) {
+      setCreateRuleTarget(domains[0]);
+    }
+  }, [createRuleOpen, createRuleTarget, domains]);
   const resolveNote = resolveNoteId ? noteById.get(resolveNoteId) ?? null : null;
   const resolvePreviewTitle = resolveNoteId
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
@@ -867,6 +1135,14 @@ export default function ProcessInbox(props: { token: string }) {
     const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : { id: focusId });
     return getNoteLabel(note);
   }, [focusId, focusItem, focusNote, noteById]);
+  const focusDiagnostics = useMemo(() => {
+    if (!focusItem) return null;
+    const confidenceValue = typeof focusItem.confidence === "number" ? focusItem.confidence.toFixed(2) : null;
+    const conflictReason = focusItem.conflict_reason;
+    const explanations = focusItem.explanations ?? [];
+    if (!confidenceValue && !conflictReason && !explanations.length) return null;
+    return { confidenceValue, conflictReason, explanations };
+  }, [focusItem]);
   const showFocusBack = focusIds.length > 1 && focusView === "player" && focusReturnView === "list";
 
   function setSelectedFor(noteId: number, checked: boolean) {
@@ -1605,39 +1881,29 @@ export default function ProcessInbox(props: { token: string }) {
                 {group.topSpacer ? <div style={{ height: group.topSpacer }} /> : null}
                 {group.visibleItems.map((item) => {
                   const noteId = item.note_id ?? 0;
-                  const appliedTags = localTags[noteId] ?? [];
-                  const tagsList = [
-                    ...(item.tags_to_add ?? []).filter(Boolean),
-                    ...appliedTags,
-                  ];
-                  const tags = tagsList.length ? Array.from(new Set(tagsList)).join(" ") : "-";
-                  const url = item.detected_urls?.[0] ?? "";
-                  const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
-                  const conflictReason = item.conflict_reason;
-                  const explanations = item.explanations ?? [];
-                  const showDiagnostics = Boolean(confidenceValue || conflictReason || explanations.length);
+                  const note = noteById.get(noteId) ?? null;
+                  const label = getNoteLabel({ ...item, ...(note ?? {}), id: noteId });
+                  const metaSource = getSourceLabel(item, note);
+                  const metaTime = formatShortDate(note?.created_at ?? "");
+                  const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
+                  const suggestionTag = getSuggestionTag(item, note);
+                  const hasSuggestion = Boolean(suggestionTag) && hasHardSignal(item, note);
+                  const statusLabel = hasSuggestion ? `→ ${suggestionTag}` : "Без правила";
+                  const visual = getNoteVisual(item, note);
+                  const showThumb = mode === "queue" && visual.kind === "image";
                   const isIgnored = !!item.ignored;
                   const ignoreBusy = ignoreBusyId === noteId;
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
                   const isActive = activeId === noteId;
-                  const label = getNoteLabel({ ...item, ...(noteById.get(noteId) ?? {}), id: noteId });
-                  const meta = noteMeta(noteById.get(noteId) ?? null);
-                  const ruleMode = item.matched_rule?.mode ?? null;
-                  const ruleModeLabel =
-                    ruleMode === "suggest" ? "suggest" : ruleMode === "manual" ? "manual" : null;
+                  const isQueueMode = mode === "queue";
+                  const isSelectionMode = mode === "selection";
 
                   return (
                     <div
                       key={noteId}
-                      className="row"
-                      style={{
-                        gap: 10,
-                        alignItems: "flex-start",
-                        padding: "6px 4px",
-                        borderRadius: 8,
-                        background: isActive ? "var(--surface2)" : "transparent",
-                      }}
+                      className="manualItem"
+                      style={{ padding: "4px 0" }}
                       data-testid={`manual-item-${noteId}`}
                       onClick={() => {
                         setActiveId(noteId);
@@ -1646,39 +1912,80 @@ export default function ProcessInbox(props: { token: string }) {
                         }
                       }}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        data-testid={`manual-item-checkbox-${noteId}`}
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={(e) => setSelectedFor(noteId, e.target.checked)}
-                      />
+                      <div
+                        className={`${isQueueMode ? "fileCard" : "fileRow"}${isActive ? " fileActive" : ""}`}
+                        data-testid={isQueueMode ? "file-card" : "file-row"}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          data-testid={`manual-item-checkbox-${noteId}`}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={(e) => setSelectedFor(noteId, e.target.checked)}
+                        />
 
-                      <div style={{ flex: 1 }}>
-                        <div>
-                          <b>#{noteId}</b>{" "}
-                          <span className="small" style={{ color: "var(--text)" }} data-testid={`inbox-label-${noteId}`}>
-                            {label}
-                          </span>
-                        </div>
-                        {meta ? <div className="small muted" style={{ marginTop: 4 }}>{meta}</div> : null}
-                        <div className="small" style={{ marginTop: 4, color: "#555" }}>Теги: {tags}</div>
-                        {ruleModeLabel ? (
-                          <div className="small muted" style={{ marginTop: 4 }}>
-                            Режим правила: {ruleModeLabel}
+                        <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
+                          {showThumb ? (
+                            <div className="fileThumb" data-testid="file-thumb">
+                              {visual.thumbUrl ? (
+                                <img src={visual.thumbUrl} alt="" />
+                              ) : (
+                                <span className="fileThumbPlaceholder">preview</span>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="fileIcon" data-testid="file-icon">
+                              {visual.icon}
+                            </div>
+                          )}
+                          <div className="fileMain">
+                            <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
+                              {label}
+                            </div>
+                            {(meta || statusLabel) ? (
+                              <div className="fileMeta">
+                                {meta}
+                                {isSelectionMode ? (
+                                  <>
+                                    {meta ? " · " : null}
+                                    {hasSuggestion ? (
+                                      <span data-testid="file-status-suggestion">{statusLabel}</span>
+                                    ) : (
+                                      <span data-testid="file-status-norule">{statusLabel}</span>
+                                    )}
+                                  </>
+                                ) : null}
+                              </div>
+                            ) : null}
+                            {isQueueMode ? (
+                              <>
+                                {hasSuggestion ? (
+                                  <div className="fileStatus" data-testid="file-status-suggestion">
+                                    Предложение: {statusLabel}
+                                  </div>
+                                ) : (
+                                  <div className="fileStatus" data-testid="file-status-norule">
+                                    Без правила
+                                  </div>
+                                )}
+                                {!hasSuggestion ? (
+                                  <div className="fileHelper" data-testid="file-helper">
+                                    {HELPER_NO_RULE}
+                                  </div>
+                                ) : null}
+                                {item.needs_review ? (
+                                  <div className="fileNotice">Нужна проверка</div>
+                                ) : null}
+                                {isIgnored ? (
+                                  <div className="fileNotice muted">игнор</div>
+                                ) : null}
+                              </>
+                            ) : null}
                           </div>
-                        ) : null}
-                        {url ? <div className="small" style={{ marginTop: 4, wordBreak: "break-all", color: "#555" }}>{url}</div> : null}
+                        </div>
 
-                        {item.needs_review ? (
-                          <div className="small" style={{ marginTop: 6, color: "#b85b00" }}>Нужна проверка</div>
-                        ) : null}
-                        {isIgnored ? (
-                          <div className="small muted" style={{ marginTop: 6 }}>игнор</div>
-                        ) : null}
-
-                        {mode === "queue" ? (
-                          <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
+                        {isQueueMode ? (
+                          <div className="fileActions">
                             <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openFocus(item)} disabled={!noteId}>
                               Разобрать
                             </Button>
@@ -1690,14 +1997,6 @@ export default function ProcessInbox(props: { token: string }) {
                             >
                               {isIgnored ? "Вернуть" : "Игнор"}
                             </Button>
-                          </div>
-                        ) : null}
-
-                        {showDiagnostics ? (
-                          <div className="small" style={{ marginTop: 8, color: "#555" }}>
-                            {confidenceValue ? <div>уверенность: {confidenceValue}</div> : null}
-                            {conflictReason ? <div>причина: {conflictReason}</div> : null}
-                            {explanations.length ? <div>пояснения: {explanations.join("; ")}</div> : null}
                           </div>
                         ) : null}
                       </div>
@@ -1871,6 +2170,9 @@ export default function ProcessInbox(props: { token: string }) {
                   <Button data-testid="manual-focus-bulk-resolve" onClick={focusResolveBulk} disabled={actionBusy}>
                     Применить
                   </Button>
+                  <Button data-testid="focus-create-rule" variant="secondary" onClick={openCreateRule} disabled={!focusCount}>
+                    Создать правило
+                  </Button>
                   <Button data-testid="manual-focus-bulk-ignore" onClick={applyFocusBulkIgnore} disabled={actionBusy}>
                     Игнор
                   </Button>
@@ -1953,6 +2255,19 @@ export default function ProcessInbox(props: { token: string }) {
                       <div className="small" style={{ marginTop: 12 }}>
                         Теги: {Array.from(new Set([...(focusNote.tags ?? []), ...(localTags[focusId] ?? [])])).join(" ") || "-"}
                       </div>
+                      {focusDiagnostics ? (
+                        <div className="small" style={{ marginTop: 10, color: "#555" }}>
+                          {focusDiagnostics.confidenceValue ? (
+                            <div>Уверенность: {focusDiagnostics.confidenceValue}</div>
+                          ) : null}
+                          {focusDiagnostics.conflictReason ? (
+                            <div>Причина: {focusDiagnostics.conflictReason}</div>
+                          ) : null}
+                          {focusDiagnostics.explanations.length ? (
+                            <div>Пояснения: {focusDiagnostics.explanations.join("; ")}</div>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </>
                   ) : (
                     <div className="small">{focusBusy ? "Загрузка..." : "Нет деталей"}</div>
@@ -1962,6 +2277,9 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
                   <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusId}>
                     Применить
+                  </Button>
+                  <Button data-testid="focus-create-rule" variant="secondary" onClick={openCreateRule} disabled={!focusId}>
+                    Создать правило
                   </Button>
                   <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
                     Игнор
@@ -1981,6 +2299,112 @@ export default function ProcessInbox(props: { token: string }) {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      ) : null}
+
+      {createRuleOpen ? (
+        <div
+          className="sheetBackdrop sheetBackdropTop"
+          data-testid="manual-create-rule"
+          onClick={closeCreateRule}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontWeight: 800, marginBottom: 8 }}>Создать правило</div>
+            <div className="col" style={{ gap: 8 }}>
+              <label className="row" style={{ gap: 8 }}>
+                <input
+                  type="radio"
+                  name="create-rule-mode"
+                  checked={createRuleMode === "domain"}
+                  onChange={() => setCreateRuleMode("domain")}
+                />
+                По домену
+              </label>
+              <label className="row" style={{ gap: 8 }}>
+                <input
+                  type="radio"
+                  name="create-rule-mode"
+                  checked={createRuleMode === "type"}
+                  onChange={() => setCreateRuleMode("type")}
+                />
+                По типу файла
+              </label>
+              <label className="row" style={{ gap: 8 }}>
+                <input
+                  type="radio"
+                  name="create-rule-mode"
+                  checked={createRuleMode === "extension"}
+                  onChange={() => setCreateRuleMode("extension")}
+                />
+                По расширению
+              </label>
+            </div>
+
+            {createRuleMode === "domain" ? (
+              <div className="col" style={{ gap: 10, marginTop: 12 }}>
+                <div className="small">Домен</div>
+                <Input
+                  placeholder="example.com"
+                  value={createRuleDomain}
+                  onChange={(e) => setCreateRuleDomain(e.target.value)}
+                />
+                <div className="small">Тег</div>
+                <Input
+                  placeholder="#tag"
+                  value={createRuleTag}
+                  onChange={(e) => setCreateRuleTag(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div className="col" style={{ gap: 10, marginTop: 12 }}>
+                <div className="small">
+                  {createRuleMode === "type" ? "Тип файла" : "Расширение"}
+                </div>
+                <Input
+                  placeholder={createRuleMode === "type" ? "image/* или audio/*" : ".pdf"}
+                  value={createRuleFileKind}
+                  onChange={(e) => setCreateRuleFileKind(e.target.value)}
+                />
+                <div className="small">Папка</div>
+                {domains.length ? (
+                  <select
+                    className="h-11 w-full rounded-xl bg-white border border-black/10 px-3 text-sm shadow-sm"
+                    value={createRuleTarget}
+                    onChange={(e) => setCreateRuleTarget(e.target.value)}
+                  >
+                    {domains.map((domain) => (
+                      <option key={domain} value={domain}>
+                        {domain}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    placeholder="domain"
+                    value={createRuleTarget}
+                    onChange={(e) => setCreateRuleTarget(e.target.value)}
+                  />
+                )}
+              </div>
+            )}
+
+            {createRuleError ? (
+              <div className="small" style={{ marginTop: 10, color: "#b85b00" }}>
+                {createRuleError}
+              </div>
+            ) : null}
+
+            <div className="row" style={{ marginTop: 12, gap: 8 }}>
+              <Button variant="secondary" onClick={closeCreateRule} disabled={createRuleBusy}>
+                Отмена
+              </Button>
+              <Button onClick={() => void applyCreateRule()} disabled={createRuleBusy}>
+                Сохранить
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}

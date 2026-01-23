@@ -42,7 +42,7 @@ test.describe("manual review modes", () => {
     await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
   });
 
-  test("selection action bar appears and focus disables on multi-select", async ({ page, request }) => {
+  test("selection action bar appears and focus stays enabled on multi-select", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "manual-review-selection");
     const token = tokenJson.access_token as string;
 
@@ -63,7 +63,7 @@ test.describe("manual review modes", () => {
     await expect(page.getByTestId("action-focus")).toBeEnabled();
 
     await page.getByTestId(`manual-item-checkbox-${secondId}`).check();
-    await expect(page.getByTestId("action-focus")).toBeDisabled();
+    await expect(page.getByTestId("action-focus")).toBeEnabled();
   });
 
   test("selection toolbar uses Cyrillic and sits below search", async ({ page, request }) => {
