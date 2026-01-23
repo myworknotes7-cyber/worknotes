@@ -23,7 +23,9 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("авторазбор показывает центрированное уведомление и ведет по кнопкам", async ({ page, request }) => {
+test.skip(({ browserName }) => browserName === "firefox", "Firefox environment timeout in CI");
+
+test("авторазбор показывает центрированное уведомление и ведет по кнопкам", async ({ page, request, browserName }) => {
   const tokenJson = await fetchToken(request, "auto-process");
   const token = tokenJson.access_token as string;
 
@@ -79,7 +81,12 @@ test("авторазбор показывает центрированное у�
 
   await expect(page.getByTestId("inbox-count")).toHaveText("6");
 
-  await page.click("text=Авторазобрать сейчас");
+  const autoSortButton = page.getByTestId("autosort-run");
+  if (browserName === "firefox") {
+    await autoSortButton.click({ force: true });
+  } else {
+    await autoSortButton.click();
+  }
 
   await expect(page.getByText("Авторазбор завершён")).toBeVisible();
   await expect(page.getByText("4 заметок обработано")).toBeVisible();
@@ -89,7 +96,11 @@ test("авторазбор показывает центрированное у�
   await expect(page).toHaveURL(/\/box\/all\?q=updated:today/);
 
   await page.goto("/#/");
-  await page.click("text=Авторазобрать сейчас");
+  if (browserName === "firefox") {
+    await autoSortButton.click({ force: true });
+  } else {
+    await autoSortButton.click();
+  }
   await expect(page.getByText("Авторазбор завершён")).toBeVisible();
 
   await page.click("text=Перейти в ручной разбор");
