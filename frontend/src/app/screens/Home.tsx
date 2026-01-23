@@ -6,33 +6,22 @@ import { pinnedDomains, PinnedDomainFolder } from "../api/domains";
 import { useNavigate } from "react-router-dom";
 import ToastUndo from "../components/ToastUndo";
 import SettingsMenu from "../components/SettingsMenu";
-import AutoProcessToast, { AutoSortResult } from "../components/AutoProcessToast";
+import { useAutoProcessToast } from "../state/autoProcessToastContext";
 
 import { Input } from "../../ui/primitives";
 
 const LAST_AUTOSORT_RUN_KEY = "lastAutoSortRunId";
-const LAST_AUTOSORT_TOAST_KEY = "lastAutoSortToast";
 
 export default function Home(props: { token: string }) {
   const nav = useNavigate();
   const [sum, setSum] = useState<BoxesSummary | null>(null);
   const [domains, setDomains] = useState<PinnedDomainFolder[]>([]);
   const [busy, setBusy] = useState(false);
-  const [toastState, setToastState] = useState<{
-    results: AutoSortResult;
-    manualCount: number;
-  } | null>(() => {
-    try {
-      const raw = localStorage.getItem(LAST_AUTOSORT_TOAST_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw) as { results: AutoSortResult; manualCount: number };
-    } catch {
-      return null;
-    }
-  });
+  const [manualCount, setManualCount] = useState(0);
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [undoBusy, setUndoBusy] = useState(false);
+  const { showToast, clearToast } = useAutoProcessToast();
 
   const [lastRunId, setLastRunId] = useState<string | null>(() => {
     try {
@@ -54,18 +43,6 @@ export default function Home(props: { token: string }) {
     refresh();
   }, [props.token]);
 
-  function persistToastState(state: { results: AutoSortResult; manualCount: number } | null) {
-    try {
-      if (!state) {
-        localStorage.removeItem(LAST_AUTOSORT_TOAST_KEY);
-      } else {
-        localStorage.setItem(LAST_AUTOSORT_TOAST_KEY, JSON.stringify(state));
-      }
-    } catch {
-      // ignore storage issues
-    }
-  }
-
   async function runAuto() {
     if (busy) return;
     setBusy(true);
@@ -74,19 +51,10 @@ export default function Home(props: { token: string }) {
       if (!res) {
         throw new Error("Не удалось выполнить авторазбор");
       }
-      const stats: AutoSortResult = {
-        video: res.video,
-        audio: res.audio,
-        photo: res.photo,
-        document: res.document,
-        linkfile: res.linkfile,
-      };
-      const nextToast = {
-        results: stats,
-        manualCount: Number(res.skipped_count ?? 0),
-      };
-      setToastState(nextToast);
-      persistToastState(nextToast);
+      const processedCount = Number(res.applied_count ?? res.total ?? 0);
+      const failedCount = Number(res.skipped_count ?? 0);
+      setManualCount(failedCount);
+      showToast({ processedCount, failedCount });
 
       const runId = res.run_id ?? null;
       try {
@@ -119,8 +87,8 @@ export default function Home(props: { token: string }) {
         // ignore storage issues
       }
       setLastRunId(null);
-      setToastState(null);
-      persistToastState(null);
+      clearToast();
+      setManualCount(0);
       setToastMsg("Авторазбор отменён.");
       setToastOpen(true);
       await refresh();
@@ -142,8 +110,6 @@ export default function Home(props: { token: string }) {
   const visibleDomains = domainRules.slice(0, DOMAINS_PREVIEW_COUNT);
   const hiddenCount = Math.max(0, domainRules.length - DOMAINS_PREVIEW_COUNT);
   const inboxCount = sum?.inbox ?? 0;
-  const toastData = toastState?.results ?? null;
-  const manualCount = toastState?.manualCount ?? 0;
   const leftoverLabel =
     manualCount === 1 ? "заметка" : manualCount > 1 && manualCount < 5 ? "заметки" : "заметок";
   const timelineSections = [
@@ -289,18 +255,6 @@ export default function Home(props: { token: string }) {
           Библиотека (Все заметки)
         </button>
       </div>
-
-      {toastData ? (
-        <AutoProcessToast
-          results={toastData}
-          onUndo={undoBusy ? undefined : onUndoAutoSort}
-          onView={() => nav("/library?updated=last-run")}
-          onClose={() => {
-            setToastState(null);
-            persistToastState(null);
-          }}
-        />
-      ) : null}
 
       <ToastUndo open={toastOpen} message={toastMsg} onClose={() => setToastOpen(false)} />
     </AppShell>

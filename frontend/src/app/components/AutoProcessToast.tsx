@@ -1,59 +1,60 @@
-﻿import * as Toast from "@radix-ui/react-toast";
-import { useEffect, useMemo, useState } from "react";
-
-export type AutoSortResult = Record<string, number | undefined>;
+﻿import { useNavigate } from "react-router-dom";
 
 type Props = {
-  results: AutoSortResult;
-  onUndo?: () => void;
-  onView?: () => void;
-  onClose?: () => void;
+  processedCount?: number;
+  failedCount?: number;
+  onClose: () => void;
 };
 
-export default function AutoProcessToast({ results, onUndo, onView, onClose }: Props) {
-  const [open, setOpen] = useState(true);
+export default function AutoProcessToast({ processedCount, failedCount, onClose }: Props) {
+  const nav = useNavigate();
 
-  useEffect(() => {
-    setOpen(true);
-  }, [results]);
+  const hasData = Boolean((processedCount ?? 0) > 0 || (failedCount ?? 0) > 0);
 
-  const summary = useMemo(() => {
-    return Object.entries(results)
-      .filter(([, count]) => typeof count === "number" && count > 0)
-      .map(([label, count]) => `→ #${label}: ${count}`)
-      .join("\n");
-  }, [results]);
+  function handleLibrary() {
+    nav("/library?status=all");
+    onClose();
+  }
+
+  function handleManual() {
+    nav("/process");
+    onClose();
+  }
 
   return (
-    <Toast.Provider swipeDirection="right">
-      <Toast.Root
-        open={open}
-        onOpenChange={(nextOpen) => {
-          setOpen(nextOpen);
-          if (!nextOpen) {
-            onClose?.();
-          }
-        }}
-        className="wn-surface w-[360px] max-w-[92vw] p-4 text-white"
-      >
-        <Toast.Title className="text-sm font-semibold">✅ Авторазбор завершён</Toast.Title>
-        <Toast.Description asChild>
-          <pre className="mt-2 text-xs whitespace-pre-wrap text-white/80">
-            {summary || "Нет новых изменений."}
-          </pre>
-        </Toast.Description>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button className="wn-btn-primary" type="button" onClick={onView}>
+    <div className="fixed inset-0 z-50 pointer-events-none">
+      <div className="pointer-events-auto absolute left-1/2 top-1/2 w-[360px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
+        <div className="flex items-start justify-between gap-4">
+          <div className="text-sm font-semibold">✅ Авторазбор завершён</div>
+          <button className="text-white/60 hover:text-white" onClick={onClose} aria-label="Закрыть">
+            ×
+          </button>
+        </div>
+
+        {hasData ? (
+          <div className="mt-3 space-y-1 text-sm">
+            {processedCount ? (
+              <div>✔ {processedCount} заметок обработано и покинули Inbox</div>
+            ) : null}
+            {failedCount ? (
+              <div className="text-yellow-300">
+                ❌ {failedCount} заметок не удалось обработать — требуют ручного разбора
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-3 text-sm text-white/70">Авторазбор завершён. Нет новых изменений.</div>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="wn-btn-primary" type="button" onClick={handleLibrary}>
             Смотреть обработанные
           </button>
-          {onUndo ? (
-            <button className="wn-btn" type="button" onClick={onUndo}>
-              Отменить
-            </button>
-          ) : null}
+          <button className="wn-btn" type="button" onClick={handleManual}>
+            Перейти в ручной разбор
+          </button>
         </div>
-      </Toast.Root>
-      <Toast.Viewport className="fixed right-4 top-4 z-50 flex max-w-[100vw] flex-col gap-2 outline-none" />
-    </Toast.Provider>
+      </div>
+    </div>
   );
 }

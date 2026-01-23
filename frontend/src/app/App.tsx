@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./state/authStore";
+import { AutoProcessToastProvider } from "./state/autoProcessToastContext";
 import Home from "./screens/Home";
 import ProcessInbox from "./screens/ProcessInbox";
 import Settings from "./screens/Settings";
@@ -16,17 +17,19 @@ export default function App() {
   if (!token) return <div className="safe">Нужно войти</div>;
 
   return (
-    <Routes>
-      <Route path="/" element={<Home token={token} />} />
-      <Route path="/process" element={<ProcessInbox token={token} />} />
-      <Route path="/auto-sort" element={<AutoSort token={token} />} />
-      <Route path="/inbox/manual" element={<Navigate to="/process" replace />} />
-      <Route path="/settings" element={<Settings token={token} />} />
-      <Route path="/pro" element={<Pro token={token} />} />
-      <Route path="/library" element={<Library />} />
-      <Route path="/box/:id" element={<Box token={token} />} />
-      <Route path="/box/tag/:tag" element={<TagBox token={token} />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AutoProcessToastProvider>
+      <Routes>
+        <Route path="/" element={<Home token={token} />} />
+        <Route path="/process" element={<ProcessInbox token={token} />} />
+        <Route path="/auto-sort" element={<AutoSort token={token} />} />
+        <Route path="/inbox/manual" element={<Navigate to="/process" replace />} />
+        <Route path="/settings" element={<Settings token={token} />} />
+        <Route path="/pro" element={<Pro token={token} />} />
+        <Route path="/library" element={<Library />} />
+        <Route path="/box/:id" element={<Box token={token} />} />
+        <Route path="/box/tag/:tag" element={<TagBox token={token} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AutoProcessToastProvider>
   );
 }

@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("авторазбор показывает toast и обновляет UI", async ({ page, request }) => {
+test("авторазбор показывает центрированное уведомление и ведет по кнопкам", async ({ page, request }) => {
   const tokenJson = await fetchToken(request, "auto-process");
   const token = tokenJson.access_token as string;
 
@@ -68,24 +68,10 @@ test("авторазбор показывает toast и обновляет UI",
       contentType: "application/json",
       body: JSON.stringify({
         total: 4,
-        video: 3,
-        audio: 0,
-        photo: 0,
-        document: 2,
-        linkfile: 0,
-        applied_count: 5,
+        applied_count: 4,
         skipped_count: 2,
         run_id: "run-1",
       }),
-    });
-  });
-
-  await page.route("**/api/inbox/auto_sort/undo", async (route) => {
-    inboxCount = 6;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ undone_count: 2 }),
     });
   });
 
@@ -96,16 +82,16 @@ test("авторазбор показывает toast и обновляет UI",
   await page.click("text=Авторазобрать сейчас");
 
   await expect(page.getByText("Авторазбор завершён")).toBeVisible();
-  await expect(page.getByText("#video")).toBeVisible();
+  await expect(page.getByText("4 заметок обработано")).toBeVisible();
+  await expect(page.getByText("2 заметок не удалось")).toBeVisible();
 
   await page.click("text=Смотреть обработанные");
-  await expect(page).toHaveURL(/updated=last-run/);
+  await expect(page).toHaveURL(/\/library\?status=all/);
 
-  await page.goBack();
+  await page.goto("/#/");
+  await page.click("text=Авторазобрать сейчас");
+  await expect(page.getByText("Авторазбор завершён")).toBeVisible();
 
-  await expect(page.getByText("Отменить")).toBeVisible();
-  await page.click("text=Отменить");
-
-  await expect(page.getByText("Авторазбор отменён")).toBeVisible();
-  await expect(page.getByTestId("inbox-count")).toHaveText("6");
+  await page.click("text=Перейти в ручной разбор");
+  await expect(page).toHaveURL(/\/process/);
 });
