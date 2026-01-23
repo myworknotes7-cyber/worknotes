@@ -133,6 +133,23 @@ export default function Home(props: { token: string }) {
   const DOMAINS_COLLAPSED_COUNT = 2;
   const visibleDomains = domainsExpanded ? domains : domains.slice(0, DOMAINS_COLLAPSED_COUNT);
   const hiddenCount = Math.max(0, domains.length - DOMAINS_COLLAPSED_COUNT);
+  const timelineSections = [
+    {
+      title: "Сегодня",
+      items: [
+        { icon: "📄", title: "Рабочие заметки.pdf", time: "12:40" },
+        { icon: "🎧", title: "Новая запись встречи", time: "09:10" },
+        { icon: "🖼️", title: "Фото с экрана", time: "08:25" },
+      ],
+    },
+    {
+      title: "Вчера",
+      items: [
+        { icon: "🔗", title: "Ссылка на доклад", time: "19:18" },
+        { icon: "📄", title: "Конспект главы 3", time: "16:02" },
+      ],
+    },
+  ];
 
   return (
     <AppShell
@@ -169,7 +186,7 @@ export default function Home(props: { token: string }) {
         </div>
 
         {/* Inbox focus */}
-        <div className="wn-surface p-5 md:p-6">
+        <div className="wn-surface p-4 md:p-5">
           <div className="flex items-center justify-between gap-6">
             <div>
               <div className="wn-title">Инбокс</div>
@@ -186,7 +203,12 @@ export default function Home(props: { token: string }) {
             >
               Разобрать вручную
             </button>
-            <button className="wn-btn w-full" data-testid="autosort-run" onClick={runAuto} disabled={busy}>
+            <button
+              className="wn-btn-primary w-full"
+              data-testid="autosort-run"
+              onClick={runAuto}
+              disabled={busy}
+            >
               {busy ? "Разбираю…" : "Авторазобрать сейчас"}
             </button>
             {lastAutoMsg ? <div className="wn-muted">{lastAutoMsg}</div> : null}
@@ -212,7 +234,7 @@ export default function Home(props: { token: string }) {
             </div>
 
             <div
-              className="mt-4 flex flex-col gap-2"
+              className="mt-3 flex flex-col gap-1"
               style={{
                 maxHeight: domainsExpanded ? 320 : undefined,
                 overflowY: domainsExpanded ? "auto" : "visible",
@@ -222,7 +244,7 @@ export default function Home(props: { token: string }) {
               {visibleDomains.map((d) => (
                 <button
                   key={d.id}
-                  className="wn-row text-left"
+                  className="wn-row px-3 py-2 text-left"
                   onClick={() => nav(`/box/tag/${encodeURIComponent(d.tag_name)}`)}
                 >
                   <div className="flex flex-col">
@@ -244,21 +266,52 @@ export default function Home(props: { token: string }) {
           </div>
         ) : null}
 
-        {/* Archive / Trash */}
-        <div className="wn-surface p-4">
-          <button className="wn-row w-full text-left" data-testid="tile-archived" onClick={() => nav("/box/archived")}>
-            <span>Архив</span>
-            <span className="wn-chip">{sum?.archived ?? 0}</span>
-          </button>
-          <div className="wn-divider" />
-          <button className="wn-row w-full text-left" data-testid="tile-deleted" onClick={() => nav("/box/deleted")}>
-            <span>Корзина</span>
-            <span className="wn-chip">{sum?.deleted ?? 0}</span>
+        {/* Timeline */}
+        <div className="flex flex-col gap-4">
+          {timelineSections.map((section) => (
+            <div key={section.title} className="flex flex-col gap-2">
+              <div className="wn-muted text-xs uppercase tracking-widest">{section.title}</div>
+              <div className="flex flex-col">
+                {(section.title === "Сегодня" ? section.items.slice(0, 2) : section.items.slice(0, 1)).map((item) => (
+                  <div
+                    key={`${section.title}-${item.title}-${item.time}`}
+                    className="flex items-center gap-2 border-b border-white/5 py-1.5 last:border-b-0"
+                  >
+                    <span className="text-sm">{item.icon}</span>
+                    <span className="flex-1 text-sm">{item.title}</span>
+                    <span className="wn-muted text-xs">{item.time}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <button className="text-left text-xs text-white/50 hover:text-white" onClick={() => nav("/box/inbox")}>
+            Показать всё →
           </button>
         </div>
 
         <div className="wn-muted">
           Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
+        </div>
+
+        {/* Archive / Trash */}
+        <div className="flex flex-row gap-3">
+          <button
+            className="flex w-full flex-1 items-center justify-between rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:border-white/20 hover:text-white"
+            data-testid="tile-archived"
+            onClick={() => nav("/box/archived")}
+          >
+            <span>Архив</span>
+            <span className="text-xs text-white/50">{sum?.archived ?? 0}</span>
+          </button>
+          <button
+            className="flex w-full flex-1 items-center justify-between rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 transition hover:border-white/20 hover:text-white"
+            data-testid="tile-deleted"
+            onClick={() => nav("/box/deleted")}
+          >
+            <span>Корзина</span>
+            <span className="text-xs text-white/50">{sum?.deleted ?? 0}</span>
+          </button>
         </div>
       </div>
 
