@@ -79,20 +79,16 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("clear focus list also clears manual selection", async () => {
-  mockPreview([11, 12, 13, 14, 15, 16]);
+test("clear selection action clears manual selection", async () => {
+  mockPreview([11, 12, 13]);
   renderProcess();
 
   const user = userEvent.setup();
-  for (const id of [11, 12, 13, 14, 15, 16]) {
-    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
-  }
+  await user.click(await screen.findByTestId("manual-item-checkbox-11"));
+  await user.click(await screen.findByTestId("manual-item-checkbox-12"));
 
-  await user.click(screen.getByTestId("manual-item-11"));
-  expect(await screen.findByTestId("manual-focus")).toBeInTheDocument();
-
-  await user.click(screen.getByTestId("focus-clear-list"));
-  expect(screen.queryByTestId("manual-focus")).toBeNull();
+  expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
+  await user.click(screen.getByTestId("action-clear-selection"));
   expect(screen.queryByTestId("selection-toolbar")).toBeNull();
   expect(screen.getByTestId("manual-item-checkbox-11")).not.toBeChecked();
   expect(screen.getByTestId("manual-item-checkbox-12")).not.toBeChecked();

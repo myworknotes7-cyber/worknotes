@@ -79,7 +79,7 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("focus list remove updates count and rows", async () => {
+test("focus list shows count and has no remove buttons", async () => {
   mockPreview([1, 2, 3, 4, 5, 6]);
   renderProcess();
 
@@ -90,29 +90,10 @@ test("focus list remove updates count and rows", async () => {
 
   await user.click(screen.getByTestId("manual-item-1"));
   expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("6 элементов");
-
-  await user.click(screen.getByTestId("focus-remove-3"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("5 элементов");
-  expect(screen.queryByTestId("manual-focus-list-item-3")).toBeNull();
+  expect(screen.queryByText("Убрать")).toBeNull();
 });
 
-test("clear focus list closes focus modal", async () => {
-  mockPreview([11, 12, 13, 14, 15, 16]);
-  renderProcess();
-
-  const user = userEvent.setup();
-  for (const id of [11, 12, 13, 14, 15, 16]) {
-    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
-  }
-
-  await user.click(screen.getByTestId("manual-item-11"));
-  expect(await screen.findByTestId("manual-focus")).toBeInTheDocument();
-
-  await user.click(screen.getByTestId("focus-clear-list"));
-  expect(screen.queryByTestId("manual-focus")).toBeNull();
-});
-
-test("remove current item in player advances focus", async () => {
+test("focus player has no remove button", async () => {
   mockPreview([21, 22, 23]);
   renderProcess();
 
@@ -124,7 +105,5 @@ test("remove current item in player advances focus", async () => {
   await user.click(screen.getByTestId("manual-item-21"));
   expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
   expect(screen.getByTestId("focus-title")).toHaveTextContent("Фокус #21 (1/3)");
-
-  await user.click(screen.getByTestId("focus-remove-current"));
-  expect(await screen.findByTestId("focus-title")).toHaveTextContent("Фокус #22 (1/2)");
+  expect(screen.queryByText("Убрать")).toBeNull();
 });

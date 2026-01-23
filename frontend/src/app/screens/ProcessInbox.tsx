@@ -1525,49 +1525,6 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusReturnView(null);
   }
 
-  function clearFocusList() {
-    closeFocus();
-    setSelected({});
-    setSelectionBarHidden(false);
-  }
-
-  function removeFromFocus(noteId: number) {
-    const currentView = focusView;
-    const currentIndex = focusIndex;
-    const currentFocusId = focusId;
-
-    setFocusIds((prev) => {
-      const index = prev.indexOf(noteId);
-      if (index === -1) return prev;
-
-      const nextIds = prev.filter((id) => id !== noteId);
-      if (!nextIds.length) {
-        setFocusIndex(0);
-        setFocusView("player");
-        setFocusNote(null);
-        setFocusBusy(false);
-        setFocusReturnView(null);
-        return [];
-      }
-
-      if (currentView === "player") {
-        if (noteId === currentFocusId) {
-          const nextIndex = Math.min(currentIndex, nextIds.length - 1);
-          setFocusIndex(nextIndex);
-        } else if (index < currentIndex) {
-          setFocusIndex(Math.max(0, currentIndex - 1));
-        }
-      } else if (currentIndex >= nextIds.length) {
-        setFocusIndex(Math.max(0, nextIds.length - 1));
-      }
-
-      if (nextIds.length <= 1) {
-        setFocusReturnView(null);
-      }
-      return nextIds;
-    });
-  }
-
   function dropFocusIds(ids: number[]) {
     if (!ids.length) return;
     const removeSet = new Set(ids);
@@ -2147,16 +2104,6 @@ export default function ProcessInbox(props: { token: string }) {
                           <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>{title}</span>
                           {meta ? <span className="focusListMeta">{meta}</span> : null}
                         </button>
-                        <Button
-                          data-testid={`focus-remove-${id}`}
-                          variant="ghost"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            removeFromFocus(id);
-                          }}
-                        >
-                          Убрать
-                        </Button>
                       </div>
                     );
                   })}
@@ -2289,9 +2236,6 @@ export default function ProcessInbox(props: { token: string }) {
                   </Button>
                   <Button data-testid="manual-focus-delete" variant="secondary" onClick={focusDelete} disabled={!focusId}>
                     Удалить
-                  </Button>
-                  <Button data-testid="focus-remove-current" variant="ghost" onClick={() => removeFromFocus(focusId)} disabled={!focusId}>
-                    Убрать
                   </Button>
                   <Button data-testid="focus-create-rule" variant="secondary" onClick={openCreateRule} disabled={!focusId}>
                     Создать правило
