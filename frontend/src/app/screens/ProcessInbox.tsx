@@ -720,6 +720,7 @@ export default function ProcessInbox(props: { token: string }) {
   const hasSelection = selectedIds.length > 0;
   const focusOpen = focusIds.length > 0;
   const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
+  const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
 
   function openResolveFromToolbar() {
     if (!selectedIds.length) return;
@@ -1473,47 +1474,64 @@ export default function ProcessInbox(props: { token: string }) {
           </Button>
         </div>
 
-        {hasSelection && !selectionBarHidden ? (
+        {mode === "selection" && !selectionBarHidden ? (
           <div className="selectionOverlay" data-testid="selection-toolbar">
             <Card className="p-3 selectionCard">
-              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <div data-testid="selection-count">Выбрано: {selectedIds.length}</div>
-                <Button data-testid="selection-select-all" onClick={selectAllVisible} disabled={actionBusy}>
-                  Выбрать все
-                </Button>
-                <Button data-testid="selection-clear" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
-                  Снять
-                </Button>
-                <Button data-testid="selection-resolve" onClick={openResolveFromToolbar} disabled={actionBusy}>
-                  Разобрать
-                </Button>
-                <Button data-testid="selection-ignore" onClick={() => void applyBulkIgnore(selectedIds)} disabled={actionBusy}>
-                  Игнор
-                </Button>
-                <Button data-testid="selection-archive" onClick={() => openArchiveConfirm(selectedIds)} disabled={actionBusy}>
-                  Архив
-                </Button>
+              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }} data-testid="selection-actionbar">
+                <div data-testid="selection-count">???????: {selectedIds.length}</div>
                 <Button
-                  data-testid="selection-delete"
-                  variant="secondary"
-                  onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                  disabled={actionBusy}
+                  data-testid="action-selectall"
+                  variant="ghost"
+                  title={allVisibleSelected ? "????? ?????????" : "??????? ???"}
+                  onClick={allVisibleSelected ? clearSelection : selectAllVisible}
+                  disabled={actionBusy || !filteredItems.length}
                 >
-                  Удалить
+                  ?
                 </Button>
                 <Button
                   data-testid="selection-tag"
-                  variant="secondary"
+                  variant="ghost"
+                  title="???"
                   onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
                   disabled={actionBusy}
                 >
-                  Тег
+                  ??
                 </Button>
-                <Button data-testid="selection-focus" onClick={() => openFocusIds(selectedIds)} disabled={actionBusy}>
-                  Фокус
+                <Button
+                  data-testid="action-focus"
+                  variant="ghost"
+                  title="?????"
+                  onClick={() => openFocusIds(selectedIds)}
+                  disabled={actionBusy || selectedIds.length !== 1}
+                >
+                  ??
                 </Button>
-                <Button data-testid="selection-hide" variant="ghost" onClick={() => setSelectionBarHidden(true)} disabled={actionBusy}>
-                  Скрыть
+                <Button
+                  data-testid="selection-archive"
+                  variant="ghost"
+                  title="?????"
+                  onClick={() => openArchiveConfirm(selectedIds)}
+                  disabled={actionBusy}
+                >
+                  ??
+                </Button>
+                <Button
+                  data-testid="selection-ignore"
+                  variant="ghost"
+                  title="?????"
+                  onClick={() => void applyBulkIgnore(selectedIds)}
+                  disabled={actionBusy}
+                >
+                  ??
+                </Button>
+                <Button
+                  data-testid="selection-delete"
+                  variant="ghost"
+                  title="???????"
+                  onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+                  disabled={actionBusy}
+                >
+                  ??
                 </Button>
               </div>
             </Card>
@@ -1655,27 +1673,21 @@ export default function ProcessInbox(props: { token: string }) {
                           <div className="small muted" style={{ marginTop: 6 }}>игнор</div>
                         ) : null}
 
-                        <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
-                          <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openResolve(item)} disabled={!noteId}>
-                            Разобрать
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            data-testid={`manual-ignore-${noteId}`}
-                            onClick={() => void onIgnore(item, !isIgnored)}
-                            disabled={!canIgnore || ignoreBusy}
-                          >
-                            {isIgnored ? "Вернуть" : "Игнор"}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            data-testid={`manual-open-focus-${noteId}`}
-                            onClick={() => void openFocus(item)}
-                            disabled={!noteId}
-                          >
-                            Фокус
-                          </Button>
-                        </div>
+                        {mode === "queue" ? (
+                          <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
+                            <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openFocus(item)} disabled={!noteId}>
+                              ?????????
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              data-testid={`manual-ignore-${noteId}`}
+                              onClick={() => void onIgnore(item, !isIgnored)}
+                              disabled={!canIgnore || ignoreBusy}
+                            >
+                              {isIgnored ? "???????" : "?????"}
+                            </Button>
+                          </div>
+                        ) : null}
 
                         {showDiagnostics ? (
                           <div className="small" style={{ marginTop: 8, color: "#555" }}>
