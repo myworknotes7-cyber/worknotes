@@ -53,7 +53,6 @@ export default function Home(props: { token: string }) {
   });
 
   const [globalQ, setGlobalQ] = useState<string>("");
-  const [domainsExpanded, setDomainsExpanded] = useState(false);
 
   async function refresh() {
     const [s, d] = await Promise.all([getSummary(props.token), pinnedDomains(props.token)]);
@@ -131,9 +130,9 @@ export default function Home(props: { token: string }) {
     nav(`/box/all?${qs.toString()}`);
   }
 
-  const DOMAINS_COLLAPSED_COUNT = 2;
-  const visibleDomains = domainsExpanded ? domains : domains.slice(0, DOMAINS_COLLAPSED_COUNT);
-  const hiddenCount = Math.max(0, domains.length - DOMAINS_COLLAPSED_COUNT);
+  const DOMAINS_PREVIEW_COUNT = 4;
+  const visibleDomains = domains.slice(0, DOMAINS_PREVIEW_COUNT);
+  const hiddenCount = Math.max(0, domains.length - DOMAINS_PREVIEW_COUNT);
   const timelineSections = [
     {
       title: "Сегодня",
@@ -160,7 +159,7 @@ export default function Home(props: { token: string }) {
           <Input
             id="global-search-input"
             name="global-search"
-            placeholder="Поиск по всем заметкам…"
+            placeholder="Быстро найти…"
             value={globalQ}
             onChange={(e) => setGlobalQ(e.target.value)}
             aria-label="Global search"
@@ -222,36 +221,19 @@ export default function Home(props: { token: string }) {
               Закреплённые правила доменов. Открытие — это фильтр по тегу.
             </div>
 
-            <div
-              className="mt-3 flex flex-col gap-1"
-              style={{
-                maxHeight: domainsExpanded ? 320 : undefined,
-                overflowY: domainsExpanded ? "auto" : "visible",
-                paddingRight: domainsExpanded ? 2 : 0,
-              }}
-            >
+            <div className="mt-3 flex flex-col gap-1">
               {visibleDomains.map((d) => (
-                <button
-                  key={d.id}
-                  className="wn-row px-3 py-2 text-left"
-                  onClick={() => nav(`/box/tag/${encodeURIComponent(d.tag_name)}`)}
-                >
+                <div key={d.id} className="wn-row px-3 py-2 text-left">
                   <div className="flex flex-col">
                     <span className="font-semibold">{d.domain}</span>
                     <span className="wn-muted">В· {d.tag_name}</span>
                   </div>
                   <span className="wn-chip">({d.count})</span>
-                </button>
+                </div>
               ))}
             </div>
 
-            {hiddenCount > 0 ? (
-              <div className="mt-3">
-                <button className="wn-btn" onClick={() => setDomainsExpanded((v) => !v)}>
-                  {domainsExpanded ? "Свернуть ▴" : `Показать ещё ${hiddenCount} ▾`}
-                </button>
-              </div>
-            ) : null}
+            {hiddenCount > 0 ? <div className="mt-3 text-xs text-white/50">+ ещё {hiddenCount}</div> : null}
           </div>
         ) : null}
 
@@ -261,7 +243,7 @@ export default function Home(props: { token: string }) {
             <div key={section.title} className="flex flex-col gap-2">
               <div className="wn-muted text-xs uppercase tracking-widest">{section.title}</div>
               <div className="flex flex-col">
-                {(section.title === "Сегодня" ? section.items.slice(0, 2) : section.items.slice(0, 1)).map((item) => (
+                {section.items.map((item) => (
                   <div
                     key={`${section.title}-${item.title}-${item.time}`}
                     className="flex items-center gap-2 border-b border-white/5 py-1.5 last:border-b-0"
@@ -274,9 +256,6 @@ export default function Home(props: { token: string }) {
               </div>
             </div>
           ))}
-          <button className="text-left text-xs text-white/50 hover:text-white" onClick={() => nav("/library")}>
-            Показать всё →
-          </button>
         </div>
 
         <div className="wn-muted">
