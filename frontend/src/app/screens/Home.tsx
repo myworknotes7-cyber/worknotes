@@ -178,6 +178,7 @@ export default function Home(props: { token: string }) {
                 data-testid="autosort-run"
                 onClick={runAuto}
                 disabled={busy}
+                title="Авторазбор отметит теги и уберёт заметки из Inbox"
               >
                 {busy ? "Разбираю…" : "Авторазобрать сейчас"}
               </button>

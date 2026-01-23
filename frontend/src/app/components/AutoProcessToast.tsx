@@ -12,7 +12,7 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
   const hasData = Boolean((processedCount ?? 0) > 0 || (failedCount ?? 0) > 0);
 
   function handleLibrary() {
-    nav("/library?status=all");
+    nav("/box/all?q=updated:today");
     onClose();
   }
 

@@ -86,7 +86,7 @@ test("авторазбор показывает центрированное у�
   await expect(page.getByText("2 заметок не удалось")).toBeVisible();
 
   await page.click("text=Смотреть обработанные");
-  await expect(page).toHaveURL(/\/library\?status=all/);
+  await expect(page).toHaveURL(/\/box\/all\?q=updated:today/);
 
   await page.goto("/#/");
   await page.click("text=Авторазобрать сейчас");
