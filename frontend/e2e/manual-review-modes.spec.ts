@@ -66,6 +66,34 @@ test.describe("manual review modes", () => {
     await expect(page.getByTestId("action-focus")).toBeDisabled();
   });
 
+  test("selection toolbar uses Cyrillic and sits below search", async ({ page, request }) => {
+    const tokenJson = await fetchToken(request, "manual-review-toolbar");
+    const token = tokenJson.access_token as string;
+
+    await page.addInitScript(({ token }) => {
+      localStorage.setItem("worknotes_token", token);
+    }, { token });
+
+    const seed = await devSeedE2E(request, token, "manual-review-toolbar");
+    expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(2);
+    const [firstId, secondId] = seed.manual_queue.ids;
+
+    await page.goto("/#/process");
+    await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
+
+    await page.getByTestId(`manual-item-checkbox-${firstId}`).check();
+    await page.getByTestId(`manual-item-checkbox-${secondId}`).check();
+
+    const selectionCount = page.getByTestId("selection-count");
+    await expect(selectionCount).toContainText("Выбрано");
+
+    const searchBox = await page.getByTestId("manual-search").boundingBox();
+    const toolbarBox = await page.getByTestId("selection-toolbar").boundingBox();
+    expect(searchBox).toBeTruthy();
+    expect(toolbarBox).toBeTruthy();
+    expect(toolbarBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height);
+  });
+
   test("select-all toggles selection back to queue mode", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "manual-review-selectall");
     const token = tokenJson.access_token as string;

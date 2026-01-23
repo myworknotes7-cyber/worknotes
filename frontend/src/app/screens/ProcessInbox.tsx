@@ -1475,60 +1475,60 @@ export default function ProcessInbox(props: { token: string }) {
           <div className="selectionOverlay" data-testid="selection-toolbar">
             <Card className="p-3 selectionCard">
               <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }} data-testid="selection-actionbar">
-                <div data-testid="selection-count">???????: {selectedIds.length}</div>
+                <div data-testid="selection-count">Выбрано: {selectedIds.length}</div>
                 <Button
                   data-testid="action-selectall"
                   variant="ghost"
-                  title={allVisibleSelected ? "????? ?????????" : "??????? ???"}
+                  title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
                   onClick={allVisibleSelected ? clearSelection : selectAllVisible}
                   disabled={actionBusy || !filteredItems.length}
                 >
-                  ?
+                  ✓
                 </Button>
                 <Button
                   data-testid="selection-tag"
                   variant="ghost"
-                  title="???"
+                  title="Тег"
                   onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
                   disabled={actionBusy}
                 >
-                  ??
+                  🏷
                 </Button>
                 <Button
                   data-testid="action-focus"
                   variant="ghost"
-                  title="?????"
+                  title="Фокус"
                   onClick={() => openFocusIds(selectedIds)}
                   disabled={actionBusy || selectedIds.length !== 1}
                 >
-                  ??
+                  👁
                 </Button>
                 <Button
                   data-testid="selection-archive"
                   variant="ghost"
-                  title="?????"
+                  title="Архив"
                   onClick={() => openArchiveConfirm(selectedIds)}
                   disabled={actionBusy}
                 >
-                  ??
+                  📦
                 </Button>
                 <Button
                   data-testid="selection-ignore"
                   variant="ghost"
-                  title="?????"
+                  title="Игнор"
                   onClick={() => void applyBulkIgnore(selectedIds)}
                   disabled={actionBusy}
                 >
-                  ??
+                  🚫
                 </Button>
                 <Button
                   data-testid="selection-delete"
                   variant="ghost"
-                  title="???????"
+                  title="Удалить"
                   onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
                   disabled={actionBusy}
                 >
-                  ??
+                  🗑
                 </Button>
               </div>
             </Card>
@@ -1678,7 +1678,7 @@ export default function ProcessInbox(props: { token: string }) {
                         {mode === "queue" ? (
                           <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
                             <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openFocus(item)} disabled={!noteId}>
-                              ?????????
+                              Разобрать
                             </Button>
                             <Button
                               variant="secondary"
@@ -1686,7 +1686,7 @@ export default function ProcessInbox(props: { token: string }) {
                               onClick={() => void onIgnore(item, !isIgnored)}
                               disabled={!canIgnore || ignoreBusy}
                             >
-                              {isIgnored ? "???????" : "?????"}
+                              {isIgnored ? "Вернуть" : "Игнор"}
                             </Button>
                           </div>
                         ) : null}
@@ -1867,7 +1867,7 @@ export default function ProcessInbox(props: { token: string }) {
 
                 <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
                   <Button data-testid="manual-focus-bulk-resolve" onClick={focusResolveBulk} disabled={actionBusy}>
-                    ?????????
+                    Применить
                   </Button>
                   <Button data-testid="manual-focus-bulk-ignore" onClick={applyFocusBulkIgnore} disabled={actionBusy}>
                     Игнор
@@ -1959,7 +1959,7 @@ export default function ProcessInbox(props: { token: string }) {
 
                 <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
                   <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusId}>
-                    ?????????
+                    Применить
                   </Button>
                   <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
                     Игнор
