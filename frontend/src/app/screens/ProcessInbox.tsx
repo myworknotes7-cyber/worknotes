@@ -4,9 +4,8 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
-import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, ignoreAutoSortBulk, undoAutoSort } from "../api/inbox";
+import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../api/inbox";
 import { DomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
-import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag, removeTag } from "../api/tags";
 import {
@@ -51,6 +50,11 @@ type ConfirmState = {
 type TagState = {
   open: boolean;
   noteIds: number[];
+};
+
+type BulkReport = {
+  title: string;
+  failed: Array<{ id: number; error: string }>;
 };
 
 const GROUPS: Array<{ key: GroupKey; label: string }> = [
@@ -209,6 +213,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusReturnView, setFocusReturnView] = useState<"list" | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
+  const [confirmArchive, setConfirmArchive] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
   const [tagValue, setTagValue] = useState("");
 
@@ -216,6 +221,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [undoBusy, setUndoBusy] = useState(false);
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
+  const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
 
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
@@ -254,6 +260,33 @@ export default function ProcessInbox(props: { token: string }) {
     } finally {
       setUndoBusy(false);
     }
+  }
+
+  async function runBulkOperation(
+    ids: number[],
+    op: (id: number) => Promise<void>,
+    errorFallback: string
+  ): Promise<{ succeeded: number[]; failed: Array<{ id: number; error: string }> }> {
+    const queue = [...ids];
+    const succeeded: number[] = [];
+    const failed: Array<{ id: number; error: string }> = [];
+    const concurrency = Math.min(4, queue.length);
+
+    const runWorker = async () => {
+      while (queue.length) {
+        const id = queue.shift();
+        if (!id) continue;
+        try {
+          await op(id);
+          succeeded.push(id);
+        } catch (e: any) {
+          failed.push({ id, error: formatErrorMessage(e, errorFallback) });
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: concurrency }, runWorker));
+    return { succeeded, failed };
   }
 
   function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
@@ -781,49 +814,117 @@ export default function ProcessInbox(props: { token: string }) {
     setSelectionBarHidden(false);
   }
 
-  async function applyBulkIgnore() {
-    if (!props.token || actionBusy || !selectedIds.length) return;
+  function openArchiveConfirm(noteIds: number[]) {
+    if (!noteIds.length) return;
+    setConfirmArchive({ open: true, noteIds });
+  }
+
+  async function applyBulkIgnore(noteIds: number[]) {
+    if (!props.token || actionBusy || !noteIds.length) return;
     setActionBusy(true);
     try {
-      const targets = [...selectedIds];
-      await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: true });
-      clearSelection();
+      const targets = [...noteIds];
+      const result = await runBulkOperation(
+        targets,
+        (id) => ignoreAutoSort(props.token, { note_id: id, ignored: true }),
+        "Не удалось применить игнор"
+      );
+
+      if (result.failed.length) {
+        setBulkReport({ title: "Ошибки при игноре", failed: result.failed });
+        setSelected(
+          result.failed.reduce<Record<number, true>>((acc, entry) => {
+            acc[entry.id] = true;
+            return acc;
+          }, {})
+        );
+        setSelectionBarHidden(false);
+      } else {
+        setBulkReport(null);
+        clearSelection();
+      }
+
       await loadPreview();
-      showToast("Игнор применён к выбранным", async () => {
-        await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: false });
-        await loadPreview();
-        showToast("Откат выполнен.");
-      });
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
+
+      if (result.succeeded.length) {
+        const message = result.failed.length
+          ? `Игнор: ${result.succeeded.length}, ошибки: ${result.failed.length}`
+          : `Игнор: ${result.succeeded.length}`;
+        showToast(message, async () => {
+          for (const id of result.succeeded) {
+            await ignoreAutoSort(props.token, { note_id: id, ignored: false });
+          }
+          await loadPreview();
+          showToast("Откат выполнен.");
+        });
+      } else if (result.failed.length) {
+        showToast("Не удалось применить игнор.");
+      }
+      return result;
     } finally {
       setActionBusy(false);
     }
   }
 
-  async function applyBulkArchive() {
-    if (!props.token || actionBusy || !selectedIds.length) return;
+  async function applyBulkArchive(noteIds: number[]) {
+    if (!props.token || actionBusy || !noteIds.length) return;
     setActionBusy(true);
     try {
-      const targets = [...selectedIds];
-      if (targets.length === 1) {
-        await archiveNote(props.token, targets[0]);
+      const targets = [...noteIds];
+      const result = await runBulkOperation(
+        targets,
+        (id) => archiveNote(props.token, id),
+        "Не удалось архивировать"
+      );
+
+      if (result.failed.length) {
+        setBulkReport({ title: "Ошибки при архивировании", failed: result.failed });
+        setSelected(
+          result.failed.reduce<Record<number, true>>((acc, entry) => {
+            acc[entry.id] = true;
+            return acc;
+          }, {})
+        );
+        setSelectionBarHidden(false);
       } else {
-        await bulkArchive(props.token, targets);
+        setBulkReport(null);
+        clearSelection();
       }
-      clearSelection();
+
       await loadPreview();
-      showToast("Выбранные отправлены в архив", async () => {
-        for (const id of targets) {
-          await unarchiveNote(props.token, id);
-        }
-        await loadPreview();
-        showToast("Откат выполнен.");
-      });
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось архивировать"));
+
+      if (result.succeeded.length) {
+        const message = result.failed.length
+          ? `Архив: ${result.succeeded.length}, ошибки: ${result.failed.length}`
+          : `Архив: ${result.succeeded.length}`;
+        showToast(message, async () => {
+          for (const id of result.succeeded) {
+            await unarchiveNote(props.token, id);
+          }
+          await loadPreview();
+          showToast("Откат выполнен.");
+        });
+      } else if (result.failed.length) {
+        showToast("Не удалось архивировать.");
+      }
+      return result;
     } finally {
       setActionBusy(false);
+    }
+  }
+
+  async function confirmArchiveApply() {
+    if (!confirmArchive.noteIds.length) return;
+    const ids = [...confirmArchive.noteIds];
+    setConfirmArchive({ open: false, noteIds: [] });
+    const result = await applyBulkArchive(ids);
+    if (!result) return;
+    if (focusIds.length) {
+      if (!result.failed.length) {
+        closeFocus();
+      } else if (result.succeeded.length) {
+        dropFocusIds(result.succeeded);
+      }
     }
   }
 
@@ -832,29 +933,58 @@ export default function ProcessInbox(props: { token: string }) {
     setActionBusy(true);
     try {
       const targets = [...noteIds];
-      for (const id of targets) {
-        await deleteNote(props.token, id);
-      }
+      const result = await runBulkOperation(
+        targets,
+        (id) => deleteNote(props.token, id),
+        "Не удалось удалить"
+      );
       setConfirmDelete({ open: false, noteIds: [] });
       const focusNoteId = focusId;
-      const playerSingle =
-        focusView === "player" && focusNoteId && targets.length === 1 && targets[0] === focusNoteId && focusIds.length > 1;
-      if (playerSingle) {
-        advanceFocusAfterRemoval(focusNoteId);
-      } else if (focusNoteId && targets.includes(focusNoteId)) {
-        closeFocus();
-      }
-      clearSelection();
-      await loadPreview();
-      showToast("Выбранные удалены", async () => {
-        for (const id of targets) {
-          await restoreNote(props.token, id);
+      if (result.succeeded.length) {
+        const playerSingle =
+          focusView === "player" &&
+          focusNoteId &&
+          result.succeeded.length === 1 &&
+          result.succeeded[0] === focusNoteId &&
+          focusIds.length > 1;
+        if (playerSingle) {
+          advanceFocusAfterRemoval(focusNoteId);
+        } else if (focusNoteId && result.succeeded.includes(focusNoteId)) {
+          closeFocus();
+        } else if (focusIds.length) {
+          dropFocusIds(result.succeeded);
         }
-        await loadPreview();
-        showToast("Откат выполнен.");
-      });
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось удалить"));
+      }
+
+      if (result.failed.length) {
+        setBulkReport({ title: "Ошибки при удалении", failed: result.failed });
+        setSelected(
+          result.failed.reduce<Record<number, true>>((acc, entry) => {
+            acc[entry.id] = true;
+            return acc;
+          }, {})
+        );
+        setSelectionBarHidden(false);
+      } else {
+        setBulkReport(null);
+        clearSelection();
+      }
+      await loadPreview();
+      if (result.succeeded.length) {
+        const message = result.failed.length
+          ? `Удалено: ${result.succeeded.length}, ошибки: ${result.failed.length}`
+          : `Удалено: ${result.succeeded.length}`;
+        showToast(message, async () => {
+          for (const id of result.succeeded) {
+            await restoreNote(props.token, id);
+          }
+          await loadPreview();
+          showToast("Откат выполнен.");
+        });
+      } else if (result.failed.length) {
+        showToast("Не удалось удалить.");
+      }
+      return result;
     } finally {
       setActionBusy(false);
     }
@@ -870,50 +1000,77 @@ export default function ProcessInbox(props: { token: string }) {
     setActionBusy(true);
     try {
       const targets = [...noteIds];
-      if (targets.length === 1) {
-        await addTag(props.token, targets[0], normalized);
-      } else {
-        await bulkAddTag(props.token, targets, normalized);
-      }
+      const result = await runBulkOperation(
+        targets,
+        (id) => addTag(props.token, id, normalized),
+        "Не удалось добавить тег"
+      );
       setTagValue("");
       setTagModal({ open: false, noteIds: [] });
       const focusNoteId = focusId;
-      const playerSingle =
-        focusView === "player" && focusNoteId && targets.length === 1 && targets[0] === focusNoteId && focusIds.length > 1;
-      if (playerSingle) {
-        advanceFocusAfterRemoval(focusNoteId);
-      } else if (focusNoteId && targets.includes(focusNoteId)) {
-        closeFocus();
+      if (result.succeeded.length) {
+        const playerSingle =
+          focusView === "player" &&
+          focusNoteId &&
+          result.succeeded.length === 1 &&
+          result.succeeded[0] === focusNoteId &&
+          focusIds.length > 1;
+        if (playerSingle) {
+          advanceFocusAfterRemoval(focusNoteId);
+        } else if (focusNoteId && result.succeeded.includes(focusNoteId)) {
+          closeFocus();
+        } else if (focusIds.length) {
+          dropFocusIds(result.succeeded);
+        }
       }
-      if (!playerSingle) {
+
+      if (result.failed.length) {
+        setBulkReport({ title: "Ошибки при добавлении тега", failed: result.failed });
+        setSelected(
+          result.failed.reduce<Record<number, true>>((acc, entry) => {
+            acc[entry.id] = true;
+            return acc;
+          }, {})
+        );
+        setSelectionBarHidden(false);
+      } else {
+        setBulkReport(null);
         clearSelection();
       }
+
       await loadPreview();
-      setPreviewItems((prev) =>
-        prev.map((item) => {
-          const id = item.note_id ?? 0;
-          if (!id || !targets.includes(id)) return item;
-          const merged = Array.from(new Set([...(item.tags_to_add ?? []), normalized]));
-          return { ...item, tags_to_add: merged };
-        })
-      );
-      setLocalTags((prev) => {
-        const next: Record<number, string[]> = { ...prev };
-        for (const id of targets) {
-          const existing = next[id] ?? [];
-          if (!existing.includes(normalized)) next[id] = [...existing, normalized];
-        }
-        return next;
-      });
-      showToast(`Тег добавлен: ${normalized}`, async () => {
-        for (const id of targets) {
-          await removeTag(props.token, id, normalized);
-        }
-        await loadPreview();
-        showToast("Откат выполнен.");
-      });
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Bulk tag failed"));
+      if (result.succeeded.length) {
+        setPreviewItems((prev) =>
+          prev.map((item) => {
+            const id = item.note_id ?? 0;
+            if (!id || !result.succeeded.includes(id)) return item;
+            const merged = Array.from(new Set([...(item.tags_to_add ?? []), normalized]));
+            return { ...item, tags_to_add: merged };
+          })
+        );
+        setLocalTags((prev) => {
+          const next: Record<number, string[]> = { ...prev };
+          for (const id of result.succeeded) {
+            const existing = next[id] ?? [];
+            if (!existing.includes(normalized)) next[id] = [...existing, normalized];
+          }
+          return next;
+        });
+
+        const message = result.failed.length
+          ? `Тег: ${normalized} (${result.succeeded.length}, ошибки: ${result.failed.length})`
+          : `Тег добавлен: ${normalized}`;
+        showToast(message, async () => {
+          for (const id of result.succeeded) {
+            await removeTag(props.token, id, normalized);
+          }
+          await loadPreview();
+          showToast("Откат выполнен.");
+        });
+      } else if (result.failed.length) {
+        showToast("Не удалось добавить тег.");
+      }
+      return result;
     } finally {
       setActionBusy(false);
     }
@@ -1027,6 +1184,37 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusSelectedIds([]);
   }
 
+  function dropFocusIds(ids: number[]) {
+    if (!ids.length) return;
+    const removeSet = new Set(ids);
+    setFocusIds((prev) => {
+      if (!prev.length) return prev;
+      const currentId = prev[focusIndex];
+      const nextIds = prev.filter((id) => !removeSet.has(id));
+      if (!nextIds.length) {
+        setFocusIndex(0);
+        setFocusView("player");
+        setFocusNote(null);
+        setFocusBusy(false);
+        setFocusReturnView(null);
+        setFocusSelectedIds([]);
+        return [];
+      }
+      const currentIndex = prev.indexOf(currentId);
+      if (removeSet.has(currentId)) {
+        setFocusIndex(Math.min(currentIndex, nextIds.length - 1));
+      } else {
+        const removedBefore = prev.slice(0, currentIndex).filter((id) => removeSet.has(id)).length;
+        setFocusIndex(Math.max(0, currentIndex - removedBefore));
+      }
+      if (nextIds.length <= 1) {
+        setFocusReturnView(null);
+      }
+      setFocusSelectedIds((selectedPrev) => selectedPrev.filter((id) => !removeSet.has(id)));
+      return nextIds;
+    });
+  }
+
   function advanceFocusAfterRemoval(removedId: number) {
     setFocusIds((prev) => {
       const currentIndex = prev.indexOf(removedId);
@@ -1074,24 +1262,9 @@ export default function ProcessInbox(props: { token: string }) {
     };
   }, [focusId, focusView, props.token]);
 
-  async function focusArchive() {
+  function focusArchive() {
     if (!focusId) return;
-    setActionBusy(true);
-    try {
-      const targetId = focusId;
-      await archiveNote(props.token, targetId);
-      await loadPreview();
-      advanceFocusAfterRemoval(targetId);
-      showToast("Отправлено в архив", async () => {
-        await unarchiveNote(props.token, targetId);
-        await loadPreview();
-        showToast("Откат выполнен.");
-      });
-    } catch (e: any) {
-        showToast(formatErrorMessage(e, "Не удалось архивировать"));
-    } finally {
-      setActionBusy(false);
-    }
+    openArchiveConfirm([focusId]);
   }
 
   async function focusIgnore() {
@@ -1117,51 +1290,19 @@ export default function ProcessInbox(props: { token: string }) {
     setConfirmDelete({ open: true, noteIds: [focusId] });
   }
 
-  async function applyFocusBulkArchive() {
-    if (!props.token || actionBusy || !focusIds.length) return;
-    setActionBusy(true);
-    try {
-      const targets = [...focusIds];
-      if (targets.length === 1) {
-        await archiveNote(props.token, targets[0]);
-      } else {
-        await bulkArchive(props.token, targets);
-      }
-      closeFocus();
-      clearSelection();
-      await loadPreview();
-      showToast("Выбранные отправлены в архив", async () => {
-        for (const id of targets) {
-          await unarchiveNote(props.token, id);
-        }
-        await loadPreview();
-        showToast("Откат выполнен.");
-      });
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось архивировать"));
-    } finally {
-      setActionBusy(false);
-    }
+  function applyFocusBulkArchive() {
+    if (!focusIds.length) return;
+    openArchiveConfirm(focusIds);
   }
 
   async function applyFocusBulkIgnore() {
-    if (!props.token || actionBusy || !focusIds.length) return;
-    setActionBusy(true);
-    try {
-      const targets = [...focusIds];
-      await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: true });
+    if (!focusIds.length) return;
+    const result = await applyBulkIgnore(focusIds);
+    if (!result) return;
+    if (!result.failed.length) {
       closeFocus();
-      clearSelection();
-      await loadPreview();
-      showToast("Игнор применён к выбранным", async () => {
-        await ignoreAutoSortBulk(props.token, { note_ids: targets, ignored: false });
-        await loadPreview();
-        showToast("Откат выполнен.");
-      });
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
-    } finally {
-      setActionBusy(false);
+    } else {
+      dropFocusIds(result.succeeded);
     }
   }
 
@@ -1274,10 +1415,10 @@ export default function ProcessInbox(props: { token: string }) {
                 <Button data-testid="selection-resolve" onClick={openResolveFromToolbar} disabled={actionBusy}>
                   Разобрать
                 </Button>
-                <Button data-testid="selection-ignore" onClick={applyBulkIgnore} disabled={actionBusy}>
+                <Button data-testid="selection-ignore" onClick={() => void applyBulkIgnore(selectedIds)} disabled={actionBusy}>
                   Игнор
                 </Button>
-                <Button data-testid="selection-archive" onClick={applyBulkArchive} disabled={actionBusy}>
+                <Button data-testid="selection-archive" onClick={() => openArchiveConfirm(selectedIds)} disabled={actionBusy}>
                   Архив
                 </Button>
                 <Button
@@ -1322,6 +1463,27 @@ export default function ProcessInbox(props: { token: string }) {
             </details>
             <div className="row" style={{ marginTop: 10 }}>
               <Button variant="secondary" onClick={() => setResolveReport(null)}>
+                Закрыть
+              </Button>
+            </div>
+          </Card>
+        ) : null}
+
+        {bulkReport ? (
+          <Card className="p-3" style={{ marginTop: 10 }} data-testid="bulk-report">
+            <div style={{ fontWeight: 700 }}>{bulkReport.title}</div>
+            <details style={{ marginTop: 8 }}>
+              <summary className="small">Показать ошибки</summary>
+              <div className="col" style={{ gap: 4, marginTop: 6 }}>
+                {bulkReport.failed.map((entry) => (
+                  <div key={entry.id} className="small">
+                    #{entry.id}: {entry.error}
+                  </div>
+                ))}
+              </div>
+            </details>
+            <div className="row" style={{ marginTop: 10 }}>
+              <Button variant="secondary" onClick={() => setBulkReport(null)}>
                 Закрыть
               </Button>
             </div>
@@ -1729,6 +1891,19 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </div>
       ) : null}
+
+      <ConfirmSheet
+        open={confirmArchive.open}
+        title={
+          confirmArchive.noteIds.length > 1
+            ? `Отправить в архив ${confirmArchive.noteIds.length} заметок?`
+            : "Отправить в архив эту заметку?"
+        }
+        confirmText="В архив"
+        testId="manual-confirm-archive"
+        onCancel={() => setConfirmArchive({ open: false, noteIds: [] })}
+        onConfirm={() => void confirmArchiveApply()}
+      />
 
       {tagModal.open ? (
         <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-tag-modal" onClick={() => setTagModal({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
