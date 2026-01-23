@@ -18,6 +18,7 @@ import {
 } from "../api/observedPatterns";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
+import { getDisplayTitle } from "../../shared/lib/noteDisplay";
 
 type PreviewItemRule = {
   rule_id?: number | null;
@@ -175,29 +176,12 @@ function getNoteLabel(note: {
   text_preview?: string | null;
   textPreview?: string | null;
   title?: string | null;
-  url?: string | null;
-  primary_domain?: string | null;
-  detected_url?: string | null;
-  detected_urls?: string[] | null;
-  reason?: string | null;
 } | null): string {
   if (!note) return "";
   const fileName = note.file_name || note.fileName || "";
   const mime = note.mime || "";
   if (fileName) return mime ? `${fileName} (${mime})` : fileName;
-
-  const preview = (note.text_preview || note.textPreview || note.title || "").trim();
-  if (preview) return preview;
-
-  const url = note.url || "";
-  if (url) return url;
-
-  const detectedUrl = note.detected_url || (note.detected_urls && note.detected_urls[0]) || "";
-  const fallback = note.primary_domain || detectedUrl || note.reason || "";
-  if (fallback) return fallback;
-
-  const noteId = note.id ?? note.note_id;
-  return noteId ? `Заметка ${noteId}` : "Заметка";
+  return getDisplayTitle(note);
 }
 
 function getFileKindLabel(note: NoteItem | null): string {
@@ -343,10 +327,10 @@ function FileVisual(props: {
 }) {
   const { visual, size, showThumb, iconTestId = "file-icon", thumbTestId = "file-thumb" } = props;
   const style = { width: size, height: size };
-  if (showThumb && visual.kind === "image") {
+  if (showThumb && visual.kind === "image" && visual.thumbUrl) {
     return (
       <div className="fileThumb" data-testid={thumbTestId} style={style}>
-        {visual.thumbUrl ? <img src={visual.thumbUrl} alt="" /> : <span className="fileThumbPlaceholder">preview</span>}
+        <img src={visual.thumbUrl} alt="" />
       </div>
     );
   }
@@ -405,7 +389,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusView, setFocusView] = useState<"player" | "list">("player");
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
   const [focusBusy, setFocusBusy] = useState(false);
-  const [focusSelectedIds, setFocusSelectedIds] = useState<number[]>([]);
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusReturnView, setFocusReturnView] = useState<"list" | null>(null);
@@ -1100,6 +1083,20 @@ export default function ProcessInbox(props: { token: string }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [closeFocus, focusCount, focusOpen, focusResolve, focusView]);
+
+  useEffect(() => {
+    if (!hasSelection || focusOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        clearSelection();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [clearSelection, focusOpen, hasSelection]);
   const resolveNote = resolveNoteId ? noteById.get(resolveNoteId) ?? null : null;
   const resolvePreviewTitle = resolveNoteId
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
@@ -1509,7 +1506,6 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusIndex(index >= 0 ? index : 0);
     setFocusView(ids.length > 5 ? "list" : "player");
     setFocusReturnView(ids.length > 1 ? "list" : null);
-    setFocusSelectedIds([]);
   }
 
   function openFocus(item: PreviewItem) {
@@ -1527,7 +1523,6 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusNote(null);
     setFocusBusy(false);
     setFocusReturnView(null);
-    setFocusSelectedIds([]);
   }
 
   function clearFocusList() {
@@ -1552,7 +1547,6 @@ export default function ProcessInbox(props: { token: string }) {
         setFocusNote(null);
         setFocusBusy(false);
         setFocusReturnView(null);
-        setFocusSelectedIds([]);
         return [];
       }
 
@@ -1570,44 +1564,8 @@ export default function ProcessInbox(props: { token: string }) {
       if (nextIds.length <= 1) {
         setFocusReturnView(null);
       }
-      setFocusSelectedIds((selectedPrev) => selectedPrev.filter((id) => id !== noteId));
       return nextIds;
     });
-  }
-
-  function toggleFocusSelected(noteId: number) {
-    setFocusSelectedIds((prev) =>
-      prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId]
-    );
-  }
-
-  function removeSelectedFromFocus() {
-    if (!focusSelectedIds.length) return;
-    const removeSet = new Set(focusSelectedIds);
-    const currentId = focusIds[focusIndex];
-    const oldIndexOfCurrent = focusIds.indexOf(currentId);
-    const nextIds = focusIds.filter((id) => !removeSet.has(id));
-
-    if (!nextIds.length) {
-      closeFocus();
-      return;
-    }
-
-    if (focusView === "player") {
-      if (removeSet.has(currentId)) {
-        setFocusIndex(Math.min(focusIndex, nextIds.length - 1));
-      } else {
-        const removedBefore = focusIds.slice(0, oldIndexOfCurrent).filter((id) => removeSet.has(id)).length;
-        setFocusIndex(Math.max(0, focusIndex - removedBefore));
-      }
-    }
-
-    if (nextIds.length <= 1) {
-      setFocusReturnView(null);
-    }
-
-    setFocusIds(nextIds);
-    setFocusSelectedIds([]);
   }
 
   function dropFocusIds(ids: number[]) {
@@ -1623,7 +1581,6 @@ export default function ProcessInbox(props: { token: string }) {
         setFocusNote(null);
         setFocusBusy(false);
         setFocusReturnView(null);
-        setFocusSelectedIds([]);
         return [];
       }
       const currentIndex = prev.indexOf(currentId);
@@ -1636,7 +1593,6 @@ export default function ProcessInbox(props: { token: string }) {
       if (nextIds.length <= 1) {
         setFocusReturnView(null);
       }
-      setFocusSelectedIds((selectedPrev) => selectedPrev.filter((id) => !removeSet.has(id)));
       return nextIds;
     });
   }
@@ -1819,6 +1775,15 @@ export default function ProcessInbox(props: { token: string }) {
                   disabled={actionBusy || !filteredItems.length}
                 >
                   ✓
+                </Button>
+                <Button
+                  data-testid="action-clear-selection"
+                  variant="ghost"
+                  title="Снять выделение"
+                  onClick={clearSelection}
+                  disabled={actionBusy}
+                >
+                  X
                 </Button>
                 <Button
                   data-testid="selection-tag"
@@ -2149,21 +2114,8 @@ export default function ProcessInbox(props: { token: string }) {
 
             {focusView === "list" ? (
               <>
-                <div className="row" style={{ marginTop: 8, alignItems: "center", gap: 8 }}>
-                  <div className="small" data-testid="manual-focus-list-count">
-                    Выбрано: {focusCount}
-                  </div>
-                  <Button data-testid="focus-clear-list" variant="ghost" onClick={clearFocusList}>
-                    Очистить список
-                  </Button>
-                  <Button
-                    data-testid="focus-remove-selected"
-                    variant="secondary"
-                    onClick={removeSelectedFromFocus}
-                    disabled={!focusSelectedIds.length}
-                  >
-                    Убрать выбранные ({focusSelectedIds.length})
-                  </Button>
+                <div className="small" style={{ marginTop: 6 }} data-testid="manual-focus-list-count">
+                  {focusCount} элементов
                 </div>
                 <div className="focusList" data-testid="focus-list">
                   {focusIds.map((id, index) => {
@@ -2174,7 +2126,6 @@ export default function ProcessInbox(props: { token: string }) {
                     const metaTime = formatShortDate(note?.created_at ?? "");
                     const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
                     const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📝" };
-                    const isFocusSelected = focusSelectedIds.includes(id);
                     return (
                       <div
                         key={id}
@@ -2186,13 +2137,6 @@ export default function ProcessInbox(props: { token: string }) {
                           setFocusView("player");
                         }}
                       >
-                        <input
-                          type="checkbox"
-                          data-testid={`focus-select-${id}`}
-                          checked={isFocusSelected}
-                          onClick={(event) => event.stopPropagation()}
-                          onChange={() => toggleFocusSelected(id)}
-                        />
                         <FileVisual visual={visual} size={28} showThumb={visual.kind === "image"} />
                         <button
                           type="button"
@@ -2218,18 +2162,18 @@ export default function ProcessInbox(props: { token: string }) {
                   })}
                 </div>
 
-                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
+                <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
                   <Button data-testid="manual-focus-bulk-resolve" onClick={focusResolveBulk} disabled={actionBusy}>
                     Применить
                   </Button>
-                  <Button data-testid="focus-create-rule" variant="secondary" onClick={openCreateRule} disabled={!focusCount}>
-                    Создать правило
+                  <Button data-testid="manual-focus-bulk-tag" variant="secondary" onClick={() => setTagModal({ open: true, noteIds: focusIds })}>
+                    Тег
+                  </Button>
+                  <Button data-testid="manual-focus-bulk-archive" variant="secondary" onClick={applyFocusBulkArchive} disabled={actionBusy}>
+                    Архив
                   </Button>
                   <Button data-testid="manual-focus-bulk-ignore" onClick={applyFocusBulkIgnore} disabled={actionBusy}>
                     Игнор
-                  </Button>
-                  <Button data-testid="manual-focus-bulk-archive" onClick={applyFocusBulkArchive} disabled={actionBusy}>
-                    Архив
                   </Button>
                   <Button
                     data-testid="manual-focus-bulk-delete"
@@ -2240,11 +2184,12 @@ export default function ProcessInbox(props: { token: string }) {
                     Удалить
                   </Button>
                   <Button
-                    data-testid="manual-focus-bulk-tag"
+                    data-testid="focus-create-rule"
                     variant="secondary"
-                    onClick={() => setTagModal({ open: true, noteIds: focusIds })}
+                    onClick={openCreateRule}
+                    disabled={!focusCount}
                   >
-                    Тег
+                    Создать правило
                   </Button>
                 </div>
               </>
@@ -2329,15 +2274,9 @@ export default function ProcessInbox(props: { token: string }) {
                   )}
                 </div>
 
-                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
+                <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
                   <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusId}>
                     Применить
-                  </Button>
-                  <Button data-testid="focus-create-rule" variant="secondary" onClick={openCreateRule} disabled={!focusId}>
-                    Создать правило
-                  </Button>
-                  <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
-                    Игнор
                   </Button>
                   <Button data-testid="manual-focus-tag" variant="secondary" onClick={focusTag} disabled={!focusId}>
                     Тег
@@ -2345,11 +2284,17 @@ export default function ProcessInbox(props: { token: string }) {
                   <Button data-testid="manual-focus-archive" variant="secondary" onClick={focusArchive} disabled={!focusId}>
                     Архив
                   </Button>
+                  <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
+                    Игнор
+                  </Button>
                   <Button data-testid="manual-focus-delete" variant="secondary" onClick={focusDelete} disabled={!focusId}>
                     Удалить
                   </Button>
                   <Button data-testid="focus-remove-current" variant="ghost" onClick={() => removeFromFocus(focusId)} disabled={!focusId}>
                     Убрать
+                  </Button>
+                  <Button data-testid="focus-create-rule" variant="secondary" onClick={openCreateRule} disabled={!focusId}>
+                    Создать правило
                   </Button>
                 </div>
               </>

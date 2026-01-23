@@ -97,5 +97,5 @@ test("focus player back returns to list without clearing selection", async () =>
 
   await user.click(screen.getByTestId("focus-back"));
   expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
-  expect(screen.getByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 6");
+  expect(screen.getByTestId("manual-focus-list-count")).toHaveTextContent("6 элементов");
 });

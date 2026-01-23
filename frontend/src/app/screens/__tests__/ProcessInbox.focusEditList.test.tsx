@@ -89,10 +89,10 @@ test("focus list remove updates count and rows", async () => {
   }
 
   await user.click(screen.getByTestId("manual-item-1"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 6");
+  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("6 элементов");
 
   await user.click(screen.getByTestId("focus-remove-3"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 5");
+  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("5 элементов");
   expect(screen.queryByTestId("manual-focus-list-item-3")).toBeNull();
 });
 

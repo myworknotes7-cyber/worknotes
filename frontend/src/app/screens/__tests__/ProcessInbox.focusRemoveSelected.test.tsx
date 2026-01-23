@@ -79,7 +79,7 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("remove selected removes only checked focus items", async () => {
+test("focus list rows have no checkboxes", async () => {
   mockPreview([1, 2, 3, 4, 5, 6]);
   renderProcess();
 
@@ -89,13 +89,8 @@ test("remove selected removes only checked focus items", async () => {
   }
 
   await user.click(screen.getByTestId("manual-item-1"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 6");
+  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("6 элементов");
 
-  await user.click(screen.getByTestId("focus-select-2"));
-  await user.click(screen.getByTestId("focus-select-4"));
-  await user.click(screen.getByTestId("focus-remove-selected"));
-
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 4");
-  expect(screen.queryByTestId("manual-focus-list-item-2")).toBeNull();
-  expect(screen.queryByTestId("manual-focus-list-item-4")).toBeNull();
+  const row = screen.getByTestId("focus-list-row");
+  expect(row.querySelector("input[type='checkbox']")).toBeNull();
 });
