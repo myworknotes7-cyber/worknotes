@@ -1,4 +1,4 @@
-﻿import re
+import re
 from datetime import date, datetime, time, timedelta
 from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column
 from sqlalchemy.orm import selectinload
@@ -8,6 +8,9 @@ from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules, BoxesSummary, NotesPage
 from worknotes.services.user_service import get_user_rules
 from worknotes.services.domain_service import match_rule
+from worknotes.services.domain_service import SYSTEM_UNSORTED_SLUG
+from worknotes.services.file_kind_rule_service import file_kind_from_note, find_rule as find_file_kind_rule
+from worknotes.services.observed_patterns_service import record_observed_pattern
 
 
 try:
@@ -79,14 +82,60 @@ def _url_endswith(text: str | None, exts: list[str]) -> bool:
     return any(url_l.endswith("." + e.lower().lstrip(".")) for e in exts)
 
 async def _get_or_create_tag(s, user_id: int, name: str) -> Tag:
-    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == name))
+    norm = (name or "").strip()
+    if not norm:
+        raise ValueError("empty tag")
+    if not norm.startswith("#"):
+        norm = "#" + norm
+    if len(norm) > 32:
+        raise ValueError("tag too long")
+
+    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == norm))
     tag = res.scalar_one_or_none()
     if tag:
         return tag
-    tag = Tag(user_id=user_id, name=name)
+
+    res = await s.execute(
+        select(Tag).where(Tag.user_id == user_id, func.lower(Tag.name) == norm.lower())
+    )
+    tag = res.scalar_one_or_none()
+    if tag:
+        return tag
+
+    tag = Tag(user_id=user_id, name=norm)
     s.add(tag)
     await s.flush()
     return tag
+
+
+async def _apply_domain_rule_tag(s, user_id: int, note: Note, domain: str) -> None:
+    res = await s.execute(
+        select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.domain == domain)
+    )
+    rule = res.scalar_one_or_none()
+    if not rule or not rule.tag_name:
+        return
+    tag = await _get_or_create_tag(s, user_id, rule.tag_name)
+    if all(t.id != tag.id for t in note.tags):
+        note.tags.append(tag)
+
+
+async def _apply_file_kind_rule(s, user_id: int, note: Note) -> None:
+    file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
+    if not file_kind:
+        return
+    rule = await find_file_kind_rule(user_id, file_kind)
+    if not rule:
+        return
+    if rule.action == "delete":
+        note.status = "deleted"
+        return
+    if rule.action == "move_to_inbox":
+        note.domain = SYSTEM_UNSORTED_SLUG
+        return
+    if rule.action == "move_to_domain":
+        note.domain = rule.target_id
+        await _apply_domain_rule_tag(s, user_id, note, rule.target_id)
 
 async def _domain_suggestion(user_id: int, note: Note) -> tuple[str | None, str | None, str | None]:
     """Return (mode, tag_name, matched_domain) if rule matches note's url."""
@@ -134,6 +183,14 @@ async def create_note(
         )
         s.add(note)
         await s.flush()
+
+        # Observed-pattern rule can auto-move or delete notes by file kind
+        await _apply_file_kind_rule(s, user_id, note)
+
+        if note.status != "active":
+            await s.commit()
+            await s.refresh(note)
+            return note
 
         # domain auto-rule (если включено)
         dom_mode, dom_tag, dom_domain = await _domain_suggestion(user_id, note)
@@ -305,11 +362,21 @@ async def unarchive_note(user_id: int, note_id: int) -> None:
 async def delete_note(user_id: int, note_id: int) -> None:
     # soft delete to allow Undo
     async with SessionLocal() as s:
-        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
-        if res.rowcount == 0:
-            await s.rollback()
+        res_note = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id))
+        note = res_note.scalar_one_or_none()
+        if not note:
             raise ValueError("NOTE_NOT_FOUND")
+        file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
+
+        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
         await s.commit()
+
+    await record_observed_pattern(
+        user_id,
+        file_kind=file_kind,
+        action="delete",
+        target_id="trash",
+    )
 
 async def restore_note(user_id: int, note_id: int) -> None:
     async with SessionLocal() as s:
@@ -679,6 +746,39 @@ async def bulk_add_tag(user_id: int, note_ids: list[int], tag_name: str) -> int:
         for n in notes:
             if all(t.id != tag.id for t in n.tags):
                 n.tags.append(tag)
+                updated += 1
+        await s.commit()
+        return updated
+
+
+async def bulk_remove_tag(user_id: int, note_ids: list[int], tag_name: str) -> int:
+    name = (tag_name or "").strip()
+    if not name:
+        raise ValueError("empty tag")
+    if not name.startswith("#"):
+        name = "#" + name
+
+    ids = [int(x) for x in note_ids if int(x) > 0]
+    ids = list(dict.fromkeys(ids))
+    if not ids:
+        return 0
+
+    async with SessionLocal() as s:
+        tag_res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == name))
+        tag = tag_res.scalar_one_or_none()
+        if not tag:
+            return 0
+
+        res = await s.execute(
+            select(Note)
+            .where(Note.user_id == user_id, Note.id.in_(ids))
+            .options(selectinload(Note.tags))
+        )
+        notes = list(res.scalars().all())
+        updated = 0
+        for n in notes:
+            if any(t.id == tag.id for t in n.tags):
+                n.tags = [t for t in n.tags if t.id != tag.id]
                 updated += 1
         await s.commit()
         return updated

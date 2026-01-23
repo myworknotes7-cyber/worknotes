@@ -12,6 +12,7 @@ type PreviewItemRule = {
   rule_id?: number | null;
   name?: string | null;
   domain?: string | null;
+  mode?: "auto" | "suggest" | "manual" | null;
 };
 
 type PreviewItem = {
@@ -119,8 +120,18 @@ export default function ManualInbox({ token }: { token: string }) {
       }));
   }
 
+  function resolveChoiceForDomain(domainValue: string | null | undefined): ResolveChoice {
+    const base = { domain: "", ruleId: "", applySystemTags: true };
+    const domain = (domainValue ?? "").trim();
+    if (!domain || domainsStatus !== "ready") return base;
+    if (!domains.includes(domain)) return base;
+    const rules = rulesForDomain(domain);
+    const ruleId = rules.length === 1 && rules[0].rule_id != null ? String(rules[0].rule_id) : "";
+    return { domain, ruleId, applySystemTags: true };
+  }
+
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    return { domain: "", ruleId: "", applySystemTags: true };
+    return resolveChoiceForDomain(item.primary_domain);
   }
 
   async function loadDomains() {
@@ -175,6 +186,12 @@ export default function ManualInbox({ token }: { token: string }) {
   const resolveRules = rulesForDomain(resolveChoice.domain);
   const resolveNoteId = resolveItem?.note_id ?? null;
   const resolvePreviewTitle = resolveNoteId ? `#${resolveNoteId}` : "";
+
+  useEffect(() => {
+    if (!resolveOpen || domainsStatus !== "ready") return;
+    if (resolveChoice.domain || !resolveItem) return;
+    setResolveChoice(defaultResolveChoice(resolveItem));
+  }, [resolveOpen, domainsStatus, resolveChoice.domain, resolveItem]);
 
   let resolveDisabledReason: string | null = null;
   if (resolveOpen && resolveItem) {
@@ -332,6 +349,9 @@ export default function ManualInbox({ token }: { token: string }) {
                   const noteId = item.note_id ?? 0;
                   const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "-";
                   const url = item.detected_urls?.[0] ?? "";
+                  const ruleMode = item.matched_rule?.mode ?? null;
+                  const ruleModeLabel =
+                    ruleMode === "suggest" ? "suggest" : ruleMode === "manual" ? "manual" : null;
                   const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
                   const conflictReason = item.conflict_reason;
                   const explanations = item.explanations ?? [];
@@ -347,6 +367,11 @@ export default function ManualInbox({ token }: { token: string }) {
                           <b>#{noteId}</b> {item.primary_domain ? `· ${item.primary_domain}` : ""}
                         </div>
                         <div className="small muted" style={{ marginTop: 4 }}>Теги: {tags}</div>
+                        {ruleModeLabel ? (
+                          <div className="small muted" style={{ marginTop: 4 }}>
+                            Режим правила: {ruleModeLabel}
+                          </div>
+                        ) : null}
                         {url ? <div className="small muted" style={{ marginTop: 4, wordBreak: "break-all" }}>{url}</div> : null}
 
                         {item.needs_review ? (

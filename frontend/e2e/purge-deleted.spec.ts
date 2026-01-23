@@ -32,6 +32,7 @@ async function countFromTestId(page, testId: string, selector?: string): Promise
 
 test("purge deleted removes notes from trash", async ({ page, request }) => {
   const { access_token } = await fetchToken(request);
+  const headers = { Authorization: `Bearer ${access_token}` };
 
   await page.addInitScript(({ token }) => {
     localStorage.setItem("worknotes_token", token);
@@ -41,14 +42,10 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
   await devSeed(request, access_token, { reset: true, label: "purge-deleted" });
 
   // delete one inbox note via API
-  const listResp = await request.get(backendUrl("/api/notes?box=inbox&page=1&page_size=1"), {
-    headers: { Authorization: `Bearer ${access_token}` },
-  });
+  const listResp = await request.get(backendUrl("/api/notes?box=inbox&page=1&page_size=1"), { headers });
   expect(listResp.ok()).toBeTruthy();
   const noteId = (await listResp.json()).items[0].id as number;
-  const delResp = await request.delete(backendUrl(`/api/notes/${noteId}`), {
-    headers: { Authorization: `Bearer ${access_token}` },
-  });
+  const delResp = await request.delete(backendUrl(`/api/notes/${noteId}`), { headers });
   expect(delResp.ok()).toBeTruthy();
 
   await page.goto("/#/");
@@ -56,9 +53,17 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
 
   await expect
     .poll(async () => {
+      const resp = await request.get(backendUrl("/api/boxes/summary"), { headers });
+      const json = await resp.json();
+      return Number(json.deleted ?? 0);
+    }, { timeout: 15000 })
+    .toBeGreaterThan(0);
+
+  await expect
+    .poll(async () => {
       const deleted = await countFromTestId(page, "tile-deleted");
       return deleted;
-    })
+    }, { timeout: 15000 })
     .toBeGreaterThan(0);
 
   // open settings and purge
@@ -72,6 +77,14 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
   const purgeResp = await purgeRespPromise;
   expect(purgeResp.ok()).toBeTruthy();
 
+  await expect
+    .poll(async () => {
+      const resp = await request.get(backendUrl("/api/boxes/summary"), { headers });
+      const json = await resp.json();
+      return Number(json.deleted ?? 0);
+    }, { timeout: 15000 })
+    .toBe(0);
+
   // back to home and ensure deleted count is 0
   await page.goto("/#/");
   await expect(page.getByTestId("tile-inbox")).toBeVisible();
@@ -79,6 +92,6 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
     .poll(async () => {
       const deleted = await countFromTestId(page, "tile-deleted");
       return deleted;
-    })
+    }, { timeout: 15000 })
     .toBe(0);
 });

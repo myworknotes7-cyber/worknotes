@@ -11,4 +11,4 @@ if (!(Test-Path ".\node_modules")) {
   npm ci
 }
 
-npm run dev
+npm exec -- vite

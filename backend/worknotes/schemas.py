@@ -23,6 +23,18 @@ class DomainRuleOut(DomainRuleIn):
     id: int
     created_at: str
 
+class ObservedPatternTarget(BaseModel):
+    id: str
+    title: str
+
+
+class ObservedPatternSuggestion(BaseModel):
+    id: int
+    file_kind: str
+    action: Literal["move_to_domain", "move_to_inbox", "delete"]
+    target: ObservedPatternTarget
+    count: int
+
 class PinnedDomainFolder(BaseModel):
     id: int
     domain: str
@@ -77,6 +89,7 @@ class UserRules(BaseModel):
     auto_document: bool = False
     auto_link_files: bool = False
     link_file_exts: list[str] = Field(default_factory=lambda: ["pdf", "zip", "mp3", "mp4"])
+    observed_pattern_mutes: list[str] = Field(default_factory=list)
 
 class AutoSortStats(BaseModel):
     total: int
@@ -91,6 +104,7 @@ class AutoSortPlanItemRule(BaseModel):
     rule_id: Optional[int] = None
     name: Optional[str] = None
     domain: Optional[str] = None
+    mode: Optional[Literal["auto", "suggest", "manual"]] = None
 
 
 class AutoSortCandidateRule(BaseModel):
@@ -98,6 +112,7 @@ class AutoSortCandidateRule(BaseModel):
     title: Optional[str] = None
     match_domain: str
     tags: list[str] = Field(default_factory=list)
+    mode: Optional[Literal["auto", "suggest", "manual"]] = None
 
 
 class AutoSortPlanItem(BaseModel):
@@ -186,6 +201,16 @@ class AutoSortIgnoreBody(BaseModel):
     ignored: bool = True
 
 
+class AutoSortIgnoreBulkBody(BaseModel):
+    note_ids: list[int]
+    ignored: bool = True
+
+
+class AutoSortIgnoreBulkResponse(BaseModel):
+    ok: bool = True
+    updated_count: int
+
+
 class AutoSortQuickApplyResponse(AutoSortStats):
     run_id: Optional[str] = None
     applied_count: int = 0
@@ -269,3 +294,24 @@ class SeedStats(BaseModel):
     created: SeedCreated
     updated: SeedUpdated
     totals: SeedTotals
+
+
+class SeedE2EManualQueue(BaseModel):
+    ids: list[int]
+    primary_domain: str
+    primary_id: int
+
+
+class SeedE2EObservedPdf(BaseModel):
+    ids: list[int]
+
+
+class SeedE2EMeta(BaseModel):
+    seed_version: str
+    created_at: str
+
+
+class SeedE2EResponse(BaseModel):
+    manual_queue: SeedE2EManualQueue
+    observed_pdf: SeedE2EObservedPdf
+    meta: SeedE2EMeta

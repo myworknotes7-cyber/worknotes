@@ -1,0 +1,44 @@
+services:
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "worknotes.api_main"]
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/worknotes_e2e.db
+      DEV_MODE: "1"
+      JWT_SECRET: "e2e-jwt-secret"
+      BOT_TOKEN: "e2e-bot-token"
+      CORS_ALLOW_ORIGINS: "http://frontend:5173"
+    volumes:
+      - e2e_data:/data
+
+  frontend:
+    image: node:20-bullseye
+    working_dir: /work/frontend
+    volumes:
+      - ../..:/work
+    environment:
+      VITE_API_TARGET: "http://backend:8000"
+    command: ["bash", "-lc", "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"]
+    depends_on:
+      - backend
+
+  playwright:
+    build:
+      context: ../..
+      dockerfile: frontend/e2e/Dockerfile.playwright
+    working_dir: /work
+    volumes:
+      - ../..:/work
+    environment:
+      E2E_BASE_URL: "http://frontend:5173"
+      E2E_BACKEND_URL: "http://backend:8000"
+      E2E_EXTERNAL_FRONTEND: "1"
+    command: ["bash", "frontend/e2e/run_e2e.sh"]
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  e2e_data:

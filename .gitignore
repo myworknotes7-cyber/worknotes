@@ -22,6 +22,9 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
+.pytest_db/
+.pytest_logs/
+pytest-cache-files-*/
 .mypy_cache/
 .ruff_cache/
 .venv/
@@ -44,7 +47,6 @@ frontend/test-results/
 *.log
 
 # --- Docs ---
-*.md
 
 # --- DB / runtime artifacts ---
 *.sqlite
@@ -63,7 +65,13 @@ coverage/
 **/test-results/
 **/blob-report/
 **/codex_autosort_plan
+codex_autosort_plan/
+_codex_*/
 reales/
+.dev/
+09_tests/
+oldworknotes-zip/
+playwright_docker/
 
 dev.ps1
 cleanup-start.ps1
@@ -72,6 +80,7 @@ dev-start.ps1
 # --- generated bundles / artifacts ---
 _artifacts/
 archive/
+_zip_repo/
 *.zip
 
 # --- local / cache ---

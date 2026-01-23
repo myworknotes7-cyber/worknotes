@@ -13,7 +13,7 @@ async def test_notes_list_filters_and_search(async_client):
     r = await async_client.get("/api/notes?box=inbox&page=1&page_size=50", headers=headers)
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["total"] == 32
+    assert data["total"] == 37
 
     # 2) system box mapping
     r = await async_client.get("/api/notes?box=video&page=1&page_size=50", headers=headers)

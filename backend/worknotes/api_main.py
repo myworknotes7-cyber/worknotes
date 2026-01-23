@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, Request, Query
+from fastapi import FastAPI, Depends, HTTPException, Request, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from datetime import date
@@ -14,10 +14,15 @@ from worknotes.schemas import (
     NoteOut,
     TagOut, AddTagBody, RemoveTagBody, PinToggleResponse, OkResponse, DeleteAllResponse,
     UserRules, AutoSortStats, AutoSortPreviewBody, AutoSortPreviewResponse, AutoSortApplyBody, AutoSortApplyResponse,
-    AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody,
+    AutoSortResolveApplyBody, AutoSortResolveApplyResponse, AutoSortIgnoreBody, AutoSortIgnoreBulkBody,
     AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
+    AutoSortIgnoreBulkResponse,
     BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
-    DomainRuleIn, DomainRuleOut, PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats
+    DomainRuleIn, DomainRuleOut,
+    ObservedPatternTarget,
+    ObservedPatternSuggestion,
+    PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats,
+    SeedE2EResponse
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
 from worknotes.services.domain_service import (
@@ -34,7 +39,14 @@ from worknotes.services.billing_service import (
     get_subscription_out, is_pro,
     verify_tribute_signature, process_tribute_webhook
 )
-from worknotes.dev.seed import seed_user
+from worknotes.services.observed_patterns_service import (
+    get_suggestion as get_observed_suggestion,
+    accept_suggestion as accept_observed_suggestion,
+    dismiss_suggestion as dismiss_observed_suggestion,
+    suppress_suggestion as suppress_observed_suggestion,
+    resolve_target_title,
+)
+from worknotes.dev.seed import seed_user, seed_e2e
 
 from worknotes.services.note_service import (
     inbox_count, get_next_inbox_note, recent_tags, list_tags,
@@ -42,7 +54,7 @@ from worknotes.services.note_service import (
     replace_note_tags,
     toggle_pin, archive_note, unarchive_note, delete_note, restore_note, purge_deleted,
     note_to_out, delete_all_user_data,
-    boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, list_notes_filtered
+    boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, bulk_remove_tag, list_notes_filtered
 )
 
 from worknotes.db.models import Note, Tag
@@ -148,6 +160,15 @@ async def dev_seed(
     return stats
 
 
+@app.post("/api/dev/seed_e2e", response_model=SeedE2EResponse)
+async def dev_seed_e2e(
+    user_id: int = Depends(current_user_id),
+):
+    if not settings.dev_mode:
+        raise HTTPException(status_code=404, detail="Not found")
+    return await seed_e2e(user_id, reset=True)
+
+
 
 
 
@@ -158,6 +179,44 @@ async def dev_fts_rebuild(user_id: int = Depends(current_user_id)):
     async with engine.begin() as conn:
         await ensure_notes_fts5_async(conn, rebuild_if_created=False)
         await rebuild_notes_fts5_async(conn)
+    return OkResponse(ok=True)
+
+
+@app.get("/api/observed-patterns/suggestion", response_model=ObservedPatternSuggestion | None)
+async def api_observed_patterns_suggestion(user_id: int = Depends(current_user_id)):
+    suggestion = await get_observed_suggestion(user_id)
+    if not suggestion:
+        return Response(status_code=204)
+    title = await resolve_target_title(user_id, suggestion.action, suggestion.target_id)
+    return ObservedPatternSuggestion(
+        id=suggestion.id,
+        file_kind=suggestion.file_kind,
+        action=suggestion.action,  # type: ignore
+        target=ObservedPatternTarget(id=suggestion.target_id, title=title),
+        count=suggestion.count,
+    )
+
+
+@app.post("/api/observed-patterns/{pattern_id}/accept", response_model=OkResponse)
+async def api_observed_patterns_accept(pattern_id: int, user_id: int = Depends(current_user_id)):
+    try:
+        await accept_observed_suggestion(user_id, pattern_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Not found")
+    return OkResponse(ok=True)
+
+
+@app.post("/api/observed-patterns/{pattern_id}/dismiss", response_model=OkResponse)
+async def api_observed_patterns_dismiss(pattern_id: int, user_id: int = Depends(current_user_id)):
+    await dismiss_observed_suggestion(user_id, pattern_id)
+    return OkResponse(ok=True)
+
+@app.post("/api/observed-patterns/{pattern_id}/ignore", response_model=OkResponse)
+async def api_observed_patterns_ignore(pattern_id: int, user_id: int = Depends(current_user_id)):
+    try:
+        await suppress_observed_suggestion(user_id, pattern_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Not found")
     return OkResponse(ok=True)
 
 @app.get("/api/me/subscription", response_model=SubscriptionOut)
@@ -456,6 +515,21 @@ async def api_inbox_auto_sort_ignore(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return OkResponse(ok=True)
+
+
+@app.post("/api/inbox/auto_sort/ignore_bulk", response_model=AutoSortIgnoreBulkResponse)
+async def api_inbox_auto_sort_ignore_bulk(
+    body: AutoSortIgnoreBulkBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        if body.ignored:
+            updated = await bulk_add_tag(user_id, body.note_ids, "autosort_ignored")
+        else:
+            updated = await bulk_remove_tag(user_id, body.note_ids, "autosort_ignored")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return AutoSortIgnoreBulkResponse(ok=True, updated_count=int(updated or 0))
 
 
 @app.post("/api/inbox/auto_sort", response_model=AutoSortQuickApplyResponse)

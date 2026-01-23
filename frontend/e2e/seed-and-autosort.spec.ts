@@ -32,7 +32,7 @@ async function countFromTestId(page, testId: string, selector?: string): Promise
   return match ? parseInt(match[0], 10) : 0;
 }
 
-test("seed and autosort update Home counters", async ({ page, request }) => {
+test("@smoke seed and autosort update Home counters", async ({ page, request }) => {
   const tokenJson = await fetchToken(request, "seed");
   console.log(`[seed] dev/token user_id=${tokenJson?.user?.id}`);
   const token = tokenJson.access_token as string;

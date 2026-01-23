@@ -89,13 +89,13 @@ test("remove selected removes only checked focus items", async () => {
   }
 
   await user.click(screen.getByTestId("selection-focus"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Selected: 6");
+  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 6");
 
   await user.click(screen.getByTestId("focus-select-2"));
   await user.click(screen.getByTestId("focus-select-4"));
   await user.click(screen.getByTestId("focus-remove-selected"));
 
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Selected: 4");
+  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 4");
   expect(screen.queryByTestId("manual-focus-list-item-2")).toBeNull();
   expect(screen.queryByTestId("manual-focus-list-item-4")).toBeNull();
 });

@@ -112,6 +112,10 @@ export default function Box(props: { token: string }) {
   const [listBusy, setListBusy] = useState<boolean>(false);
   const [listMode, setListMode] = useState<"reset" | "more" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorTitle, setErrorTitle] = useState<string>("Ошибка");
+  const [errorActionLabel, setErrorActionLabel] = useState<string | null>(null);
+  const [errorActionTestId, setErrorActionTestId] = useState<string | undefined>(undefined);
+  const [errorAction, setErrorAction] = useState<(() => void) | null>(null);
   const [canRetry, setCanRetry] = useState(false);
 
   // pagination: page-based (backend supports page/page_size)
@@ -210,6 +214,10 @@ export default function Box(props: { token: string }) {
     setListBusy(true);
     setListMode(reset ? "reset" : "more");
     setError(null);
+    setErrorTitle("Ошибка");
+    setErrorActionLabel(null);
+    setErrorActionTestId(undefined);
+    setErrorAction(null);
     setCanRetry(false);
     try {
       const res = await listNotes(buildListParams(nextPage), props.token, signal);
@@ -218,21 +226,39 @@ export default function Box(props: { token: string }) {
       if (reset) setItems(res.items);
       else setItems((prev) => [...prev, ...res.items]);
     } catch (e: any) {
-      if (signal?.aborted || e?.name === "AbortError" || reqId !== requestSeq.current) return;
+      if (signal?.aborted || reqId !== requestSeq.current) return;
       // keep existing 402 behavior for bulk actions / Pro gates
       if (e instanceof HttpError && e.status === 402) {
         nav(`/pro?reason=${encodeURIComponent(e.detail || e.message)}`);
         return;
       }
       if (e instanceof HttpError) {
+        if (e.status === 401) {
+          setErrorTitle("Требуется авторизация");
+          setError("Требуется авторизация");
+          setErrorActionLabel("Перейти в настройки");
+          setErrorActionTestId("go-settings");
+          setErrorAction(() => () => nav("/settings"));
+          setCanRetry(false);
+          return;
+        }
         if (e.status >= 500) {
+          setErrorTitle("Ошибка сервера");
           setError("Search service is temporarily unavailable. Please try again.");
         } else {
+          setErrorTitle("Ошибка загрузки");
           setError(e.message || "Failed to load the list.");
         }
       } else {
+        setErrorTitle("Ошибка сети");
         setError("Network error. Please check your connection and retry.");
       }
+      setErrorActionLabel("Повторить");
+      setErrorActionTestId("error-retry");
+      setErrorAction(() => () => {
+        const controller = new AbortController();
+        void load(1, true, controller.signal);
+      });
       setCanRetry(true);
     } finally {
       if (reqId === requestSeq.current) {
@@ -400,17 +426,11 @@ export default function Box(props: { token: string }) {
 
         {error ? (
           <ErrorState
-            title="Ошибка"
+            title={errorTitle}
             message={error}
-            actionLabel={canRetry ? "Повторить" : undefined}
-            onAction={
-              canRetry
-                ? () => {
-                    const controller = new AbortController();
-                    void load(1, true, controller.signal);
-                  }
-                : undefined
-            }
+            actionLabel={errorActionLabel ?? undefined}
+            actionTestId={errorActionTestId}
+            onAction={errorAction ?? undefined}
             disabled={busy}
           />
         ) : null}

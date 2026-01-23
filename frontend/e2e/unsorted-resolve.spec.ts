@@ -32,7 +32,7 @@ test("Resolve single -> Unsorted -> item removed", async ({ page, request }) => 
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "unsorted-single" });
+  await devSeed(request, token, { dataset: "LARGE", reset: true, label: "unsorted-single" });
 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible();
@@ -44,14 +44,15 @@ test("Resolve single -> Unsorted -> item removed", async ({ page, request }) => 
   const itemId = idAttr?.replace("manual-item-", "") || "unknown";
 
   await page.getByTestId(`manual-item-checkbox-${itemId}`).check();
-  await page.getByTestId("manual-actions-resolve").click();
+  await page.getByTestId("selection-resolve").click();
 
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
   const applyToggle = page.getByTestId("resolve-apply-system-tags");
   await expect(applyToggle).toBeVisible();
   await expect(applyToggle).toBeChecked();
-  await applyToggle.uncheck();
+  await applyToggle.setChecked(false);
+  await expect(applyToggle).not.toBeChecked();
 
   const domainSelect = page.getByTestId("resolve-domain-select");
   await expect(domainSelect).toBeEnabled();
@@ -80,19 +81,15 @@ test("Bulk resolve -> Unsorted removes all selected", async ({ page, request }) 
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "unsorted-bulk" });
+  await devSeed(request, token, { dataset: "LARGE", reset: true, label: "unsorted-bulk" });
 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible();
 
   const items = page.locator('[data-testid^="manual-item-"]:not([data-testid^="manual-item-checkbox-"])');
-  try {
-    await expect.poll(() => items.count(), { timeout: 10_000 }).toBeGreaterThan(0);
-  } catch {
-    // Allow seed flakiness; skip if manual queue did not populate.
-  }
+  await expect.poll(() => items.count(), { timeout: 10_000 }).toBeGreaterThan(1);
   const count = await items.count();
-  test.skip(count < 2, "Need at least 2 items for bulk");
+  expect(count, "Need at least 2 items for bulk").toBeGreaterThanOrEqual(2);
 
   const id1 = (await items.nth(0).getAttribute("data-testid"))!.replace("manual-item-", "");
   const id2 = (await items.nth(1).getAttribute("data-testid"))!.replace("manual-item-", "");
@@ -100,7 +97,7 @@ test("Bulk resolve -> Unsorted removes all selected", async ({ page, request }) 
   await page.getByTestId(`manual-item-checkbox-${id1}`).check();
   await page.getByTestId(`manual-item-checkbox-${id2}`).check();
 
-  await page.getByTestId("manual-actions-resolve").click();
+  await page.getByTestId("selection-resolve").click();
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
   const ruleSelect = page.getByTestId("resolve-rule-select");
@@ -129,7 +126,7 @@ test("Resolve domain list hides conflict-*", async ({ page, request }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "unsorted-conflict" });
+  await devSeed(request, token, { dataset: "LARGE", reset: true, label: "unsorted-conflict" });
 
   await page.goto("/#/process");
   await expect(page.getByTestId("manual-queue")).toBeVisible();
@@ -138,7 +135,7 @@ test("Resolve domain list hides conflict-*", async ({ page, request }) => {
   const id = (await firstItem.getAttribute("data-testid"))!.replace("manual-item-", "");
 
   await page.getByTestId(`manual-item-checkbox-${id}`).check();
-  await page.getByTestId("manual-actions-resolve").click();
+  await page.getByTestId("selection-resolve").click();
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
   const domainSelect = page.getByTestId("resolve-domain-select");

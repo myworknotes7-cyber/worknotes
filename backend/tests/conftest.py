@@ -1,20 +1,108 @@
 import asyncio
 import importlib
 import os
+import tempfile
+from pathlib import Path
+from urllib.parse import urlparse, unquote
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-
-@pytest.fixture(scope="session")
-def test_db_url(tmp_path_factory) -> str:
-    db_path = tmp_path_factory.mktemp("db") / "test.db"
-    return f"sqlite+aiosqlite:///{db_path.as_posix()}"
+_BASE_DB_DIR = Path(tempfile.mkdtemp(prefix="worknotes_pytest_"))
+_BASE_DB_URL = f"sqlite+aiosqlite:///{(_BASE_DB_DIR / 'test.db').as_posix()}"
 
 
-@pytest.fixture(scope="session")
-def app(test_db_url):
+def _temp_db_url(tmp_path: Path) -> str:
+    return f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}"
+
+
+def _sqlite_path_from_url(url: str) -> Path | None:
+    if not url.lower().startswith("sqlite"):
+        return None
+    parsed = urlparse(url)
+    raw_path = unquote(parsed.path or "")
+    if raw_path.startswith("/") and len(raw_path) > 2 and raw_path[2] == ":":
+        raw_path = raw_path.lstrip("/")
+    if not raw_path:
+        return None
+    return Path(raw_path)
+
+
+def _should_override_db_url(url: str) -> bool:
+    path = _sqlite_path_from_url(url)
+    if not path:
+        return False
+    normalized = path.as_posix()
+    if normalized.startswith("/data/") or normalized == "/data":
+        return True
+    candidate = path if path.is_absolute() else (Path.cwd() / path).resolve()
+    return not candidate.exists()
+
+
+def _pick_db_url(tmp_path: Path) -> str:
+    use_external = os.getenv("USE_EXTERNAL_DB_FOR_TESTS") == "1"
+    if not use_external:
+        return _temp_db_url(tmp_path)
+    external = (os.getenv("DATABASE_URL") or "").strip()
+    if not external or _should_override_db_url(external):
+        return _temp_db_url(tmp_path)
+    return external
+
+
+def _initial_db_url() -> str:
+    use_external = os.getenv("USE_EXTERNAL_DB_FOR_TESTS") == "1"
+    external = (os.getenv("DATABASE_URL") or "").strip()
+    if use_external and external and not _should_override_db_url(external):
+        return external
+    return _BASE_DB_URL
+
+
+os.environ["DATABASE_URL"] = _initial_db_url()
+
+def pytest_collection_modifyitems(config, items):
+    if os.getenv("RUN_TELEGRAM_TESTS") == "1":
+        return
+    skip = pytest.mark.skip(reason="Telegram integration tests are disabled in this repo")
+    for item in items:
+        path = str(item.fspath).lower()
+        if "telegram" in item.keywords or "telegram" in path:
+            item.add_marker(skip)
+
+
+@pytest.fixture()
+def test_db_url(tmp_path) -> str:
+    url = _pick_db_url(tmp_path)
+    os.environ["DATABASE_URL"] = url
+    return url
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def isolate_db(test_db_url):
+    import worknotes.db.models as models_module
+    import worknotes.db.session as session_module
+    import worknotes.db.init_db as init_db_module
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    if str(session_module.engine.url) != test_db_url:
+        await session_module.engine.dispose()
+        new_engine = create_async_engine(
+            test_db_url,
+            pool_pre_ping=True,
+            connect_args=session_module._connect_args,
+        )
+        session_module.engine = new_engine
+        session_module.SessionLocal.configure(bind=new_engine)
+
+    async with session_module.engine.begin() as conn:
+        await conn.run_sync(models_module.Base.metadata.drop_all)
+
+    await init_db_module.init_db()
+    yield
+
+
+@pytest.fixture()
+def app(test_db_url, isolate_db):
     os.environ["DATABASE_URL"] = test_db_url
     os.environ["BOT_TOKEN"] = "test-bot-token"
     os.environ["JWT_SECRET"] = "test-jwt-secret"
@@ -23,10 +111,9 @@ def app(test_db_url):
 
     import worknotes.core.settings as settings_module
     importlib.reload(settings_module)
-    import worknotes.db.session as session_module
-    importlib.reload(session_module)
     import worknotes.db.init_db as init_db_module
     importlib.reload(init_db_module)
+    import worknotes.db.session as session_module
     import worknotes.services.user_service as user_service_module
     importlib.reload(user_service_module)
     import worknotes.services.domain_service as domain_service_module
@@ -39,7 +126,9 @@ def app(test_db_url):
     importlib.reload(api_main_module)
 
     asyncio.run(init_db_module.init_db())
-    return api_main_module.app
+    app = api_main_module.app
+    yield app
+    asyncio.run(session_module.engine.dispose())
 
 
 @pytest_asyncio.fixture

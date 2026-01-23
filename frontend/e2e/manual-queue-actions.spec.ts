@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
-import { devSeed } from "./helpers/dev-seed";
+import { devSeedE2E } from "./helpers/dev-seed";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
@@ -32,21 +32,20 @@ test("Select all / clear selection", async ({ page, request }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "manual-actions" });
+  const seed = await devSeedE2E(request, token, "manual-actions");
+  expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(2);
 
   await page.goto("/#/process");
-  await expect(page.getByTestId("manual-queue")).toBeVisible();
+  await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
-  const items = page.locator('[data-testid^="manual-item-"]');
-  const count = await items.count();
-  test.skip(count < 1, "Need at least 1 item");
+  const [firstId] = seed.manual_queue.ids;
+  await expect(page.getByTestId(`manual-item-${firstId}`)).toBeVisible();
 
   await page.getByTestId("manual-actions-select-all").click();
 
-  const firstId = (await items.first().getAttribute("data-testid"))!.replace("manual-item-", "");
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).toBeChecked();
 
-  await page.getByTestId("manual-actions-clear-selection").click();
+  await page.getByTestId("selection-clear").click();
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).not.toBeChecked();
 });
 
@@ -58,21 +57,106 @@ test("Resolve modal cancel does not trap UI", async ({ page, request }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  await devSeed(request, token, { reset: true, label: "manual-actions-cancel" });
+  await devSeedE2E(request, token, "manual-actions-cancel");
 
   await page.goto("/#/process");
-  await expect(page.getByTestId("manual-queue")).toBeVisible();
+  await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
   const firstItem = page.locator('[data-testid^="manual-item-"]').first();
   const id = (await firstItem.getAttribute("data-testid"))!.replace("manual-item-", "");
 
   await page.getByTestId(`manual-item-checkbox-${id}`).check();
-  await page.getByTestId("manual-actions-resolve").click();
+  await page.getByTestId("selection-resolve").click();
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
   await page.getByTestId("resolve-cancel-button").click();
   await expect(page.getByTestId("resolve-modal")).toBeHidden();
 
-  await page.getByTestId(`manual-item-checkbox-${id}`).check();
-  await expect(page.getByTestId(`manual-item-checkbox-${id}`)).toBeChecked();
+  const checkbox = page.getByTestId(`manual-item-checkbox-${id}`);
+  await expect(checkbox).toBeEnabled();
+  await checkbox.check();
+  await expect(checkbox).toBeChecked({ timeout: 15000 });
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible({ timeout: 15000 });
+});
+
+test("Resolve prefill uses primary domain", async ({ page, request }) => {
+  const tokenJson = await fetchToken(request, "manual-resolve-prefill");
+  const token = tokenJson.access_token as string;
+
+  await page.addInitScript(({ token }) => {
+    localStorage.setItem("worknotes_token", token);
+  }, { token });
+
+  const seed = await devSeedE2E(request, token, "manual-resolve-prefill");
+
+  expect(seed.manual_queue.primary_domain).toBeTruthy();
+  const domainsResp = await request.get(backendUrl("/api/domains"), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(domainsResp.ok()).toBeTruthy();
+  const domains = await domainsResp.json();
+  expect(domains, "Need domain present in list").toContain(seed.manual_queue.primary_domain);
+
+  await page.goto("/#/process");
+  await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId(`manual-item-${seed.manual_queue.primary_id}`)).toBeVisible({ timeout: 15000 });
+
+  await page.getByTestId(`manual-resolve-${seed.manual_queue.primary_id}`).click();
+  await expect(page.getByTestId("resolve-modal")).toBeVisible();
+  await expect(page.getByTestId("resolve-domain-select")).toHaveValue(seed.manual_queue.primary_domain);
+});
+
+test("Bulk ignore uses per-item requests", async ({ page, request }) => {
+  const tokenJson = await fetchToken(request, "manual-bulk-ignore");
+  const token = tokenJson.access_token as string;
+
+  await page.addInitScript(({ token }) => {
+    localStorage.setItem("worknotes_token", token);
+  }, { token });
+
+  const seed = await devSeedE2E(request, token, "manual-bulk-ignore");
+  expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(2);
+
+  const ignoreRequests: Array<{ noteId: number | null; ignored: boolean | null }> = [];
+  page.on("request", (req) => {
+    const url = req.url();
+    if (req.method() === "POST" && url.includes("/api/inbox/auto_sort/ignore") && !url.includes("ignore_bulk")) {
+      try {
+        const body = JSON.parse(req.postData() || "{}");
+        ignoreRequests.push({
+          noteId: typeof body.note_id === "number" ? body.note_id : null,
+          ignored: typeof body.ignored === "boolean" ? body.ignored : null,
+        });
+      } catch {
+        ignoreRequests.push({ noteId: null, ignored: null });
+      }
+    }
+  });
+
+  await page.goto("/#/process");
+  await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
+
+  const selectedIds = seed.manual_queue.ids.slice(0, Math.min(3, seed.manual_queue.ids.length));
+  for (const id of selectedIds) {
+    await expect(page.getByTestId(`manual-item-${id}`)).toBeVisible();
+    await page.getByTestId(`manual-item-checkbox-${id}`).check();
+  }
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+
+  const ignoreResp = page.waitForResponse((resp) => resp.url().includes("/api/inbox/auto_sort/ignore"));
+  await page.getByTestId("selection-ignore").click();
+  await expect(await ignoreResp).toBeTruthy();
+
+  await expect
+    .poll(() => ignoreRequests.length, { timeout: 15000 })
+    .toBe(selectedIds.length);
+  const sentIds = ignoreRequests
+    .map((entry) => entry.noteId)
+    .filter((id): id is number => Number.isFinite(id));
+  expect(sentIds.sort()).toEqual([...selectedIds].sort());
+  expect(ignoreRequests.every((entry) => entry.ignored === true)).toBe(true);
+
+  for (const id of selectedIds) {
+    await expect(page.getByTestId(`manual-item-${id}`)).toBeHidden();
+  }
 });

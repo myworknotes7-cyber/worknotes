@@ -38,9 +38,15 @@ export type AutoSortPreviewResponse = {
       title?: string | null;
       match_domain?: string | null;
       tags?: string[];
+      mode?: "auto" | "suggest" | "manual" | null;
     }>;
     selected_rule_id?: string | number | null;
-    matched_rule?: { rule_id?: number | null; name?: string | null; domain?: string | null } | null;
+    matched_rule?: {
+      rule_id?: number | null;
+      name?: string | null;
+      domain?: string | null;
+      mode?: "auto" | "suggest" | "manual" | null;
+    } | null;
     tags_to_add?: string[];
     confidence?: number;
     conflict_reason?: "MULTI_DOMAIN" | "MULTI_RULE" | "CONFLICT_TAGS" | null;
@@ -88,6 +94,10 @@ export type AutoSortIgnoreBody = {
 };
 export type AutoSortIgnoreResponse = {
   ok?: boolean;
+};
+export type AutoSortIgnoreBulkBody = {
+  note_ids: number[];
+  ignored: boolean;
 };
 
 export async function inboxNext(token: string, excludeIds: number[]) {
@@ -144,6 +154,16 @@ export async function undoAutoSort(token: string, runId: string) {
 export async function ignoreAutoSort(token: string, body: AutoSortIgnoreBody) {
   const res = await http<AutoSortIgnoreResponse>(
     `/api/inbox/auto_sort/ignore`,
+    { method: "POST", body: JSON.stringify(body) },
+    token
+  );
+  await refreshSummary(token);
+  return res;
+}
+
+export async function ignoreAutoSortBulk(token: string, body: AutoSortIgnoreBulkBody) {
+  const res = await http<AutoSortIgnoreResponse>(
+    `/api/inbox/auto_sort/ignore_bulk`,
     { method: "POST", body: JSON.stringify(body) },
     token
   );

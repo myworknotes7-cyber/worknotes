@@ -30,7 +30,7 @@ test.beforeEach(async ({ page, request }) => {
   }, { token });
 });
 
-test("search updates URL with q", async ({ page }) => {
+test("@smoke search updates URL with q", async ({ page }) => {
   await page.goto("/#/box/all");
 
   const input = page.getByTestId("notes-search-input");

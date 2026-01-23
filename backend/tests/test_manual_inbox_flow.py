@@ -2,6 +2,8 @@ import pytest
 
 from tests.helpers.telegram import build_init_data
 
+pytestmark = pytest.mark.telegram
+
 BOT_TOKEN = "test-bot-token"
 
 

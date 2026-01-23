@@ -1,3 +1,7 @@
+param(
+  [string]$Dataset
+)
+
 $baseUrl = "http://127.0.0.1:8000"
 $maxAttempts = 10
 $token = $null
@@ -20,5 +24,9 @@ if (-not $token) {
 }
 
 $headers = @{ Authorization = "Bearer $token" }
-$stats = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/dev/seed?reset=1" -Headers $headers -TimeoutSec 10
+$seedUrl = "$baseUrl/api/dev/seed?reset=1"
+if ($Dataset) {
+  $seedUrl = "$seedUrl&dataset=$Dataset"
+}
+$stats = Invoke-RestMethod -Method Post -Uri $seedUrl -Headers $headers -TimeoutSec 10
 $stats | ConvertTo-Json -Depth 6

@@ -91,7 +91,7 @@ test("focus from selection uses player for 5 or fewer", async () => {
   await user.click(screen.getByTestId("selection-focus"));
 
   expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-title")).toHaveTextContent("Focus #1 (1/3)");
+  expect(screen.getByTestId("focus-title")).toHaveTextContent("Фокус #1 (1/3)");
 });
 
 test("focus from selection uses list for more than 5", async () => {

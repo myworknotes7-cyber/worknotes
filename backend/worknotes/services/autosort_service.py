@@ -4,7 +4,7 @@ import uuid
 from collections import defaultdict
 from typing import Iterable, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 
 from worknotes.db.models import AutoSortPlan, AutoSortRun, DomainRule, Note, Tag
@@ -13,6 +13,8 @@ from worknotes.schemas import UserRules
 from worknotes.services.autosort_engine import build_autosort_plan, extract_urls, _system_tag_for_note
 from worknotes.services.domain_service import normalize_domain, SYSTEM_UNSORTED_SLUG
 from worknotes.services.user_service import get_user_rules
+from worknotes.services.file_kind_rule_service import file_kind_from_note, find_rule as find_file_kind_rule
+from worknotes.services.observed_patterns_service import record_observed_pattern
 
 SYSTEM_TAG_TO_FIELD = {
     "#video": "video",
@@ -81,6 +83,12 @@ async def create_autosort_plan(
         res = await s.execute(q)
         notes = list(res.scalars().all())
 
+        # Apply observed file-kind rules before building the plan
+        if notes:
+            await _apply_file_kind_rules(s, user_id, notes)
+            # Filter out notes that were auto-moved or deleted
+            notes = [n for n in notes if n.status == "active" and n.domain is None]
+
         res_rules = await s.execute(select(DomainRule).where(DomainRule.user_id == user_id))
         rules = list(res_rules.scalars().all())
 
@@ -115,11 +123,23 @@ async def create_autosort_plan(
 
 
 async def _get_or_create_tag(s, user_id: int, name: str) -> Tag:
-    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == name))
+    norm = _normalize_tag(name)
+    if not norm:
+        raise ValueError("empty tag")
+
+    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == norm))
     tag = res.scalar_one_or_none()
     if tag:
         return tag
-    tag = Tag(user_id=user_id, name=name)
+
+    res = await s.execute(
+        select(Tag).where(Tag.user_id == user_id, func.lower(Tag.name) == norm.lower())
+    )
+    tag = res.scalar_one_or_none()
+    if tag:
+        return tag
+
+    tag = Tag(user_id=user_id, name=norm)
     s.add(tag)
     await s.flush()
     return tag
@@ -131,6 +151,45 @@ def _note_tag_ids(note: Note) -> set[int]:
 
 def _note_tag_names(note: Note) -> set[str]:
     return {_normalize_tag(t.name) for t in (note.tags or []) if _normalize_tag(t.name)}
+
+
+async def _apply_domain_rule_tag(s, user_id: int, note: Note, domain: str) -> None:
+    res = await s.execute(
+        select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.domain == domain)
+    )
+    rule = res.scalar_one_or_none()
+    if not rule or not rule.tag_name:
+        return
+    tag = await _get_or_create_tag(s, user_id, rule.tag_name)
+    if all(t.id != tag.id for t in note.tags):
+        note.tags.append(tag)
+
+
+async def _apply_file_kind_rules(s, user_id: int, notes: list[Note]) -> None:
+    changed = False
+    for note in notes:
+        if note.domain is not None or note.status != "active":
+            continue
+        file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
+        if not file_kind:
+            continue
+        rule = await find_file_kind_rule(user_id, file_kind)
+        if not rule:
+            continue
+        if rule.action == "delete":
+            note.status = "deleted"
+            changed = True
+            continue
+        if rule.action == "move_to_inbox":
+            note.domain = SYSTEM_UNSORTED_SLUG
+            changed = True
+            continue
+        if rule.action == "move_to_domain":
+            note.domain = rule.target_id
+            await _apply_domain_rule_tag(s, user_id, note, rule.target_id)
+            changed = True
+    if changed:
+        await s.commit()
 
 
 def _tags_to_apply(names: Iterable[str]) -> list[str]:
@@ -358,13 +417,29 @@ async def resolve_autosort_apply(
         s.add(run_row)
         await s.commit()
 
-        return {
-            "run_id": run_id,
-            "applied": True,
-            "added_tags": tags_added,
-            "already_present": already_present,
-            "note_id": int(note.id),
-        }
+        file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
+        if chosen_norm == SYSTEM_UNSORTED_SLUG:
+            action = "move_to_inbox"
+            target_id = "inbox"
+        else:
+            action = "move_to_domain"
+            target_id = chosen_norm or ""
+
+    if file_kind and target_id:
+        await record_observed_pattern(
+            user_id,
+            file_kind=file_kind,
+            action=action,
+            target_id=target_id,
+        )
+
+    return {
+        "run_id": run_id,
+        "applied": True,
+        "added_tags": tags_added,
+        "already_present": already_present,
+        "note_id": int(note.id),
+    }
 
 
 async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:

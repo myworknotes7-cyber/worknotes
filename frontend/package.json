@@ -8,8 +8,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e": "npx playwright test",
+    "test:e2e:ui": "npx playwright test --ui",
+    "test:e2e:headed": "npx playwright test --headed",
+    "test:e2e:smoke": "npx playwright test --project=chromium --grep @smoke --grep-invert @perf",
+    "test:e2e:regression": "npx playwright test --grep-invert @perf",
+    "test:e2e:perf": "npx playwright test --project=chromium --grep @perf"
   },
   "dependencies": {
     "react": "18.3.1",

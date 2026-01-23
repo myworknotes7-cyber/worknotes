@@ -89,10 +89,10 @@ test("focus list remove updates count and rows", async () => {
   }
 
   await user.click(screen.getByTestId("selection-focus"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Selected: 6");
+  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 6");
 
   await user.click(screen.getByTestId("focus-remove-3"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Selected: 5");
+  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("Выбрано: 5");
   expect(screen.queryByTestId("manual-focus-list-item-3")).toBeNull();
 });
 
@@ -123,8 +123,8 @@ test("remove current item in player advances focus", async () => {
 
   await user.click(screen.getByTestId("selection-focus"));
   expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-title")).toHaveTextContent("Focus #21 (1/3)");
+  expect(screen.getByTestId("focus-title")).toHaveTextContent("Фокус #21 (1/3)");
 
   await user.click(screen.getByTestId("focus-remove-current"));
-  expect(await screen.findByTestId("focus-title")).toHaveTextContent("Focus #22 (1/2)");
+  expect(await screen.findByTestId("focus-title")).toHaveTextContent("Фокус #22 (1/2)");
 });
