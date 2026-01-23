@@ -131,8 +131,9 @@ export default function Home(props: { token: string }) {
   }
 
   const DOMAINS_PREVIEW_COUNT = 4;
-  const visibleDomains = domains.slice(0, DOMAINS_PREVIEW_COUNT);
-  const hiddenCount = Math.max(0, domains.length - DOMAINS_PREVIEW_COUNT);
+  const domainRules = domains.filter((rule) => (rule.count ?? 0) > 0);
+  const visibleDomains = domainRules.slice(0, DOMAINS_PREVIEW_COUNT);
+  const hiddenCount = Math.max(0, domainRules.length - DOMAINS_PREVIEW_COUNT);
   const timelineSections = [
     {
       title: "Сегодня",
@@ -173,69 +174,67 @@ export default function Home(props: { token: string }) {
           </button>
         </div>
 
-        {/* Inbox focus */}
-        <div className="wn-surface p-4 md:p-5">
-          <div className="flex items-center justify-between gap-6">
-            <div>
-              <div className="wn-title">Инбокс</div>
-              <div className="wn-muted">Без тегов · Требуют разбора</div>
+        <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+          {/* Inbox focus */}
+          <div className="wn-surface p-4 md:p-5">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <div className="wn-title">Инбокс</div>
+                <span className="wn-chip">{sum?.inbox ?? 0}</span>
+              </div>
+              <div className="wn-muted text-sm">без тегов · требуют разбора</div>
             </div>
-            <div className="text-3xl font-semibold">{sum?.inbox ?? 0}</div>
-          </div>
-          <div className="wn-divider my-4" />
-          <div className="flex flex-col gap-3">
-            <button
-              className="wn-btn-primary w-full"
-              onClick={() => nav("/process")}
-              disabled={(sum?.inbox ?? 0) === 0 || busy}
-            >
-              Разобрать вручную
-            </button>
-            <button
-              className="wn-btn-primary w-full"
-              data-testid="autosort-run"
-              onClick={runAuto}
-              disabled={busy}
-            >
-              {busy ? "Разбираю…" : "Авторазобрать сейчас"}
-            </button>
-            {lastAutoMsg ? <div className="wn-muted">{lastAutoMsg}</div> : null}
-          </div>
-        </div>
-
-        {/* Domain folders (compact + expandable with internal scroll) */}
-        {domains.length ? (
-          <div className="wn-surface p-5 md:p-6">
-            <div className="flex items-center justify-between gap-4">
-              <div className="wn-title">Доменные папки</div>
+            <div className="wn-divider my-4" />
+            <div className="flex flex-col gap-3">
               <button
-                className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
-                aria-label="Настройки доменных правил"
-                onClick={() => nav("/settings#domains")}
+                className="wn-btn-primary w-full"
+                onClick={() => nav("/process")}
+                disabled={(sum?.inbox ?? 0) === 0 || busy}
               >
-                ⚙
+                Разобрать вручную
               </button>
+              <button
+                className="wn-btn-primary w-full"
+                data-testid="autosort-run"
+                onClick={runAuto}
+                disabled={busy}
+              >
+                {busy ? "Разбираю…" : "Авторазобрать сейчас"}
+              </button>
+              {lastAutoMsg ? <div className="wn-muted">{lastAutoMsg}</div> : null}
             </div>
-
-            <div className="wn-muted mt-2">
-              Закреплённые правила доменов. Открытие — это фильтр по тегу.
-            </div>
-
-            <div className="mt-3 flex flex-col gap-1">
-              {visibleDomains.map((d) => (
-                <div key={d.id} className="wn-row px-3 py-2 text-left">
-                  <div className="flex flex-col">
-                    <span className="font-semibold">{d.domain}</span>
-                    <span className="wn-muted">В· {d.tag_name}</span>
-                  </div>
-                  <span className="wn-chip">({d.count})</span>
-                </div>
-              ))}
-            </div>
-
-            {hiddenCount > 0 ? <div className="mt-3 text-xs text-white/50">+ ещё {hiddenCount}</div> : null}
           </div>
-        ) : null}
+
+          {/* Domain rules */}
+          {domainRules.length ? (
+            <div className="wn-surface p-4 md:p-5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="wn-title">Доменные правила</div>
+                <button
+                  className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
+                  aria-label="Настройки доменных правил"
+                  onClick={() => nav("/settings#domains")}
+                >
+                  ⚙
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-col gap-1">
+                {visibleDomains.map((d) => (
+                  <div key={d.id} className="wn-row px-3 py-2 text-left">
+                    <div className="flex flex-col">
+                      <span className="font-semibold">{d.domain}</span>
+                      <span className="wn-muted">→ {d.tag_name}</span>
+                    </div>
+                    <span className="wn-chip">({d.count})</span>
+                  </div>
+                ))}
+              </div>
+
+              {hiddenCount > 0 ? <div className="mt-3 text-xs text-white/50">+ ещё {hiddenCount}</div> : null}
+            </div>
+          ) : null}
+        </div>
 
         {/* Timeline */}
         <div className="flex flex-col gap-4">
