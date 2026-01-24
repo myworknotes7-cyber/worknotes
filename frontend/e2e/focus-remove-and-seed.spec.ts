@@ -67,5 +67,8 @@ test.describe("focus modal cleanup", () => {
     await expect(focusModal.getByText("Игнор")).toHaveCount(0);
     await expect(focusModal.getByText("Удалить")).toHaveCount(0);
     await expect(focusModal.getByText("Создать правило")).toHaveCount(0);
+
+    const titleCandidates = focusModal.locator("[data-testid^='focus-list-label-']");
+    await expect(titleCandidates.filter({ hasText: /\.(pdf|png|mp3|zip)$/i }).first()).toBeVisible();
   });
 });
