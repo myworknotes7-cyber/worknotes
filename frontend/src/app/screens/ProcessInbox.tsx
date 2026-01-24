@@ -458,6 +458,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
+  const [focusSelectionMode, setFocusSelectionMode] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [confirmArchive, setConfirmArchive] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [confirmIgnore, setConfirmIgnore] = useState<ConfirmState>({ open: false, noteIds: [] });
@@ -1094,6 +1095,28 @@ export default function ProcessInbox(props: { token: string }) {
     if (!selectedIds.length) setSelectionBarHidden(false);
   }, [selectedIds.length]);
 
+  useEffect(() => {
+    if (!focusOpen || !focusSelectionMode) return;
+    const selectedSet = new Set(selectedIds);
+    const currentId = focusIds[focusIndex] ?? 0;
+    const kept = focusIds.filter((id) => selectedSet.has(id));
+    const added = selectedIds.filter((id) => !kept.includes(id));
+    const nextIds = [...kept, ...added];
+    if (!nextIds.length) {
+      closeFocus();
+      return;
+    }
+    let nextIndex = 0;
+    if (currentId && nextIds.includes(currentId)) {
+      nextIndex = nextIds.indexOf(currentId);
+    }
+    if (nextIds.length === 1) nextIndex = 0;
+    const same =
+      nextIds.length === focusIds.length && nextIds.every((id, index) => id === focusIds[index]);
+    if (!same) setFocusIds(nextIds);
+    if (nextIndex !== focusIndex) setFocusIndex(nextIndex);
+  }, [closeFocus, focusIds, focusIndex, focusOpen, focusSelectionMode, selectedIds]);
+
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
     if (!focusId) return null;
@@ -1364,6 +1387,26 @@ export default function ProcessInbox(props: { token: string }) {
   const focusDisplayType = focusSingle ? getFocusTypeLabel(focusDisplayNote, focusDisplayItem) : "";
   const focusDisplaySource = focusSingle ? getSourceLabel(focusDisplayItem, focusDisplayNote) : "";
   const focusDisplayPreview = focusSingle ? stripSeedPrefix(focusDisplayNote?.text_preview || "") : "";
+
+  const focusDisplayItems = useMemo(() => {
+    if (!focusMulti) return [];
+    return focusIds
+      .map((id) => {
+        const item = previewItems.find((entry) => entry.note_id === id) ?? null;
+        const note = noteById.get(id) ?? null;
+        const rawTitle = note?.text_preview || note?.title || item?.reason || "";
+        const title =
+          note?.file_name ||
+          formatFocusItemTitle(rawTitle) ||
+          getNoteLabel({ ...(item ?? {}), ...(note ?? {}), id });
+        const metaSource = getSourceLabel(item, note);
+        const metaTime = formatShortDate(note?.created_at ?? "");
+        const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
+        const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📝" };
+        return { id, title, meta, visual };
+      })
+      .filter((entry) => entry.id);
+  }, [focusIds, focusMulti, noteById, previewItems]);
 
   const focusAggregate = useMemo(() => {
     if (!focusMulti) return { types: [] as Array<{ label: string; count: number }>, sources: [] as Array<{ label: string; count: number }> };
@@ -1718,11 +1761,12 @@ export default function ProcessInbox(props: { token: string }) {
     }
   }
 
-  function openFocusIds(ids: number[], startId?: number) {
+  function openFocusIds(ids: number[], startId?: number, fromSelection = false) {
     if (!ids.length) return;
     const index = startId ? Math.max(0, ids.indexOf(startId)) : 0;
     setFocusIds(ids);
     setFocusIndex(index >= 0 ? index : 0);
+    setFocusSelectionMode(fromSelection);
   }
 
   function openFocus(item: PreviewItem) {
@@ -1730,7 +1774,7 @@ export default function ProcessInbox(props: { token: string }) {
     if (!noteId) return;
     const useSelection = selectedIds.length && selectedIds.includes(noteId);
     const ids = useSelection ? selectedIds : [noteId];
-    openFocusIds(ids, noteId);
+    openFocusIds(ids, noteId, useSelection);
   }
 
   function closeFocus() {
@@ -1743,6 +1787,7 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusPulseIds({});
     setFocusShakeIds({});
     setRemovingIds({});
+    setFocusSelectionMode(false);
   }
 
   function dropFocusIds(ids: number[]) {
@@ -2091,7 +2136,7 @@ export default function ProcessInbox(props: { token: string }) {
                   data-testid="action-focus"
                   variant="primary"
                   title={focusActionLabel}
-                  onClick={() => openFocusIds(selectedIds)}
+                  onClick={() => openFocusIds(selectedIds, undefined, true)}
                   disabled={actionBusy || !focusEnabled}
                 >
                   {focusActionLabel}
@@ -2381,14 +2426,46 @@ export default function ProcessInbox(props: { token: string }) {
             <div className="small muted" style={{ marginTop: 4 }}>
               Действие будет применено ко всем выбранным файлам
             </div>
-            <Card className="p-3" style={{ marginTop: 10 }}>
-              <div className="small">
-                Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
-              </div>
-              <div className="small" style={{ marginTop: 6 }}>
-                Источники: {focusAggregate.sources.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                clearSelection();
+                closeFocus();
+              }}
+              style={{ marginTop: 8, alignSelf: "flex-start" }}
+              data-testid="focus-clear-selection"
+            >
+              Снять всё
+            </Button>
+            <Card className="p-2" style={{ marginTop: 10 }}>
+              <div className="col" style={{ gap: 8, maxHeight: 260, overflowY: "auto" }} data-testid="focus-selected-list">
+                {focusDisplayItems.length ? (
+                  focusDisplayItems.map((entry) => (
+                    <div key={entry.id} className="row" style={{ gap: 10, alignItems: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked={!!selected[entry.id]}
+                        onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
+                        aria-label={`Выбрать ${entry.title || "файл"}`}
+                      />
+                      <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                      <div className="col" style={{ gap: 2, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600 }}>{entry.title || "Файл"}</div>
+                        {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="small muted">Нет файлов</div>
+                )}
               </div>
             </Card>
+            <div className="small muted" style={{ marginTop: 8 }}>
+              Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
+            </div>
+            <div className="small muted" style={{ marginTop: 4 }}>
+              Источники: {focusAggregate.sources.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
+            </div>
           </>
         ) : (
           <>
