@@ -122,6 +122,7 @@ export default function TagBox(props: { token: string }) {
   }
 
   async function onPickBulkTag(tagNamePick: string) {
+    if (!selectedIds.length) return;
     setBusy(true);
     try {
       const res = await bulkAddTag(props.token, selectedIds, tagNamePick);
@@ -144,6 +145,7 @@ export default function TagBox(props: { token: string }) {
   }
 
   async function onBulkArchive() {
+    if (!selectedIds.length) return;
     setBusy(true);
     try {
       const res = await bulkArchive(props.token, selectedIds);
