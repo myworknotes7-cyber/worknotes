@@ -265,13 +265,19 @@ export default function Home(props: { token: string }) {
               <>
                 <div className="mt-3 flex flex-col gap-1">
                   {visibleDomains.map((d) => (
-                    <div key={d.id} className="wn-row cursor-default px-3 py-2 text-left hover:bg-transparent">
+                    <button
+                      key={d.id}
+                      type="button"
+                      className="wn-row px-3 py-2 text-left"
+                      onClick={() => nav("/settings#domains")}
+                      aria-label={`Открыть правило ${d.domain}`}
+                    >
                       <div className="flex flex-col">
                         <span className="font-semibold">{d.domain}</span>
                         <span className="wn-muted">→ {d.tag_name}</span>
                       </div>
                       <span className="wn-chip">({d.count})</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
 
