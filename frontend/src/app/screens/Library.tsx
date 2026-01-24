@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
@@ -58,6 +58,18 @@ export default function Library() {
     photo: false,
     code: false,
   });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersApplying, setFiltersApplying] = useState(false);
+  const [progressValue, setProgressValue] = useState(0);
+  const [draftStatus, setDraftStatus] = useState<StatusFilter>(initialStatus);
+  const [draftTypes, setDraftTypes] = useState<Record<ItemType, boolean>>({
+    video: false,
+    audio: false,
+    document: false,
+    photo: false,
+    code: false,
+  });
+  const progressTimer = useRef<number | null>(null);
 
   function updateStatus(next: StatusFilter) {
     setStatus(next);
@@ -69,6 +81,53 @@ export default function Library() {
 
   function toggleType(key: ItemType) {
     setTypeFilters((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  function toggleDraftType(key: ItemType) {
+    setDraftTypes((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  function startProgress() {
+    setProgressValue(0);
+    if (progressTimer.current !== null) {
+      window.clearInterval(progressTimer.current);
+    }
+    progressTimer.current = window.setInterval(() => {
+      setProgressValue((prev) => Math.min(prev + 8, 92));
+    }, 120);
+  }
+
+  function stopProgress() {
+    if (progressTimer.current !== null) {
+      window.clearInterval(progressTimer.current);
+      progressTimer.current = null;
+    }
+    setProgressValue(100);
+    window.setTimeout(() => setProgressValue(0), 200);
+  }
+
+  function applyFilters() {
+    if (filtersApplying) return;
+    setFiltersOpen(false);
+    setFiltersApplying(true);
+    startProgress();
+    setStatus(draftStatus);
+    setTypeFilters(draftTypes);
+    window.setTimeout(() => {
+      stopProgress();
+      setFiltersApplying(false);
+    }, 1400);
+  }
+
+  function resetFilters() {
+    const emptyTypes = { video: false, audio: false, document: false, photo: false, code: false };
+    setDraftStatus("all");
+    setDraftTypes(emptyTypes);
+    setStatus("all");
+    setTypeFilters(emptyTypes);
+    const nextParams = new URLSearchParams(params);
+    nextParams.delete("status");
+    setParams(nextParams, { replace: true });
   }
 
   const filteredItems = useMemo(() => {
@@ -90,6 +149,28 @@ export default function Library() {
     }
   }, [initialStatus, status]);
 
+  useEffect(() => {
+    setDraftStatus(status);
+  }, [status]);
+
+  useEffect(() => {
+    setDraftTypes(typeFilters);
+  }, [typeFilters]);
+
+  useEffect(() => {
+    return () => {
+      if (progressTimer.current !== null) {
+        window.clearInterval(progressTimer.current);
+      }
+    };
+  }, []);
+
+  const activeTypeLabels = TYPE_OPTIONS.filter((opt) => typeFilters[opt.value]).map((opt) => opt.label);
+  const activePills = [
+    status !== "all" ? STATUS_OPTIONS.find((opt) => opt.value === status)?.label ?? status : null,
+    ...activeTypeLabels,
+  ].filter(Boolean) as string[];
+
   return (
     <AppShell title="Библиотека" back backFallback="/" right={<SettingsMenu />}>
       <div className="flex flex-col gap-6">
@@ -103,11 +184,42 @@ export default function Library() {
           className="bg-white/5 text-white placeholder:text-white/40 border-white/10 shadow-none focus-visible:ring-white/20"
         />
 
-        <div className="grid gap-6 md:grid-cols-[240px_1fr]">
-          <div className="wn-surface p-4">
-            <div className="wn-title">Фильтры</div>
-            <div className="mt-4 flex flex-col gap-4">
-              <div>
+        <div className="flex flex-wrap items-center gap-2">
+          {activePills.map((pill) => (
+            <button
+              key={pill}
+              type="button"
+              className="pill"
+              onClick={() => {
+                if (STATUS_OPTIONS.some((opt) => opt.label === pill)) {
+                  updateStatus("all");
+                } else {
+                  const typeEntry = TYPE_OPTIONS.find((opt) => opt.label === pill);
+                  if (typeEntry) {
+                    setTypeFilters((prev) => ({ ...prev, [typeEntry.value]: false }));
+                  }
+                }
+              }}
+            >
+              {pill} ×
+            </button>
+          ))}
+          {activePills.length ? (
+            <button type="button" className="pill" onClick={resetFilters}>
+              Сбросить всё
+            </button>
+          ) : null}
+          <div className="relative">
+            <button
+              type="button"
+              className="pill"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              aria-expanded={filtersOpen}
+            >
+              Фильтры ▾
+            </button>
+            {filtersOpen ? (
+              <div className="filtersDropdown">
                 <div className="text-xs uppercase tracking-widest text-white/40">Статус</div>
                 <div className="mt-2 flex flex-col gap-2">
                   {STATUS_OPTIONS.map((opt) => (
@@ -116,66 +228,74 @@ export default function Library() {
                         type="radio"
                         name="status"
                         value={opt.value}
-                        checked={status === opt.value}
-                        onChange={() => updateStatus(opt.value)}
+                        checked={draftStatus === opt.value}
+                        onChange={() => setDraftStatus(opt.value)}
                         className="accent-white"
                       />
                       {opt.label}
                     </label>
                   ))}
                 </div>
-              </div>
-
-              <div>
-                <div className="text-xs uppercase tracking-widest text-white/40">Тип</div>
+                <div className="mt-4 text-xs uppercase tracking-widest text-white/40">Тип</div>
                 <div className="mt-2 flex flex-col gap-2">
                   {TYPE_OPTIONS.map((opt) => (
                     <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
                       <input
                         type="checkbox"
-                        checked={typeFilters[opt.value]}
-                        onChange={() => toggleType(opt.value)}
+                        checked={draftTypes[opt.value]}
+                        onChange={() => toggleDraftType(opt.value)}
                         className="accent-white"
                       />
                       {opt.label}
                     </label>
                   ))}
                 </div>
+                <div className="mt-4 flex items-center gap-2">
+                  <button type="button" className="pill" onClick={resetFilters} disabled={filtersApplying}>
+                    Сбросить всё
+                  </button>
+                  <button type="button" className="pill" onClick={applyFilters} disabled={filtersApplying}>
+                    Применить
+                  </button>
+                </div>
               </div>
+            ) : null}
+          </div>
+        </div>
 
-              <div>
-                <div className="text-xs uppercase tracking-widest text-white/40">Домены</div>
-                <div className="mt-2 text-sm text-white/50">Секция будет доступна позже.</div>
-              </div>
+        <div className="wn-surface p-4">
+          <div className="flex items-center justify-between">
+            <div className="wn-title">Результаты</div>
+            <div className="wn-muted text-xs">
+              {filteredItems.length} элементов {filtersApplying ? <span className="wn-spinner" aria-hidden="true" /> : null}
             </div>
           </div>
 
-          <div className="wn-surface p-4">
-            <div className="flex items-center justify-between">
-              <div className="wn-title">Результаты</div>
-              <div className="wn-muted text-xs">{filteredItems.length} элементов</div>
+          {filtersApplying ? (
+            <div className="wn-progress">
+              <div className="wn-progress-bar" style={{ width: `${progressValue}%` }} />
             </div>
+          ) : null}
 
-            <div className="mt-4 flex max-h-[70vh] flex-col gap-1 overflow-y-auto">
-              {filteredItems.map((item) => (
-                <div key={item.id} className="wn-row px-3 py-2">
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm">{item.icon}</span>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium">{item.title}</span>
-                      <span className="text-xs text-white/40">{item.type}</span>
-                    </div>
+          <div className="mt-4 flex max-h-[70vh] flex-col gap-1 overflow-y-auto">
+            {filteredItems.map((item) => (
+              <div key={item.id} className="wn-row px-3 py-2">
+                <div className="flex items-center gap-3">
+                  <span className="text-sm">{item.icon}</span>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-medium">{item.title}</span>
+                    <span className="text-xs text-white/40">{item.type}</span>
                   </div>
-                  <span className="wn-muted text-xs">{item.time}</span>
                 </div>
-              ))}
+                <span className="wn-muted text-xs">{item.time}</span>
+              </div>
+            ))}
 
-              {!filteredItems.length ? (
-                <div className="rounded-lg border border-white/10 p-4 text-sm text-white/50">
-                  Ничего не найдено.
-                </div>
-              ) : null}
-            </div>
+            {!filteredItems.length ? (
+              <div className="rounded-lg border border-white/10 p-4 text-sm text-white/50">
+                Ничего не найдено.
+              </div>
+            ) : null}
           </div>
         </div>
 
