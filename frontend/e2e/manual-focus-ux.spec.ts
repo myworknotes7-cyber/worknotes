@@ -88,7 +88,9 @@ test.describe("manual focus ux", () => {
 
     await page.getByTestId("manual-focus-bulk-delete").click();
     await expect(page.getByTestId("manual-confirm-delete")).toBeVisible();
-    await expect(page.getByText("Действие будет применено ко всем выбранным файлам")).toBeVisible();
+    await expect(
+      page.getByTestId("manual-confirm-delete").getByText("Действие будет применено ко всем выбранным файлам")
+    ).toBeVisible();
 
     await page.getByTestId("manual-confirm-delete-yes").click();
 
@@ -122,14 +124,15 @@ test.describe("manual focus ux", () => {
 
     const focusChecks = page.getByTestId("focus-selected-list").locator("input[type='checkbox']");
     await expect(focusChecks).toHaveCount(3);
-    await focusChecks.nth(0).uncheck();
-    await expect(page.getByText(/Выбрано: 2 файлов/)).toBeVisible();
+    await page.getByTestId(/focus-selected-item-/).first().click({ force: true });
+    await expect(page.getByTestId("focus-subtitle")).toHaveText(/Выбрано: 2 файлов/);
 
-    await focusChecks.nth(0).uncheck();
+    await page.getByTestId(/focus-selected-item-/).first().click({ force: true });
     await expect(page.getByText("Ручной разбор")).toBeVisible();
     await expect(page.getByText("Выберите, что сделать с файлом")).toBeVisible();
 
-    await page.getByTestId("action-clear-selection").click();
+    await page.getByTestId("manual-focus-close").click();
     await expect(page.getByTestId("manual-focus")).toHaveCount(0);
+    await expect(page.getByTestId("selection-hint")).toBeVisible();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -1144,27 +1144,34 @@ export default function ProcessInbox(props: { token: string }) {
     if (!selectedIds.length) setSelectionBarHidden(false);
   }, [selectedIds.length]);
 
+  const syncFocusSelection = useCallback(
+    (nextSelectedIds: number[]) => {
+      if (!focusOpen || !focusSelectionMode) return;
+      const selectedSet = new Set(nextSelectedIds);
+      const currentId = focusIds[focusIndex] ?? 0;
+      const kept = focusIds.filter((id) => selectedSet.has(id));
+      const added = nextSelectedIds.filter((id) => !kept.includes(id));
+      const nextIds = [...kept, ...added];
+      if (!nextIds.length) {
+        closeFocus();
+        return;
+      }
+      let nextIndex = 0;
+      if (currentId && nextIds.includes(currentId)) {
+        nextIndex = nextIds.indexOf(currentId);
+      }
+      if (nextIds.length === 1) nextIndex = 0;
+      const same =
+        nextIds.length === focusIds.length && nextIds.every((id, index) => id === focusIds[index]);
+      if (!same) setFocusIds(nextIds);
+      if (nextIndex !== focusIndex) setFocusIndex(nextIndex);
+    },
+    [closeFocus, focusIds, focusIndex, focusOpen, focusSelectionMode]
+  );
+
   useEffect(() => {
-    if (!focusOpen || !focusSelectionMode) return;
-    const selectedSet = new Set(selectedIds);
-    const currentId = focusIds[focusIndex] ?? 0;
-    const kept = focusIds.filter((id) => selectedSet.has(id));
-    const added = selectedIds.filter((id) => !kept.includes(id));
-    const nextIds = [...kept, ...added];
-    if (!nextIds.length) {
-      closeFocus();
-      return;
-    }
-    let nextIndex = 0;
-    if (currentId && nextIds.includes(currentId)) {
-      nextIndex = nextIds.indexOf(currentId);
-    }
-    if (nextIds.length === 1) nextIndex = 0;
-    const same =
-      nextIds.length === focusIds.length && nextIds.every((id, index) => id === focusIds[index]);
-    if (!same) setFocusIds(nextIds);
-    if (nextIndex !== focusIndex) setFocusIndex(nextIndex);
-  }, [closeFocus, focusIds, focusIndex, focusOpen, focusSelectionMode, selectedIds]);
+    syncFocusSelection(selectedIds);
+  }, [selectedIds, syncFocusSelection]);
 
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
@@ -1483,6 +1490,11 @@ export default function ProcessInbox(props: { token: string }) {
       const next = { ...prev };
       if (checked) next[noteId] = true;
       else delete next[noteId];
+      syncFocusSelection(
+        Object.keys(next)
+          .map((x) => parseInt(x, 10))
+          .filter((n) => Number.isFinite(n))
+      );
       return next;
     });
     setSelectionBarHidden(false);
@@ -1827,6 +1839,9 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   function closeFocus() {
+    if (focusSelectionMode) {
+      clearSelection();
+    }
     setFocusIds([]);
     setFocusIndex(0);
     setFocusNote(null);
@@ -2493,10 +2508,11 @@ export default function ProcessInbox(props: { token: string }) {
               <div className="col" style={{ gap: 8, maxHeight: 260, overflowY: "auto" }} data-testid="focus-selected-list">
                 {focusDisplayItems.length ? (
                   focusDisplayItems.map((entry) => (
-                    <div key={entry.id} className="row" style={{ gap: 10, alignItems: "center" }}>
+                    <div key={entry.id} className="row" style={{ gap: 10, alignItems: "center" }} data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
                       <input
                         type="checkbox"
                         checked={!!selected[entry.id]}
+                        onClick={(event) => event.stopPropagation()}
                         onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
                         aria-label={`Выбрать ${entry.title || "файл"}`}
                       />
