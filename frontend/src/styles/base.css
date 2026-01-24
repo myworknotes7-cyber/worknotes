@@ -361,6 +361,7 @@ a{ color: inherit; text-decoration: none; }
   border-radius: var(--radius-md);
   background: var(--surface);
   text-align: left;
+  position: relative;
   transition: opacity 180ms ease, transform 180ms ease, max-height 180ms ease, padding 180ms ease, margin 180ms ease;
 }
 .focusListItem:hover{
@@ -390,6 +391,15 @@ a{ color: inherit; text-decoration: none; }
   margin-top: 0;
   margin-bottom: 0;
   overflow: hidden;
+}
+.focusListItemPending{
+  opacity: 0.7;
+}
+.focusListItemPulse{
+  animation: focusPulse 600ms ease;
+}
+.focusListItemShake{
+  animation: focusShake 320ms ease;
 }
 .focusVisualWrap{
   position: relative;
@@ -439,6 +449,14 @@ a{ color: inherit; text-decoration: none; }
   height: 40px;
   padding: 0;
   justify-content: center;
+  position: relative;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.focusIconButton:active{
+  transform: scale(0.96);
+}
+.focusIconButton.focusIconPressed{
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.12);
 }
 .focusIconButton.focusIconPrimary{
   background: #111111;
@@ -447,6 +465,10 @@ a{ color: inherit; text-decoration: none; }
 }
 .focusIconButton.focusIconPrimary:hover{
   background: #000000;
+}
+.focusIconButton.focusIconPrimary .focusIconSpinner{
+  border-color: rgba(255,255,255,0.3);
+  border-top-color: #ffffff;
 }
 .focusIconButton.focusIconEmphasis{
   border-color: rgba(0,0,0,0.32);
@@ -459,6 +481,76 @@ a{ color: inherit; text-decoration: none; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.focusRowSpinner{
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid rgba(0,0,0,0.12);
+  border-top-color: rgba(0,0,0,0.55);
+  display: inline-block;
+  margin-left: 6px;
+  animation: spin 800ms linear infinite;
+}
+.focusRowProgress{
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(0,0,0,0.08);
+  overflow: hidden;
+}
+.focusRowProgress::after{
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  background: rgba(0,0,0,0.35);
+  animation: focusProgress 800ms ease-in-out infinite;
+}
+.focusRowCheck{
+  margin-left: 6px;
+  font-size: 12px;
+  color: rgba(0,0,0,0.7);
+  animation: focusCheck 600ms ease;
+}
+.focusIconSpinner{
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(0,0,0,0.15);
+  border-top-color: rgba(0,0,0,0.6);
+  display: inline-block;
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin{
+  from{ transform: rotate(0deg); }
+  to{ transform: rotate(360deg); }
+}
+@keyframes focusPulse{
+  0%{ box-shadow: 0 0 0 0 rgba(0,0,0,0.12); }
+  40%{ box-shadow: 0 0 0 4px rgba(0,0,0,0.12); }
+  100%{ box-shadow: 0 0 0 0 rgba(0,0,0,0); }
+}
+@keyframes focusShake{
+  0%{ transform: translateX(0); }
+  30%{ transform: translateX(-4px); }
+  60%{ transform: translateX(4px); }
+  100%{ transform: translateX(0); }
+}
+@keyframes focusProgress{
+  0%{ transform: translateX(-60%); }
+  50%{ transform: translateX(40%); }
+  100%{ transform: translateX(120%); }
+}
+@keyframes focusCheck{
+  0%{ opacity: 0; transform: translateY(-4px); }
+  30%{ opacity: 1; transform: translateY(0); }
+  100%{ opacity: 0; }
 }
 
 .switchRow{

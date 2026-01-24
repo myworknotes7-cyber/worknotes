@@ -107,6 +107,9 @@ const HARD_DOMAINS = [
 ];
 
 const FOCUS_REMOVE_ANIM_MS = 180;
+const FOCUS_PRESS_MS = 140;
+const FOCUS_PULSE_MS = 600;
+const FOCUS_SHAKE_MS = 320;
 
 const PREVIEW_PAGE_SIZE = 60;
 const PREVIEW_PAGE_STEP = 60;
@@ -410,12 +413,17 @@ export default function ProcessInbox(props: { token: string }) {
   const [createRuleFileKind, setCreateRuleFileKind] = useState("");
   const [createRuleBusy, setCreateRuleBusy] = useState(false);
   const [createRuleError, setCreateRuleError] = useState<string | null>(null);
+  const [createRuleSourceId, setCreateRuleSourceId] = useState<number | null>(null);
 
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
   const [focusView, setFocusView] = useState<"player" | "list">("player");
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
   const [focusBusy, setFocusBusy] = useState(false);
+  const [focusPendingAction, setFocusPendingAction] = useState<{ type: string; ids: number[] } | null>(null);
+  const [focusPressedAction, setFocusPressedAction] = useState<string | null>(null);
+  const [focusPulseIds, setFocusPulseIds] = useState<Record<number, true>>({});
+  const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusReturnView, setFocusReturnView] = useState<"list" | null>(null);
@@ -650,6 +658,7 @@ export default function ProcessInbox(props: { token: string }) {
     setCreateRuleTag(suggestedTag);
     setCreateRuleFileKind(fileKind);
     setCreateRuleError(null);
+    setCreateRuleSourceId(focusId || null);
     setCreateRuleOpen(true);
   }
 
@@ -657,10 +666,15 @@ export default function ProcessInbox(props: { token: string }) {
     setCreateRuleOpen(false);
     setCreateRuleBusy(false);
     setCreateRuleError(null);
+    setCreateRuleSourceId(null);
   }
 
   async function applyCreateRule() {
     if (!props.token || createRuleBusy) return;
+    const sourceId = createRuleSourceId ?? focusId;
+    if (sourceId) {
+      setPendingFocusAction("create-rule", [sourceId]);
+    }
     setCreateRuleBusy(true);
     setCreateRuleError(null);
     try {
@@ -709,6 +723,7 @@ export default function ProcessInbox(props: { token: string }) {
       setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
     } finally {
       setCreateRuleBusy(false);
+      clearPendingFocusAction();
     }
   }
 
@@ -921,10 +936,10 @@ export default function ProcessInbox(props: { token: string }) {
     }
   }
 
-  async function onIgnore(item: PreviewItem, ignored: boolean) {
-    if (!props.token || ignoreBusyId) return;
+  async function onIgnore(item: PreviewItem, ignored: boolean): Promise<boolean> {
+    if (!props.token || ignoreBusyId) return false;
     const noteId = item.note_id ?? 0;
-    if (!noteId) return;
+    if (!noteId) return false;
 
     setIgnoreBusyId(noteId);
     try {
@@ -936,18 +951,21 @@ export default function ProcessInbox(props: { token: string }) {
         return prev.map((entry) => (entry.note_id === noteId ? { ...entry, ignored } : entry));
       });
       await loadPreview();
-      const message = ignored ? "Игнор применён" : "Игнор снят";
+      const message = ignored ? "????? ????????" : "????? ????";
       showToast(message, async () => {
         await ignoreAutoSort(props.token, { note_id: noteId, ignored: !ignored });
         await loadPreview();
-        showToast("Откат выполнен.");
+        showToast("????? ????????.");
       });
+      return true;
     } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
+      showToast(formatErrorMessage(e, "?? ??????? ????????? ?????"));
+      return false;
     } finally {
       setIgnoreBusyId(null);
     }
   }
+
 
   const manualItems = useMemo(
     () => previewItems.filter(isManualCandidate).filter((item) => showIgnored || !item.ignored),
@@ -1026,6 +1044,9 @@ export default function ProcessInbox(props: { token: string }) {
   const focusCount = focusIds.length;
   const focusSingle = focusCount === 1;
   const focusMulti = focusCount > 1;
+  const focusActionBusy = actionBusy || !!focusPendingAction;
+  const focusPendingIds = focusPendingAction?.ids ?? [];
+  const focusPendingType = focusPendingAction?.type ?? "";
   const noteById = useMemo(() => {
     const map = new Map<number, NoteItem>();
     for (const item of inboxItems) {
@@ -1096,11 +1117,14 @@ export default function ProcessInbox(props: { token: string }) {
         closeFocus();
         return;
       }
+      if (focusActionBusy) return;
       if (key === "Enter") {
         event.preventDefault();
         if (focusView === "player") {
+          triggerFocusPress("resolve");
           focusResolve();
         } else {
+          triggerFocusPress("bulk-resolve");
           focusResolveBulk();
         }
         return;
@@ -1118,8 +1142,10 @@ export default function ProcessInbox(props: { token: string }) {
       if (key.toLowerCase() === "a") {
         event.preventDefault();
         if (focusView === "player") {
+          triggerFocusPress("archive");
           focusArchive();
         } else {
+          triggerFocusPress("bulk-archive");
           applyFocusBulkArchive();
         }
         return;
@@ -1127,8 +1153,10 @@ export default function ProcessInbox(props: { token: string }) {
       if (key.toLowerCase() === "t") {
         event.preventDefault();
         if (focusView === "player") {
+          triggerFocusPress("tag");
           focusTag();
         } else if (focusIds.length) {
+          triggerFocusPress("bulk-tag");
           setTagModal({ open: true, noteIds: focusIds });
         }
         return;
@@ -1136,8 +1164,10 @@ export default function ProcessInbox(props: { token: string }) {
       if (key.toLowerCase() === "i") {
         event.preventDefault();
         if (focusView === "player") {
+          triggerFocusPress("ignore");
           void focusIgnore();
         } else {
+          triggerFocusPress("bulk-ignore");
           void applyFocusBulkIgnore();
         }
         return;
@@ -1145,8 +1175,10 @@ export default function ProcessInbox(props: { token: string }) {
       if (key.toLowerCase() === "d") {
         event.preventDefault();
         if (focusView === "player") {
+          triggerFocusPress("delete");
           focusDelete();
         } else if (focusIds.length) {
+          triggerFocusPress("bulk-delete");
           setConfirmDelete({ open: true, noteIds: focusIds });
         }
       }
@@ -1157,6 +1189,7 @@ export default function ProcessInbox(props: { token: string }) {
     applyFocusBulkArchive,
     applyFocusBulkIgnore,
     closeFocus,
+    focusActionBusy,
     focusArchive,
     focusCount,
     focusDelete,
@@ -1329,6 +1362,8 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function applyBulkIgnore(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
+    const focusActionType = focusIds.length > 1 ? "bulk-ignore" : "ignore";
+    setPendingFocusAction(focusActionType, noteIds);
     setActionBusy(true);
     try {
       const targets = [...noteIds];
@@ -1347,6 +1382,10 @@ export default function ProcessInbox(props: { token: string }) {
           }, {})
         );
         setSelectionBarHidden(false);
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("?? ???????, ?????????? ??? ???.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
@@ -1371,11 +1410,14 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
   async function applyBulkArchive(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
+    const focusActionType = focusIds.length > 1 ? "bulk-archive" : "archive";
+    setPendingFocusAction(focusActionType, noteIds);
     setActionBusy(true);
     try {
       const targets = [...noteIds];
@@ -1394,6 +1436,10 @@ export default function ProcessInbox(props: { token: string }) {
           }, {})
         );
         setSelectionBarHidden(false);
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("?? ???????, ?????????? ??? ???.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
@@ -1418,6 +1464,7 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
@@ -1425,8 +1472,15 @@ export default function ProcessInbox(props: { token: string }) {
     if (!confirmArchive.noteIds.length) return;
     const ids = [...confirmArchive.noteIds];
     setConfirmArchive({ open: false, noteIds: [] });
+    const focusActionType = focusIds.length > 1 ? "bulk-archive" : "archive";
+    setPendingFocusAction(focusActionType, ids);
     const result = await applyBulkArchive(ids);
+    clearPendingFocusAction();
     if (!result) return;
+    if (result.failed.length && focusIds.length) {
+      triggerFocusShake(result.failed.map((entry) => entry.id));
+      showToast("Не удалось, попробуйте ещё раз.");
+    }
     if (focusIds.length) {
       if (!result.failed.length) {
         animateFocusRemoval(ids, () => closeFocus());
@@ -1438,6 +1492,8 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function applyBulkDelete(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
+    const focusActionType = focusIds.length > 1 ? "bulk-delete" : "delete";
+    setPendingFocusAction(focusActionType, noteIds);
     setActionBusy(true);
     try {
       const targets = [...noteIds];
@@ -1473,6 +1529,10 @@ export default function ProcessInbox(props: { token: string }) {
           }, {})
         );
         setSelectionBarHidden(false);
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("?? ???????, ?????????? ??? ???.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
@@ -1495,6 +1555,7 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
@@ -1515,21 +1576,9 @@ export default function ProcessInbox(props: { token: string }) {
       );
       setTagValue("");
       setTagModal({ open: false, noteIds: [] });
-      const focusNoteId = focusId;
-      if (result.succeeded.length) {
-        const playerSingle =
-          focusView === "player" &&
-          focusNoteId &&
-          result.succeeded.length === 1 &&
-          result.succeeded[0] === focusNoteId &&
-          focusIds.length > 1;
-        if (playerSingle) {
-          advanceFocusAfterRemoval(focusNoteId);
-        } else if (focusNoteId && result.succeeded.includes(focusNoteId)) {
-          closeFocus();
-        } else if (focusIds.length) {
-          dropFocusIds(result.succeeded);
-        }
+
+      if (focusIds.length && result.succeeded.length) {
+        triggerFocusPulse(result.succeeded);
       }
 
       if (result.failed.length) {
@@ -1541,6 +1590,10 @@ export default function ProcessInbox(props: { token: string }) {
           }, {})
         );
         setSelectionBarHidden(false);
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("?? ???????, ?????????? ??? ???.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
@@ -1581,6 +1634,7 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
@@ -1608,6 +1662,11 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusNote(null);
     setFocusBusy(false);
     setFocusReturnView(null);
+    setFocusPendingAction(null);
+    setFocusPressedAction(null);
+    setFocusPulseIds({});
+    setFocusShakeIds({});
+    setRemovingIds({});
   }
 
   function dropFocusIds(ids: number[]) {
@@ -1654,6 +1713,54 @@ export default function ProcessInbox(props: { token: string }) {
         return next;
       });
     }, FOCUS_REMOVE_ANIM_MS);
+  }
+
+  function triggerFocusPress(action: string) {
+    setFocusPressedAction(action);
+    window.setTimeout(() => {
+      setFocusPressedAction((prev) => (prev === action ? null : prev));
+    }, FOCUS_PRESS_MS);
+  }
+
+  function triggerFocusPulse(ids: number[]) {
+    if (!ids.length) return;
+    setFocusPulseIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = true;
+      return next;
+    });
+    window.setTimeout(() => {
+      setFocusPulseIds((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+    }, FOCUS_PULSE_MS);
+  }
+
+  function triggerFocusShake(ids: number[]) {
+    if (!ids.length) return;
+    setFocusShakeIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = true;
+      return next;
+    });
+    window.setTimeout(() => {
+      setFocusShakeIds((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+    }, FOCUS_SHAKE_MS);
+  }
+
+  function setPendingFocusAction(type: string, ids: number[]) {
+    if (!focusIds.length) return;
+    setFocusPendingAction({ type, ids });
+  }
+
+  function clearPendingFocusAction() {
+    setFocusPendingAction(null);
   }
 
   function advanceFocusAfterRemoval(removedId: number) {
@@ -1710,11 +1817,16 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function focusIgnore() {
     if (!focusItem) return;
-    await onIgnore(focusItem, true);
     const removedId = focusItem.note_id ?? 0;
-    if (removedId) {
-      animateFocusRemoval([removedId], () => advanceFocusAfterRemoval(removedId));
+    if (!removedId) return;
+    setPendingFocusAction("ignore", [removedId]);
+    const ok = await onIgnore(focusItem, true);
+    clearPendingFocusAction();
+    if (!ok) {
+      triggerFocusShake([removedId]);
+      return;
     }
+    animateFocusRemoval([removedId], () => advanceFocusAfterRemoval(removedId));
   }
 
   function focusResolve() {
@@ -1747,8 +1859,14 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function applyFocusBulkIgnore() {
     if (!focusIds.length) return;
+    setPendingFocusAction("bulk-ignore", focusIds);
     const result = await applyBulkIgnore(focusIds);
+    clearPendingFocusAction();
     if (!result) return;
+    if (result.failed.length) {
+      triggerFocusShake(result.failed.map((entry) => entry.id));
+      showToast("Не удалось, попробуйте ещё раз.");
+    }
     if (!result.failed.length) {
       animateFocusRemoval(result.succeeded, () => closeFocus());
     } else {
@@ -2134,7 +2252,7 @@ export default function ProcessInbox(props: { token: string }) {
       />
 
       {focusIds.length ? (
-        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true">
+        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true" aria-busy={focusPendingAction ? "true" : undefined}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <div className="row" style={{ alignItems: "center", gap: 8 }}>
@@ -2193,11 +2311,15 @@ export default function ProcessInbox(props: { token: string }) {
                     const seedInfo = getSeedInfo(rawTitle);
                     const isCurrent = id === focusId;
                     const isRemoving = !!removingIds[id];
+                    const isPending = focusPendingIds.includes(id);
+                    const isPulse = !!focusPulseIds[id];
+                    const isShake = !!focusShakeIds[id];
                     return (
                       <div
                         key={id}
-                        className={`focusListItem${isCurrent ? " focusListItemActive" : ""}${isRemoving ? " focusListItemRemoving" : ""}`}
+                        className={`focusListItem${isCurrent ? " focusListItemActive" : ""}${isRemoving ? " focusListItemRemoving" : ""}${isPending ? " focusListItemPending" : ""}${isPulse ? " focusListItemPulse" : ""}${isShake ? " focusListItemShake" : ""}`}
                         data-testid="focus-list-row"
+                        aria-busy={isPending ? "true" : undefined}
                         onClick={() => {
                           setFocusIndex(index);
                           if (focusIds.length > 1) setFocusReturnView("list");
@@ -2222,9 +2344,22 @@ export default function ProcessInbox(props: { token: string }) {
                           data-testid={`manual-focus-list-item-${id}`}
                           onClick={(event) => event.preventDefault()}
                         >
-                          <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>{title}</span>
-                          {meta ? <span className="focusListMeta">{meta}</span> : null}
+                          <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>
+                            {title}
+                            {isPulse ? <span className="focusRowCheck" aria-hidden="true">{"\u2713"}</span> : null}
+                          </span>
+                          {meta ? (
+                            <span className="focusListMeta">
+                              {meta}
+                              {isPending ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
+                            </span>
+                          ) : isPending ? (
+                            <span className="focusListMeta">
+                              <span className="focusRowSpinner" aria-hidden="true" />
+                            </span>
+                          ) : null}
                         </button>
+                        {isPending ? <span className="focusRowProgress" aria-hidden="true" /> : null}
                       </div>
                     );
                   })}
@@ -2233,66 +2368,91 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
                   <Button
                     data-testid="manual-focus-bulk-resolve"
-                    onClick={focusResolveBulk}
-                    disabled={actionBusy}
+                    onClick={() => {
+                      triggerFocusPress("bulk-resolve");
+                      focusResolveBulk();
+                    }}
+                    disabled={focusActionBusy}
                     title="????????? (Enter)"
-                    aria-label="Применить"
-                    className="focusIconButton"
+                    aria-label="?????????"
+                    aria-busy={focusPendingType === "bulk-resolve" ? "true" : undefined}
+                    className={`focusIconButton${focusPressedAction === "bulk-resolve" ? " focusIconPressed" : ""}`}
                   >
-                    ✅
+                    {focusPendingType === "bulk-resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✅"}
                   </Button>
                   <Button
                     data-testid="manual-focus-bulk-tag"
                     variant="secondary"
-                    onClick={() => setTagModal({ open: true, noteIds: focusIds })}
+                    onClick={() => {
+                      triggerFocusPress("bulk-tag");
+                      setTagModal({ open: true, noteIds: focusIds });
+                    }}
                     title="??? (T)"
-                    aria-label="Тег"
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
+                    aria-label="???"
+                    aria-busy={focusPendingType === "bulk-tag" ? "true" : undefined}
+                    disabled={focusActionBusy}
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-tag" ? " focusIconPressed" : ""}`}
                   >
-                    🏷️
+                    {focusPendingType === "bulk-tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
                   </Button>
                   <Button
                     data-testid="manual-focus-bulk-archive"
                     variant="secondary"
-                    onClick={applyFocusBulkArchive}
-                    disabled={actionBusy}
+                    onClick={() => {
+                      triggerFocusPress("bulk-archive");
+                      applyFocusBulkArchive();
+                    }}
+                    disabled={focusActionBusy}
                     title="????? (A)"
-                    aria-label="Архив"
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
+                    aria-label="?????"
+                    aria-busy={focusPendingType === "bulk-archive" ? "true" : undefined}
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-archive" ? " focusIconPressed" : ""}`}
                   >
-                    📦
+                    {focusPendingType === "bulk-archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
                   </Button>
                   <Button
                     data-testid="manual-focus-bulk-ignore"
-                    onClick={applyFocusBulkIgnore}
-                    disabled={actionBusy}
+                    onClick={() => {
+                      triggerFocusPress("bulk-ignore");
+                      applyFocusBulkIgnore();
+                    }}
+                    disabled={focusActionBusy}
                     title="????? (I)"
-                    aria-label="Игнор"
-                    className="focusIconButton"
+                    aria-label="?????"
+                    aria-busy={focusPendingType === "bulk-ignore" ? "true" : undefined}
+                    className={`focusIconButton${focusPressedAction === "bulk-ignore" ? " focusIconPressed" : ""}`}
                   >
-                    🚫
+                    {focusPendingType === "bulk-ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
                   </Button>
                   <Button
                     data-testid="manual-focus-bulk-delete"
                     variant="secondary"
-                    onClick={() => setConfirmDelete({ open: true, noteIds: focusIds })}
-                    disabled={actionBusy}
+                    onClick={() => {
+                      triggerFocusPress("bulk-delete");
+                      setConfirmDelete({ open: true, noteIds: focusIds });
+                    }}
+                    disabled={focusActionBusy}
                     title="??????? (D)"
-                    aria-label="Удалить"
-                    className="focusIconButton"
+                    aria-label="???????"
+                    aria-busy={focusPendingType === "bulk-delete" ? "true" : undefined}
+                    className={`focusIconButton${focusPressedAction === "bulk-delete" ? " focusIconPressed" : ""}`}
                   >
-                    🗑️
+                    {focusPendingType === "bulk-delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
                   </Button>
                   <Button
                     data-testid="focus-create-rule"
                     variant="secondary"
-                    onClick={openCreateRule}
-                    disabled={!focusCount}
+                    onClick={() => {
+                      triggerFocusPress("create-rule");
+                      openCreateRule();
+                    }}
+                    disabled={!focusCount || focusActionBusy}
                     title="??????? ???????"
-                    aria-label="Создать правило"
-                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}`}
+                    aria-label="??????? ???????"
+                    aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
+                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
                   >
-                    ➕
+                    {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "➕"}
                   </Button>
                 </div>
               </>
@@ -2329,6 +2489,7 @@ export default function ProcessInbox(props: { token: string }) {
                     <>
                       <div className="row" style={{ alignItems: "center", gap: 8 }}>
                         {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
+                        {focusPendingIds.includes(focusId) ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
                         <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
                       </div>
                       {focusNote.file_name ? (
@@ -2380,68 +2541,92 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
                   <Button
                     data-testid="manual-focus-resolve"
-                    onClick={focusResolve}
-                    disabled={!focusId}
+                    onClick={() => {
+                      triggerFocusPress("resolve");
+                      focusResolve();
+                    }}
+                    disabled={!focusId || focusActionBusy}
                     title="????????? (Enter)"
-                    aria-label="Применить"
-                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}`}
+                    aria-label="?????????"
+                    aria-busy={focusPendingType === "resolve" ? "true" : undefined}
+                    className={`focusIconButton${focusPressedAction === "resolve" ? " focusIconPressed" : ""}`}
                   >
-                    ✅
+                    {focusPendingType === "resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✅"}
                   </Button>
                   <Button
                     data-testid="manual-focus-tag"
                     variant="secondary"
-                    onClick={focusTag}
-                    disabled={!focusId}
+                    onClick={() => {
+                      triggerFocusPress("tag");
+                      focusTag();
+                    }}
+                    disabled={!focusId || focusActionBusy}
                     title="??? (T)"
-                    aria-label="Тег"
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
+                    aria-label="???"
+                    aria-busy={focusPendingType === "tag" ? "true" : undefined}
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "tag" ? " focusIconPressed" : ""}`}
                   >
-                    🏷️
+                    {focusPendingType === "tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
                   </Button>
                   <Button
                     data-testid="manual-focus-archive"
                     variant="secondary"
-                    onClick={focusArchive}
-                    disabled={!focusId}
+                    onClick={() => {
+                      triggerFocusPress("archive");
+                      focusArchive();
+                    }}
+                    disabled={!focusId || focusActionBusy}
                     title="????? (A)"
-                    aria-label="Архив"
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
+                    aria-label="?????"
+                    aria-busy={focusPendingType === "archive" ? "true" : undefined}
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "archive" ? " focusIconPressed" : ""}`}
                   >
-                    📦
+                    {focusPendingType === "archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
                   </Button>
                   <Button
                     data-testid="manual-focus-ignore"
                     variant="secondary"
-                    onClick={focusIgnore}
-                    disabled={!focusId}
+                    onClick={() => {
+                      triggerFocusPress("ignore");
+                      void focusIgnore();
+                    }}
+                    disabled={!focusId || focusActionBusy}
                     title="????? (I)"
-                    aria-label="Игнор"
-                    className="focusIconButton"
+                    aria-label="?????"
+                    aria-busy={focusPendingType === "ignore" ? "true" : undefined}
+                    className={`focusIconButton${focusPressedAction === "ignore" ? " focusIconPressed" : ""}`}
                   >
-                    🚫
+                    {focusPendingType === "ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
                   </Button>
                   <Button
                     data-testid="manual-focus-delete"
                     variant="secondary"
-                    onClick={focusDelete}
-                    disabled={!focusId}
+                    onClick={() => {
+                      triggerFocusPress("delete");
+                      focusDelete();
+                    }}
+                    disabled={!focusId || focusActionBusy}
                     title="??????? (D)"
-                    aria-label="Удалить"
-                    className="focusIconButton"
+                    aria-label="???????"
+                    aria-busy={focusPendingType === "delete" ? "true" : undefined}
+                    className={`focusIconButton${focusPressedAction === "delete" ? " focusIconPressed" : ""}`}
                   >
-                    🗑️
+                    {focusPendingType === "delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
                   </Button>
                   <Button
                     data-testid="focus-create-rule"
                     variant="secondary"
-                    onClick={openCreateRule}
-                    disabled={!focusId}
-                    title="Создать правило"
-                    aria-label="Создать правило"
-                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}`}
+                    onClick={() => {
+                      triggerFocusPress("create-rule");
+                      openCreateRule();
+                    }}
+                    disabled={!focusId || focusActionBusy}
+                    title="??????? ???????"
+                    aria-label="??????? ???????"
+                    aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
+                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
                   >
-                    ➕
+                    {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "➕"}
                   </Button>
                 </div>
               </>
