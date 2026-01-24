@@ -326,7 +326,7 @@ export default function Settings(props: { token: string }) {
 
                   <div className="row" style={{ marginTop: 10 }}>
                     <Button
-                      variant="secondary"
+                      variant="danger"
                       style={{ flex: 1 }}
                       disabled={busy}
                       onClick={async () => {
@@ -382,7 +382,7 @@ export default function Settings(props: { token: string }) {
           </div>
 
           <Button
-            variant="secondary"
+            variant="danger"
             onClick={async () => {
               const res = await purgeDeleted(props.token);
               invalidateSummaryCache();
@@ -439,7 +439,7 @@ export default function Settings(props: { token: string }) {
           </Card>
         ) : null}
 
-        <Button variant="secondary" onClick={() => setConfirm(true)} hidden={confirm}>
+        <Button variant="danger" onClick={() => setConfirm(true)} hidden={confirm}>
           Удалить все данные
         </Button>
 
@@ -452,6 +452,7 @@ export default function Settings(props: { token: string }) {
         open={confirm}
         title="Удалить все данные?"
         confirmText="Удалить"
+        confirmVariant="danger"
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           await deleteAll(props.token);

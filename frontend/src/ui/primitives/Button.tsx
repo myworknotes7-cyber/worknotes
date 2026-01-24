@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "../utils/cn";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: "sm" | "md";
 };
 
@@ -25,6 +25,7 @@ export function Button({
     primary: "btnPrimary",
     secondary: "btn",
     ghost: "btn-ghost",
+    danger: "btnDanger",
   };
 
   return (

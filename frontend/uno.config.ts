@@ -56,6 +56,7 @@ export default defineConfig({
     "btn": "inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm transition border border-[var(--border)] bg-[var(--surface)] hover:bg-white active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)]",
     "btnPrimary": "btn border-[var(--accent)] bg-[var(--accent)] text-white",
     "btn-ghost": "btn bg-transparent hover:bg-white/10",
+    "btnDanger": "btn border-red-600 bg-red-600 text-white hover:bg-red-700 hover:border-red-700",
     "wn-btn": "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition border border-white/10 bg-white/5 hover:bg-white/10 active:translate-y-[1px]",
     "wn-btn-primary": "wn-btn bg-white/90 text-black border-transparent hover:bg-white",
     "wn-chip": "inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs border border-white/10 bg-white/5 text-[var(--text)]",

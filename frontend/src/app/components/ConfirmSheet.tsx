@@ -5,6 +5,7 @@ export default function ConfirmSheet(props: {
   title: string;
   description?: string;
   confirmText: string;
+  confirmVariant?: "primary" | "secondary" | "ghost" | "danger";
   onCancel: () => void;
   onConfirm: () => void;
   testId?: string;
@@ -14,6 +15,8 @@ export default function ConfirmSheet(props: {
   const rootTestId = props.testId ? { "data-testid": props.testId } : {};
   const cancelTestId = props.testId ? `${props.testId}-cancel` : undefined;
   const confirmTestId = props.testId ? `${props.testId}-confirm` : undefined;
+
+  const confirmVariant = props.confirmVariant ?? "primary";
 
   return (
     <div
@@ -38,7 +41,7 @@ export default function ConfirmSheet(props: {
           <Button style={{ flex: 1 }} onClick={props.onCancel} data-testid={cancelTestId}>
             Отмена
           </Button>
-          <Button variant="primary" style={{ flex: 1 }} onClick={props.onConfirm} data-testid={confirmTestId}>
+          <Button variant={confirmVariant} style={{ flex: 1 }} onClick={props.onConfirm} data-testid={confirmTestId}>
             {props.confirmText}
           </Button>
         </div>
