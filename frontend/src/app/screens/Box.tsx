@@ -174,17 +174,6 @@ export default function Box(props: { token: string }) {
           {selectMode ? "Готово" : "Выбрать"}
         </Button>
       ) : null}
-
-      <Button
-        variant="ghost"
-        onClick={() => nav("/")}
-        aria-label="Закрыть"
-        className="h-9 w-10 justify-center px-0"
-        style={{ border: "none", boxShadow: "none" }}
-        disabled={busy}
-      >
-        ✕
-      </Button>
     </div>
   );
 

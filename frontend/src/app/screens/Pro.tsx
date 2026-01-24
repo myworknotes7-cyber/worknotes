@@ -51,17 +51,6 @@ export default function ProScreen(props: { token: string }) {
       title="WorkNotes Pro"
       back
       backFallback="/"
-      right={
-        <Button
-          variant="ghost"
-          onClick={() => nav("/")}
-          aria-label="Закрыть"
-          className="h-9 w-10 justify-center px-0"
-          style={{ border: "none", boxShadow: "none" }}
-        >
-          ✕
-        </Button>
-      }
     >
       <div className="col">
         <Card style={{ padding: 14 }}>

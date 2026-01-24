@@ -106,17 +106,6 @@ export default function Settings(props: { token: string }) {
       title="Настройки"
       back
       backFallback="/"
-      right={
-        <Button
-          variant="ghost"
-          onClick={() => nav("/")}
-          aria-label="Закрыть настройки"
-          className="h-9 w-10 justify-center px-0"
-          style={{ border: "none", boxShadow: "none" }}
-        >
-          ✕
-        </Button>
-      }
     >
       <div className="col" aria-hidden={confirm}>
         <Card className="p-4">

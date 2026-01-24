@@ -87,8 +87,8 @@ test("direct /box/photo opens and back returns to /", async ({ page }) => {
   await expect(page).toHaveURL(/#\/$/);
 });
 
-test("close button on /pro returns to /", async ({ page }) => {
+test("back button on /pro returns to /", async ({ page }) => {
   await page.goto("/#/pro");
-  await page.getByRole("button", { name: "Закрыть" }).click();
+  await page.getByRole("button", { name: "Назад" }).click();
   await expect(page).toHaveURL(/#\/$/);
 });

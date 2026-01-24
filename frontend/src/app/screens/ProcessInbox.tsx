@@ -2014,18 +2014,6 @@ export default function ProcessInbox(props: { token: string }) {
   return (
     <AppShell
       title="Ручная очередь"
-      right={
-        <Button
-          variant="ghost"
-          onClick={() => nav("/")}
-          aria-label="Закрыть"
-          className="h-9 w-10 justify-center px-0"
-          style={{ border: "none", boxShadow: "none" }}
-          disabled={actionBusy}
-        >
-          X
-        </Button>
-      }
       back
       backFallback="/"
     >
