@@ -13,8 +13,24 @@ import Library from "./screens/Library";
 export default function App() {
   const { token, loading } = useAuth();
 
-  if (loading) return <div className="safe">Загрузка...</div>;
-  if (!token) return <div className="safe">Нужно войти</div>;
+  if (loading) {
+    return (
+      <div className="app-shell">
+        <div className="mx-auto max-w-[560px] px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))] text-center">
+          Загрузка...
+        </div>
+      </div>
+    );
+  }
+  if (!token) {
+    return (
+      <div className="app-shell">
+        <div className="mx-auto max-w-[560px] px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))] text-center">
+          Нужно войти
+        </div>
+      </div>
+    );
+  }
 
   return (
     <AutoProcessToastProvider>

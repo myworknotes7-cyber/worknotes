@@ -32,13 +32,13 @@ export default defineConfig({
 
   shortcuts: {
     // Layout
-    "app-shell": "min-h-screen bg-bg text-text font-sans",
+    "app-shell": "min-h-screen bg-[var(--bg)] text-[var(--text)] font-sans",
     "container-page": "mx-auto w-full max-w-6xl px-4 md:px-6",
     "row": "flex gap-2.5",
     "col": "flex flex-col gap-2.5",
 
     // Surfaces
-    "card": "rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] text-[var(--fg,#111)] shadow-[var(--shadow)]",
+    "card": "rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow)]",
     "card-pad": "p-4 md:p-5",
     "wn-surface": "rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.35)]",
     "wn-row": "flex items-center justify-between gap-4 py-3 px-4 rounded-xl hover:bg-white/5 transition-colors",
@@ -50,15 +50,15 @@ export default defineConfig({
     "wn-title": "text-lg md:text-xl font-semibold tracking-tight",
     "muted": "text-[var(--muted)]",
     "small": "text-xs text-[var(--muted)]",
-    "wn-muted": "text-text-muted text-sm",
+    "wn-muted": "text-[var(--muted)] text-sm",
 
     // Controls
     "btn": "inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm transition border border-[var(--border)] bg-[var(--surface)] hover:bg-white active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)]",
     "btnPrimary": "btn border-[var(--accent)] bg-[var(--accent)] text-white",
     "btn-ghost": "btn bg-transparent hover:bg-white/10",
-    "wn-btn": "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition border border-white/10 bg-white/5 hover:bg-white/8 active:translate-y-0.2",
+    "wn-btn": "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition border border-white/10 bg-white/5 hover:bg-white/10 active:translate-y-[1px]",
     "wn-btn-primary": "wn-btn bg-white/90 text-black border-transparent hover:bg-white",
-    "wn-chip": "inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs border border-white/10 bg-white/5 text-text",
+    "wn-chip": "inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs border border-white/10 bg-white/5 text-[var(--text)]",
 
     "input":
       "w-full rounded-[var(--radius-md)] border border-[var(--control-border)] bg-[var(--control-bg)] px-[14px] py-3 text-sm text-[var(--control-text)] outline-none transition placeholder:text-[var(--control-muted)] hover:bg-[var(--control-bg-hover)] focus:(border-[var(--control-border-focus)] ring-2 ring-[var(--ring)]) disabled:(cursor-not-allowed bg-[var(--control-disabled-bg)] text-[var(--control-disabled-text)] border-[var(--control-disabled-border)])",
