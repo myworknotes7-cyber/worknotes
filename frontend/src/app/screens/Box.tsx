@@ -369,6 +369,7 @@ export default function Box(props: { token: string }) {
   }
 
   async function onPickBulkTag(tag: string) {
+    if (!selectedIds.length) return;
     setTagOpen(false);
     if (isSystemTag(tag)) {
       setToastMsg("Content type views cannot be assigned manually.");
@@ -395,6 +396,7 @@ export default function Box(props: { token: string }) {
   }
 
   async function onBulkArchive() {
+    if (!selectedIds.length) return;
     setBusy(true);
     try {
       const res = await bulkArchive(props.token, selectedIds);
