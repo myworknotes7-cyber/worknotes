@@ -71,7 +71,7 @@ test("back from photo card returns to Home and BackButton show/hide is called", 
     return await page.evaluate(() => (window as any).__bbCalls || []);
   }).toContain("show");
 
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Назад" }).click();
   await expect(page.getByTestId("tile-photo")).toBeVisible();
 
   await expect.poll(async () => {
@@ -83,12 +83,12 @@ test("direct /box/photo opens and back returns to /", async ({ page }) => {
   await page.goto("/#/box/photo");
   await expect(page).toHaveURL(/#\/box\/photo/);
 
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Назад" }).click();
   await expect(page).toHaveURL(/#\/$/);
 });
 
 test("close button on /pro returns to /", async ({ page }) => {
   await page.goto("/#/pro");
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Закрыть" }).click();
   await expect(page).toHaveURL(/#\/$/);
 });

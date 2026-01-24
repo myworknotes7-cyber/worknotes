@@ -19,18 +19,18 @@ type LibraryItem = {
 };
 
 const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
-  { value: "all", label: "All" },
-  { value: "inbox", label: "Inbox" },
-  { value: "archived", label: "Archived" },
-  { value: "deleted", label: "Deleted" },
+  { value: "all", label: "Все" },
+  { value: "inbox", label: "Входящие" },
+  { value: "archived", label: "Архив" },
+  { value: "deleted", label: "Удалено" },
 ];
 
 const TYPE_OPTIONS: Array<{ value: ItemType; label: string }> = [
-  { value: "video", label: "Video" },
-  { value: "audio", label: "Audio" },
-  { value: "document", label: "Document" },
-  { value: "photo", label: "Photo" },
-  { value: "code", label: "Code" },
+  { value: "video", label: "Видео" },
+  { value: "audio", label: "Аудио" },
+  { value: "document", label: "Документы" },
+  { value: "photo", label: "Фото" },
+  { value: "code", label: "Код" },
 ];
 
 const ITEMS: LibraryItem[] = [
@@ -182,7 +182,7 @@ export default function Library() {
           placeholder="Поиск по библиотеке…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Library search"
+          aria-label="Поиск по библиотеке"
           className="bg-white/5 text-white placeholder:text-white/40 border-white/10 shadow-none focus-visible:ring-white/20"
         />
 

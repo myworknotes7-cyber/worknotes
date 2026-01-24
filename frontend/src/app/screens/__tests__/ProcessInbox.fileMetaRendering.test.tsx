@@ -91,5 +91,5 @@ test("file meta renders in inbox and single focus", async () => {
   await user.click(screen.getByTestId("manual-resolve-701"));
   expect(await screen.findByText("Ручной разбор")).toBeInTheDocument();
   expect(screen.getByTestId("focus-file-name")).toHaveTextContent("report.pdf");
-  expect(screen.getByText("Тип: Document")).toBeInTheDocument();
+  expect(screen.getByText("Тип: Документ")).toBeInTheDocument();
 });

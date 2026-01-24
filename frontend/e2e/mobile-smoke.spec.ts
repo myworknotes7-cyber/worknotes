@@ -34,7 +34,7 @@ test.describe("@mobile @smoke", () => {
     await expect(page).toHaveURL(/#\/box\/photo/);
     await expect(page.getByTestId("notes-results")).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("button", { name: "Назад" }).click();
     await expect(page.getByTestId("tile-inbox")).toBeVisible();
   });
 

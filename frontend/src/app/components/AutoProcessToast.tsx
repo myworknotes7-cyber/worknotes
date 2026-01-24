@@ -34,7 +34,7 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
         {hasData ? (
           <div className="mt-3 space-y-1 text-sm">
             {processedCount ? (
-              <div>✔ {processedCount} заметок обработано и покинули Inbox</div>
+              <div>✔ {processedCount} заметок обработано и покинули Входящие</div>
             ) : null}
             {failedCount ? (
               <div className="text-yellow-300">

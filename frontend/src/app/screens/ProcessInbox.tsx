@@ -226,10 +226,10 @@ function getFileKindLabel(note: NoteItem | null): string {
 
 function getFocusTypeLabel(note: NoteItem | null, item: PreviewItem | null): string {
   const type = (note?.type ?? "").toLowerCase();
-  if (type === "photo") return "Image";
-  if (type === "audio" || type === "voice") return "Audio";
-  if (type === "video") return "Video";
-  if (type === "document") return "Document";
+  if (type === "photo") return "Фото";
+  if (type === "audio" || type === "voice") return "Аудио";
+  if (type === "video") return "Видео";
+  if (type === "document") return "Документ";
   const ext =
     extractExtension(note?.file_name) ||
     extractExtension(note?.url) ||
@@ -2018,7 +2018,7 @@ export default function ProcessInbox(props: { token: string }) {
         <Button
           variant="ghost"
           onClick={() => nav("/")}
-          aria-label="Close"
+          aria-label="Закрыть"
           className="h-9 w-10 justify-center px-0"
           style={{ border: "none", boxShadow: "none" }}
           disabled={actionBusy}

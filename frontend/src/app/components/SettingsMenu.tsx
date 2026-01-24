@@ -8,7 +8,7 @@ export default function SettingsMenu() {
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
-          aria-label="Settings"
+          aria-label="Настройки"
           className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
           data-testid="settings-open"
         >

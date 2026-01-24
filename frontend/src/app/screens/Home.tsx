@@ -188,7 +188,7 @@ export default function Home(props: { token: string }) {
         </div>
 
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
-          {/* Inbox focus */}
+          {/* Входящие */}
           <div className="wn-surface p-4 md:p-5">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
@@ -213,12 +213,12 @@ export default function Home(props: { token: string }) {
                 data-testid="autosort-run"
                 onClick={runAuto}
                 disabled={busy}
-                title="Авторазбор отметит теги и уберёт заметки из Inbox"
+                title="Авторазбор отметит теги и уберёт заметки из Входящих"
               >
                 {busy ? "Разбираю…" : "Авторазобрать сейчас"}
               </button>
               <p className="text-xs text-white/50">
-                Заметки покидают Inbox, если получили хотя бы один тег{" "}
+                Заметки покидают Входящие, если получили хотя бы один тег{" "}
                 <Tooltip.Provider>
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
@@ -229,7 +229,7 @@ export default function Home(props: { token: string }) {
                       align="center"
                       className="z-50 max-w-[260px] rounded-lg border border-white/10 bg-black/80 px-3 py-2 text-xs text-white shadow-xl"
                     >
-                      Inbox содержит только заметки без тегов.
+                      Входящие содержат только заметки без тегов.
                       <br />
                       Если теги добавлены — заметка перемещается в Библиотеку.
                       <Tooltip.Arrow className="fill-black/80" />

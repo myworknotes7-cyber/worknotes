@@ -80,7 +80,7 @@ export default function TagPickerSheet(props: {
           <Button
             variant="ghost"
             onClick={props.onClose}
-            aria-label="Close"
+            aria-label="Закрыть"
             className="h-9 w-10 justify-center px-0"
             style={{ border: "none", boxShadow: "none" }}
           >

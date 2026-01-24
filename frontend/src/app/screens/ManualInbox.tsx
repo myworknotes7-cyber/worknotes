@@ -305,7 +305,7 @@ export default function ManualInbox({ token }: { token: string }) {
           <Button
             variant="ghost"
             onClick={() => nav("/")}
-            aria-label="Close"
+            aria-label="Закрыть"
             className="h-9 w-10 justify-center px-0"
             style={{ border: "none", boxShadow: "none" }}
           >

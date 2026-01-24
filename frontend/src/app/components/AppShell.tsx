@@ -70,7 +70,7 @@ export default function AppShell(props: Props) {
             <Button
               variant="ghost"
               onClick={goBack}
-              aria-label="Back"
+              aria-label="Назад"
               title="Назад"
               className="h-9 w-10 justify-center px-0"
               // Make icon buttons visually lighter even if base .btn has border/shadow.

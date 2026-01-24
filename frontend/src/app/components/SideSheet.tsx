@@ -98,7 +98,7 @@ export default function SideSheet(props: SideSheetProps) {
             type="button"
             className="sideSheetClose"
             onClick={onClose}
-            aria-label={closeLabel ?? "Close"}
+            aria-label={closeLabel ?? "Закрыть"}
             data-testid={closeTestId}
           >
             X

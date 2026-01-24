@@ -43,9 +43,9 @@ export default function NotesFiltersBar(props: {
 
   const statusOptions = useMemo(
     () => [
-      { value: "inbox" as const, label: "Inbox" },
-      { value: "archived" as const, label: "Archive" },
-      { value: "deleted" as const, label: "Deleted" },
+      { value: "inbox" as const, label: "Входящие" },
+      { value: "archived" as const, label: "Архив" },
+      { value: "deleted" as const, label: "Удалено" },
     ],
     []
   );
@@ -79,7 +79,7 @@ export default function NotesFiltersBar(props: {
           <Input
             value={props.value.q}
             onChange={(e) => setValue({ q: e.target.value })}
-            placeholder="Search (q)…"
+            placeholder="Поиск (q)…"
             disabled={disabled}
             style={{ flex: "1 1 260px", minWidth: 220 }}
           />
@@ -107,9 +107,9 @@ export default function NotesFiltersBar(props: {
             disabled={disabled}
             style={{ flex: "0 0 160px" }}
           >
-            <option value="">Pinned: any</option>
-            <option value="true">Pinned: true</option>
-            <option value="false">Pinned: false</option>
+            <option value="">Закреплено: любое</option>
+            <option value="true">Закреплено: да</option>
+            <option value="false">Закреплено: нет</option>
           </select>
         </div>
 
@@ -126,7 +126,7 @@ export default function NotesFiltersBar(props: {
               setValue({ tags_csv: normalizeCsv(props.value.tags_csv) });
               setTouched((t) => ({ ...t, tags: false }));
             }}
-            placeholder="Tags (comma-separated)…"
+            placeholder="Теги (через запятую)…"
             disabled={disabled}
             style={{ flex: "1 1 260px", minWidth: 220 }}
           />
@@ -142,7 +142,7 @@ export default function NotesFiltersBar(props: {
               setValue({ domains_csv: normalizeCsv(props.value.domains_csv) });
               setTouched((t) => ({ ...t, domains: false }));
             }}
-            placeholder="Domains (comma-separated)…"
+            placeholder="Домены (через запятую)…"
             disabled={disabled}
             style={{ flex: "1 1 260px", minWidth: 220 }}
           />
@@ -151,7 +151,7 @@ export default function NotesFiltersBar(props: {
         {/* Row 3: date range + actions */}
         <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="small muted">From</span>
+            <span className="small muted">С</span>
             <Input
               type="date"
               value={props.value.created_from}
@@ -162,7 +162,7 @@ export default function NotesFiltersBar(props: {
           </label>
 
           <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="small muted">To</span>
+            <span className="small muted">По</span>
             <Input
               type="date"
               value={props.value.created_to}
@@ -174,10 +174,10 @@ export default function NotesFiltersBar(props: {
 
           <div style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
             <Button variant="secondary" onClick={props.onReset} disabled={disabled} type="button">
-              Reset
+              Сбросить
             </Button>
             <Button variant="primary" onClick={props.onApply} disabled={disabled} type="button">
-              Apply
+              Применить
             </Button>
           </div>
         </div>

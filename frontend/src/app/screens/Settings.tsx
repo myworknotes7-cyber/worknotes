@@ -110,7 +110,7 @@ export default function Settings(props: { token: string }) {
         <Button
           variant="ghost"
           onClick={() => nav("/")}
-          aria-label="Close settings"
+          aria-label="Закрыть настройки"
           className="h-9 w-10 justify-center px-0"
           style={{ border: "none", boxShadow: "none" }}
         >
@@ -122,7 +122,7 @@ export default function Settings(props: { token: string }) {
         <Card className="p-4">
           <div style={{ fontWeight: 800 }}>Подписка Pro</div>
           <div className="small" style={{ marginTop: 6 }}>
-            Pro включает: правила доменов, авторазбор (по типам/правилам), быстрые папки на Home.
+            Pro включает: правила доменов, авторазбор (по типам/правилам), быстрые папки на Главной.
           </div>
 
           {!sub ? (
@@ -133,7 +133,7 @@ export default function Settings(props: { token: string }) {
             <div style={{ marginTop: 10 }}>
               <div className="row" style={{ alignItems: "center" }}>
                 <div style={{ fontWeight: 800 }}>
-                  {sub.plan === "pro" && (sub.status === "active" || sub.status === "canceled") ? "Pro активен" : "Free"}
+                  {sub.plan === "pro" && (sub.status === "active" || sub.status === "canceled") ? "Pro активен" : "Бесплатный"}
                 </div>
                 <div className="muted small" style={{ marginLeft: "auto" }}>
                   {sub.current_period_end ? `до ${new Date(sub.current_period_end).toLocaleDateString()}` : ""}
@@ -205,7 +205,7 @@ export default function Settings(props: { token: string }) {
 
               <div className="switchRow">
                 <div className="switchLabel">
-                  <div className="switchTitle">Аудио / Voice</div>
+                  <div className="switchTitle">Аудио / Голосовые</div>
                   <div className="switchHint">Авто-тег: #audio</div>
                 </div>
                 <Toggle value={rules.auto_audio} onChange={(v) => save({ ...rules, auto_audio: v })} />
@@ -252,11 +252,11 @@ export default function Settings(props: { token: string }) {
         <Card id="domains" className="p-4">
           <div style={{ fontWeight: 800 }}>Правила доменов</div>
           <div className="small" style={{ marginTop: 6 }}>
-            Добавьте домен (например, test.ru) и выберите режим: auto — автоматически ставить тег; suggest — предлагать тег
-            в ручном разборе; manual — только вручную.
+            Добавьте домен (например, test.ru) и выберите режим: авто — автоматически ставить тег; предлагать — показывать тег
+            в ручном разборе; вручную — только вручную.
             <br />
             <span className="muted">
-              Free лимиты: до 2 правил, auto запрещён, на Home — 1 закрепление. Остальное — Pro.
+              Лимиты бесплатного тарифа: до 2 правил, авто запрещён, на Главной — 1 закрепление. Остальное — Pro.
             </span>
           </div>
 
@@ -265,7 +265,7 @@ export default function Settings(props: { token: string }) {
               placeholder="domain.ru"
               value={newDomain}
               onChange={(e) => setNewDomain(e.target.value)}
-              aria-label="New domain"
+              aria-label="Новый домен"
             />
 
             <div className="row">
@@ -274,12 +274,12 @@ export default function Settings(props: { token: string }) {
                 value={newMode}
                 onChange={(e) => setNewMode(e.target.value as any)}
                 style={{ flex: 1 }}
-                aria-label="Mode"
+                aria-label="Режим"
                 disabled={busy}
               >
-                <option value="auto">auto</option>
-                <option value="suggest">suggest</option>
-                <option value="manual">manual</option>
+                <option value="auto">авто</option>
+                <option value="suggest">предлагать</option>
+                <option value="manual">вручную</option>
               </select>
 
               <Input
@@ -287,7 +287,7 @@ export default function Settings(props: { token: string }) {
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
                 style={{ flex: 1 } as any}
-                aria-label="New tag"
+                aria-label="Новый тег"
               />
             </div>
 
@@ -307,7 +307,7 @@ export default function Settings(props: { token: string }) {
                 onClick={() => setNewPinned(!newPinned)}
                 disabled={busy}
               >
-                На Home: <b>{newPinned ? "да" : "нет"}</b>
+                На Главной: <b>{newPinned ? "да" : "нет"}</b>
               </Button>
             </div>
 
@@ -331,7 +331,7 @@ export default function Settings(props: { token: string }) {
                   </div>
 
                   <div className="small" style={{ marginTop: 6 }}>
-                    Тег: <b>{r.tag_name}</b> · Поддомены: {r.include_subdomains ? "да" : "нет"} · На Home:{" "}
+                    Тег: <b>{r.tag_name}</b> · Поддомены: {r.include_subdomains ? "да" : "нет"} · На Главной:{" "}
                     {r.is_pinned ? "да" : "нет"}
                   </div>
 
@@ -356,7 +356,7 @@ export default function Settings(props: { token: string }) {
                         }
                       }}
                     >
-                      {r.is_pinned ? "Убрать с Home" : "Показать на Home"}
+                      {r.is_pinned ? "Убрать с Главной" : "Показать на Главной"}
                     </Button>
 
                     <Button
