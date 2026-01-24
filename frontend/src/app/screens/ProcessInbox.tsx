@@ -106,6 +106,8 @@ const HARD_DOMAINS = [
   "habr.com",
 ];
 
+const FOCUS_REMOVE_ANIM_MS = 180;
+
 const PREVIEW_PAGE_SIZE = 60;
 const PREVIEW_PAGE_STEP = 60;
 const PREVIEW_MAX_LIMIT = 600;
@@ -318,6 +320,31 @@ function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
   return { kind: "unknown", icon: "❔" };
 }
 
+function formatFocusItemTitle(rawTitle: string): string {
+  let next = (rawTitle || "").trim();
+  if (!next) return "";
+  next = next.replace(/^\s*\[[^\]]*seed[^\]]*\]\s*/i, "");
+  next = next.replace(/^\s*seed\b[\s:.-]*/i, "");
+  const colonIndex = next.lastIndexOf(":");
+  if (colonIndex !== -1) {
+    const after = next.slice(colonIndex + 1).trim();
+    if (after) return after;
+  }
+  return next.trim();
+}
+
+function getSeedInfo(rawTitle: string): { type: string; icon: string } | null {
+  const raw = (rawTitle || "").toLowerCase();
+  if (!raw) return null;
+  const hasSeed = raw.includes("[seed]") || /\bseed\b/.test(raw);
+  if (!hasSeed) return null;
+  if (raw.includes("image drop")) return { type: "image_drop", icon: "🖼️" };
+  if (raw.includes("backup archive")) return { type: "backup_archive", icon: "📦" };
+  if (raw.includes("voice memo")) return { type: "voice_memo", icon: "🎤" };
+  if (raw.includes("invoice")) return { type: "document", icon: "📄" };
+  return { type: "unknown", icon: "❓" };
+}
+
 function FileVisual(props: {
   visual: { kind: string; icon: string; thumbUrl?: string };
   size: number;
@@ -403,6 +430,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
+  const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
@@ -996,6 +1024,8 @@ export default function ProcessInbox(props: { token: string }) {
     return previewItems.find((item) => item.note_id === focusId) ?? null;
   }, [previewItems, focusId]);
   const focusCount = focusIds.length;
+  const focusSingle = focusCount === 1;
+  const focusMulti = focusCount > 1;
   const noteById = useMemo(() => {
     const map = new Map<number, NoteItem>();
     for (const item of inboxItems) {
@@ -1056,33 +1086,88 @@ export default function ProcessInbox(props: { token: string }) {
   }, [createRuleOpen, createRuleTarget, domains]);
 
   useEffect(() => {
-    if (!focusOpen || focusView !== "player") return;
+    if (!focusOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      if (event.key === "ArrowLeft") {
+      const key = event.key;
+      if (key === "Escape") {
+        event.preventDefault();
+        closeFocus();
+        return;
+      }
+      if (key === "Enter") {
+        event.preventDefault();
+        if (focusView === "player") {
+          focusResolve();
+        } else {
+          focusResolveBulk();
+        }
+        return;
+      }
+      if (key === "ArrowLeft" && focusView === "player") {
         event.preventDefault();
         setFocusIndex((prev) => Math.max(0, prev - 1));
         return;
       }
-      if (event.key === "ArrowRight") {
+      if (key === "ArrowRight" && focusView === "player") {
         event.preventDefault();
         setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1));
         return;
       }
-      if (event.key === "Enter") {
+      if (key.toLowerCase() === "a") {
         event.preventDefault();
-        focusResolve();
+        if (focusView === "player") {
+          focusArchive();
+        } else {
+          applyFocusBulkArchive();
+        }
         return;
       }
-      if (event.key === "Escape") {
+      if (key.toLowerCase() === "t") {
         event.preventDefault();
-        closeFocus();
+        if (focusView === "player") {
+          focusTag();
+        } else if (focusIds.length) {
+          setTagModal({ open: true, noteIds: focusIds });
+        }
+        return;
+      }
+      if (key.toLowerCase() === "i") {
+        event.preventDefault();
+        if (focusView === "player") {
+          void focusIgnore();
+        } else {
+          void applyFocusBulkIgnore();
+        }
+        return;
+      }
+      if (key.toLowerCase() === "d") {
+        event.preventDefault();
+        if (focusView === "player") {
+          focusDelete();
+        } else if (focusIds.length) {
+          setConfirmDelete({ open: true, noteIds: focusIds });
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeFocus, focusCount, focusOpen, focusResolve, focusView]);
+  }, [
+    applyFocusBulkArchive,
+    applyFocusBulkIgnore,
+    closeFocus,
+    focusArchive,
+    focusCount,
+    focusDelete,
+    focusIgnore,
+    focusOpen,
+    focusResolve,
+    focusResolveBulk,
+    focusTag,
+    focusView,
+    focusIds,
+  ]);
 
   useEffect(() => {
     if (!hasSelection || focusOpen) return;
@@ -1344,9 +1429,9 @@ export default function ProcessInbox(props: { token: string }) {
     if (!result) return;
     if (focusIds.length) {
       if (!result.failed.length) {
-        closeFocus();
+        animateFocusRemoval(ids, () => closeFocus());
       } else if (result.succeeded.length) {
-        dropFocusIds(result.succeeded);
+        animateFocusRemoval(result.succeeded, () => dropFocusIds(result.succeeded));
       }
     }
   }
@@ -1371,11 +1456,11 @@ export default function ProcessInbox(props: { token: string }) {
           result.succeeded[0] === focusNoteId &&
           focusIds.length > 1;
         if (playerSingle) {
-          advanceFocusAfterRemoval(focusNoteId);
+          animateFocusRemoval([focusNoteId], () => advanceFocusAfterRemoval(focusNoteId));
         } else if (focusNoteId && result.succeeded.includes(focusNoteId)) {
-          closeFocus();
+          animateFocusRemoval([focusNoteId], () => closeFocus());
         } else if (focusIds.length) {
-          dropFocusIds(result.succeeded);
+          animateFocusRemoval(result.succeeded, () => dropFocusIds(result.succeeded));
         }
       }
 
@@ -1554,6 +1639,23 @@ export default function ProcessInbox(props: { token: string }) {
     });
   }
 
+  function animateFocusRemoval(ids: number[], onComplete: () => void) {
+    if (!ids.length) return;
+    setRemovingIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = true;
+      return next;
+    });
+    window.setTimeout(() => {
+      onComplete();
+      setRemovingIds((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+    }, FOCUS_REMOVE_ANIM_MS);
+  }
+
   function advanceFocusAfterRemoval(removedId: number) {
     setFocusIds((prev) => {
       const currentIndex = prev.indexOf(removedId);
@@ -1609,7 +1711,10 @@ export default function ProcessInbox(props: { token: string }) {
   async function focusIgnore() {
     if (!focusItem) return;
     await onIgnore(focusItem, true);
-    advanceFocusAfterRemoval(focusItem.note_id ?? 0);
+    const removedId = focusItem.note_id ?? 0;
+    if (removedId) {
+      animateFocusRemoval([removedId], () => advanceFocusAfterRemoval(removedId));
+    }
   }
 
   function focusResolve() {
@@ -1645,9 +1750,9 @@ export default function ProcessInbox(props: { token: string }) {
     const result = await applyBulkIgnore(focusIds);
     if (!result) return;
     if (!result.failed.length) {
-      closeFocus();
+      animateFocusRemoval(result.succeeded, () => closeFocus());
     } else {
-      dropFocusIds(result.succeeded);
+      animateFocusRemoval(result.succeeded, () => dropFocusIds(result.succeeded));
     }
   }
 
@@ -2077,16 +2182,21 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="focusList" data-testid="focus-list">
                   {focusIds.map((id, index) => {
                     const item = previewItems.find((entry) => entry.note_id === id);
-                    const title = getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
                     const note = noteById.get(id) ?? null;
+                    const rawTitle = note?.text_preview || note?.title || item?.reason || "";
+                    const cleanedTitle = rawTitle ? formatFocusItemTitle(rawTitle) : "";
+                    const title = cleanedTitle || getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
                     const metaSource = getSourceLabel(item ?? null, note);
                     const metaTime = formatShortDate(note?.created_at ?? "");
                     const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
                     const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📝" };
+                    const seedInfo = getSeedInfo(rawTitle);
+                    const isCurrent = id === focusId;
+                    const isRemoving = !!removingIds[id];
                     return (
                       <div
                         key={id}
-                        className="focusListItem"
+                        className={`focusListItem${isCurrent ? " focusListItemActive" : ""}${isRemoving ? " focusListItemRemoving" : ""}`}
                         data-testid="focus-list-row"
                         onClick={() => {
                           setFocusIndex(index);
@@ -2094,7 +2204,18 @@ export default function ProcessInbox(props: { token: string }) {
                           setFocusView("player");
                         }}
                       >
-                        <FileVisual visual={visual} size={28} showThumb={visual.kind === "image"} />
+                        <div className="focusVisualWrap">
+                          <FileVisual visual={visual} size={isCurrent ? 32 : 28} showThumb={visual.kind === "image"} />
+                          {seedInfo ? (
+                            <span
+                              className="seedBadge"
+                              title={`Добавлено системой (seed: ${seedInfo.type})`}
+                              aria-label={`Добавлено системой (seed: ${seedInfo.type})`}
+                            >
+                              {seedInfo.icon}
+                            </span>
+                          ) : null}
+                        </div>
                         <button
                           type="button"
                           className="focusListSelect"
@@ -2114,7 +2235,7 @@ export default function ProcessInbox(props: { token: string }) {
                     data-testid="manual-focus-bulk-resolve"
                     onClick={focusResolveBulk}
                     disabled={actionBusy}
-                    title="Применить"
+                    title="????????? (Enter)"
                     aria-label="Применить"
                     className="focusIconButton"
                   >
@@ -2124,9 +2245,9 @@ export default function ProcessInbox(props: { token: string }) {
                     data-testid="manual-focus-bulk-tag"
                     variant="secondary"
                     onClick={() => setTagModal({ open: true, noteIds: focusIds })}
-                    title="Тег"
+                    title="??? (T)"
                     aria-label="Тег"
-                    className="focusIconButton"
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
                   >
                     🏷️
                   </Button>
@@ -2135,9 +2256,9 @@ export default function ProcessInbox(props: { token: string }) {
                     variant="secondary"
                     onClick={applyFocusBulkArchive}
                     disabled={actionBusy}
-                    title="Архив"
+                    title="????? (A)"
                     aria-label="Архив"
-                    className="focusIconButton"
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
                   >
                     📦
                   </Button>
@@ -2145,7 +2266,7 @@ export default function ProcessInbox(props: { token: string }) {
                     data-testid="manual-focus-bulk-ignore"
                     onClick={applyFocusBulkIgnore}
                     disabled={actionBusy}
-                    title="Игнор"
+                    title="????? (I)"
                     aria-label="Игнор"
                     className="focusIconButton"
                   >
@@ -2156,7 +2277,7 @@ export default function ProcessInbox(props: { token: string }) {
                     variant="secondary"
                     onClick={() => setConfirmDelete({ open: true, noteIds: focusIds })}
                     disabled={actionBusy}
-                    title="Удалить"
+                    title="??????? (D)"
                     aria-label="Удалить"
                     className="focusIconButton"
                   >
@@ -2167,9 +2288,9 @@ export default function ProcessInbox(props: { token: string }) {
                     variant="secondary"
                     onClick={openCreateRule}
                     disabled={!focusCount}
-                    title="Создать правило"
+                    title="??????? ???????"
                     aria-label="Создать правило"
-                    className="focusIconButton"
+                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}`}
                   >
                     ➕
                   </Button>
@@ -2261,9 +2382,9 @@ export default function ProcessInbox(props: { token: string }) {
                     data-testid="manual-focus-resolve"
                     onClick={focusResolve}
                     disabled={!focusId}
-                    title="Применить"
+                    title="????????? (Enter)"
                     aria-label="Применить"
-                    className="focusIconButton"
+                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}`}
                   >
                     ✅
                   </Button>
@@ -2272,9 +2393,9 @@ export default function ProcessInbox(props: { token: string }) {
                     variant="secondary"
                     onClick={focusTag}
                     disabled={!focusId}
-                    title="Тег"
+                    title="??? (T)"
                     aria-label="Тег"
-                    className="focusIconButton"
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
                   >
                     🏷️
                   </Button>
@@ -2283,9 +2404,9 @@ export default function ProcessInbox(props: { token: string }) {
                     variant="secondary"
                     onClick={focusArchive}
                     disabled={!focusId}
-                    title="Архив"
+                    title="????? (A)"
                     aria-label="Архив"
-                    className="focusIconButton"
+                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}`}
                   >
                     📦
                   </Button>
@@ -2294,7 +2415,7 @@ export default function ProcessInbox(props: { token: string }) {
                     variant="secondary"
                     onClick={focusIgnore}
                     disabled={!focusId}
-                    title="Игнор"
+                    title="????? (I)"
                     aria-label="Игнор"
                     className="focusIconButton"
                   >
@@ -2305,7 +2426,7 @@ export default function ProcessInbox(props: { token: string }) {
                     variant="secondary"
                     onClick={focusDelete}
                     disabled={!focusId}
-                    title="Удалить"
+                    title="??????? (D)"
                     aria-label="Удалить"
                     className="focusIconButton"
                   >
@@ -2318,7 +2439,7 @@ export default function ProcessInbox(props: { token: string }) {
                     disabled={!focusId}
                     title="Создать правило"
                     aria-label="Создать правило"
-                    className="focusIconButton"
+                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}`}
                   >
                     ➕
                   </Button>
