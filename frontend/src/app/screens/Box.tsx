@@ -158,6 +158,19 @@ export default function Box(props: { token: string }) {
       .map((x) => x.n);
   }, [items]);
 
+  useEffect(() => {
+    if (!selectMode || !items.length) return;
+    const ids = new Set(items.map((item) => item.id));
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = parseInt(key, 10);
+        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [items, selectMode]);
+
   const right = (
     <div className="row" style={{ gap: 8 }}>
       {bulkAvailable ? (

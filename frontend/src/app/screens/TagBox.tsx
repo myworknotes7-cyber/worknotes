@@ -84,6 +84,19 @@ export default function TagBox(props: { token: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tagName, props.token]);
 
+  useEffect(() => {
+    if (!selectMode || !items.length) return;
+    const ids = new Set(items.map((item) => item.id));
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = parseInt(key, 10);
+        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [items, selectMode]);
+
   async function actDelete(n: Note) {
     setBusy(true);
     try {
