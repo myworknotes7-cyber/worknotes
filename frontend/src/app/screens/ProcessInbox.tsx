@@ -1071,6 +1071,11 @@ export default function ProcessInbox(props: { token: string }) {
     });
   }, [previewItems, selected]);
 
+  useEffect(() => {
+    if (focusOpen) return;
+    if (selectedIds.length) clearSelection();
+  }, [search, showIgnored, sortMode, focusOpen, selectedIds.length]);
+
   const grouped = useMemo(() => {
     const buckets: Record<GroupKey, PreviewItem[]> = {
       no_rule: [],
