@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+ï»¿import { expect, test } from "@playwright/test";
 import { backendUrl } from "./helpers/backend-url";
 import { devSeed } from "./helpers/dev-seed";
 
@@ -45,8 +45,8 @@ test.describe("manual focus ux", () => {
 
     await page.getByTestId(`manual-resolve-${noteId}`).click();
 
-    await expect(page.getByText("Ðó÷íîé ðàçáîð")).toBeVisible();
-    await expect(page.getByText("Âûáåðèòå, ÷òî ñäåëàòü ñ ôàéëîì")).toBeVisible();
+    await expect(page.getByText("Ð ÑƒÑ‡Ð½Ð¾Ð¹ Ñ€Ð°Ð·Ð±Ð¾Ñ€")).toBeVisible();
+    await expect(page.getByText("Ð’Ñ‹Ð±ÐµÑ€Ð¸Ñ‚Ðµ, Ñ‡Ñ‚Ð¾ ÑÐ´ÐµÐ»Ð°Ñ‚ÑŒ Ñ Ñ„Ð°Ð¹Ð»Ð¾Ð¼")).toBeVisible();
 
     await expect(page.getByTestId("manual-focus-resolve")).toBeVisible();
     await expect(page.getByTestId("focus-create-rule")).toBeVisible();
@@ -81,18 +81,55 @@ test.describe("manual focus ux", () => {
 
     await page.getByTestId("action-focus").click();
 
-    await expect(page.getByText("Ìàññîâûé ðàçáîð")).toBeVisible();
-    await expect(page.getByText(/Âûáðàíî: 3 ôàéëîâ/)).toBeVisible();
-    await expect(page.getByText("Äåéñòâèå áóäåò ïðèìåíåíî êî âñåì âûáðàííûì ôàéëàì")).toBeVisible();
+    await expect(page.getByText("ÐœÐ°ÑÑÐ¾Ð²Ñ‹Ð¹ Ñ€Ð°Ð·Ð±Ð¾Ñ€")).toBeVisible();
+    await expect(page.getByText(/Ð’Ñ‹Ð±Ñ€Ð°Ð½Ð¾: 3 Ñ„Ð°Ð¹Ð»Ð¾Ð²/)).toBeVisible();
+    await expect(page.getByText("Ð”ÐµÐ¹ÑÑ‚Ð²Ð¸Ðµ Ð±ÑƒÐ´ÐµÑ‚ Ð¿Ñ€Ð¸Ð¼ÐµÐ½ÐµÐ½Ð¾ ÐºÐ¾ Ð²ÑÐµÐ¼ Ð²Ñ‹Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¼ Ñ„Ð°Ð¹Ð»Ð°Ð¼")).toBeVisible();
     await expect(page.getByTestId("focus-file-name")).toHaveCount(0);
 
     await page.getByTestId("manual-focus-bulk-delete").click();
     await expect(page.getByTestId("manual-confirm-delete")).toBeVisible();
-    await expect(page.getByText("Äåéñòâèå áóäåò ïðèìåíåíî êî âñåì âûáðàííûì ôàéëàì")).toBeVisible();
+    await expect(page.getByText("Ð”ÐµÐ¹ÑÑ‚Ð²Ð¸Ðµ Ð±ÑƒÐ´ÐµÑ‚ Ð¿Ñ€Ð¸Ð¼ÐµÐ½ÐµÐ½Ð¾ ÐºÐ¾ Ð²ÑÐµÐ¼ Ð²Ñ‹Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¼ Ñ„Ð°Ð¹Ð»Ð°Ð¼")).toBeVisible();
 
     await page.getByTestId("manual-confirm-delete-yes").click();
 
     await expect(page.getByTestId("manual-focus")).toHaveCount(0);
-    await expect(page.getByTestId("selection-actionbar")).toHaveCount(0);
+    await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+    await expect(page.getByTestId("selection-hint")).toBeVisible();
+  });
+
+  test("multi focus selection editing switches modes and closes on empty", async ({ page, request }) => {
+    const tokenJson = await fetchToken(request, "manual-focus-edit");
+    const token = tokenJson.access_token as string;
+
+    await page.addInitScript(({ token }) => {
+      localStorage.setItem("worknotes_token", token);
+    }, { token });
+
+    await devSeed(request, token, { reset: true, label: "manual-focus-edit" });
+
+    await page.goto("/#/process");
+
+    const items = page.locator("[data-testid^='manual-item-checkbox-']");
+    await expect(items.first()).toBeVisible();
+
+    for (let i = 0; i < 3; i += 1) {
+      await items.nth(i).check();
+    }
+
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByText("ÐœÐ°ÑÑÐ¾Ð²Ñ‹Ð¹ Ñ€Ð°Ð·Ð±Ð¾Ñ€")).toBeVisible();
+    await expect(page.getByText(/Ð’Ñ‹Ð±Ñ€Ð°Ð½Ð¾: 3 Ñ„Ð°Ð¹Ð»Ð¾Ð²/)).toBeVisible();
+
+    const focusChecks = page.getByTestId("focus-selected-list").locator("input[type='checkbox']");
+    await expect(focusChecks).toHaveCount(3);
+    await focusChecks.nth(0).uncheck();
+    await expect(page.getByText(/Ð’Ñ‹Ð±Ñ€Ð°Ð½Ð¾: 2 Ñ„Ð°Ð¹Ð»Ð¾Ð²/)).toBeVisible();
+
+    await focusChecks.nth(0).uncheck();
+    await expect(page.getByText("Ð ÑƒÑ‡Ð½Ð¾Ð¹ Ñ€Ð°Ð·Ð±Ð¾Ñ€")).toBeVisible();
+    await expect(page.getByText("Ð’Ñ‹Ð±ÐµÑ€Ð¸Ñ‚Ðµ, Ñ‡Ñ‚Ð¾ ÑÐ´ÐµÐ»Ð°Ñ‚ÑŒ Ñ Ñ„Ð°Ð¹Ð»Ð¾Ð¼")).toBeVisible();
+
+    await page.getByTestId("action-clear-selection").click();
+    await expect(page.getByTestId("manual-focus")).toHaveCount(0);
   });
 });

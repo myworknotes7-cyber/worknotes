@@ -181,6 +181,19 @@ function saveRuleSuggestionCounts(counts: Record<string, number>) {
   }
 }
 
+function sanitizeSeedTitle(rawTitle: string): string {
+  const raw = (rawTitle || "").trim();
+  if (!raw) return "";
+  const hasSeed =
+    /\bseed\b/i.test(raw) ||
+    /\[[^\]]*seed[^\]]*\]/i.test(raw) ||
+    /image drop/i.test(raw) ||
+    /backup archive/i.test(raw) ||
+    /voice memo/i.test(raw);
+  if (!hasSeed) return raw;
+  return formatFocusItemTitle(raw);
+}
+
 function getNoteLabel(note: {
   id?: number;
   note_id?: number;
@@ -195,7 +208,7 @@ function getNoteLabel(note: {
   const fileName = note.file_name || note.fileName || "";
   const mime = note.mime || "";
   if (fileName) return mime ? `${fileName} (${mime})` : fileName;
-  return getDisplayTitle(note);
+  return sanitizeSeedTitle(getDisplayTitle(note));
 }
 
 function getFileKindLabel(note: NoteItem | null): string {
@@ -355,7 +368,16 @@ function stripSeedPrefix(rawTitle: string): string {
 }
 
 function formatFocusItemTitle(rawTitle: string): string {
-  let next = stripSeedPrefix(rawTitle);
+  const raw = (rawTitle || "").trim();
+  if (!raw) return "";
+  const hasSeed =
+    /\bseed\b/i.test(raw) ||
+    /\[[^\]]*seed[^\]]*\]/i.test(raw) ||
+    /image drop/i.test(raw) ||
+    /backup archive/i.test(raw) ||
+    /voice memo/i.test(raw);
+  if (!hasSeed) return raw;
+  let next = stripSeedPrefix(raw);
   if (!next) return "";
   const colonIndex = next.lastIndexOf(":");
   if (colonIndex !== -1) {
@@ -2100,74 +2122,89 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </SideSheet>
 
-        {mode === "selection" && !selectionBarHidden ? (
+        {!selectionBarHidden ? (
           <div className="selectionOverlay" data-testid="selection-toolbar">
             <Card className="p-3 selectionCard">
               <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }} data-testid="selection-actionbar">
-                <div data-testid="selection-count">Выбрано: {selectedIds.length}</div>
-                <Button
-                  data-testid="action-selectall"
-                  variant="ghost"
-                  title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                  onClick={allVisibleSelected ? clearSelection : selectAllVisible}
-                  disabled={actionBusy || !filteredItems.length}
-                >
-                  ✓
-                </Button>
-                <Button
-                  data-testid="action-clear-selection"
-                  variant="ghost"
-                  title="Снять выделение"
-                  onClick={clearSelection}
-                  disabled={actionBusy}
-                >
-                  Снять выделение
-                </Button>
-                <Button
-                  data-testid="selection-tag"
-                  variant="ghost"
-                  title="Тег"
-                  onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                  disabled={actionBusy}
-                >
-                  🏷
-                </Button>
-                <Button
-                  data-testid="action-focus"
-                  variant="primary"
-                  title={focusActionLabel}
-                  onClick={() => openFocusIds(selectedIds, undefined, true)}
-                  disabled={actionBusy || !focusEnabled}
-                >
-                  {focusActionLabel}
-                </Button>
-                <Button
-                  data-testid="selection-archive"
-                  variant="ghost"
-                  title="Архив"
-                  onClick={() => openArchiveConfirm(selectedIds)}
-                  disabled={actionBusy}
-                >
-                  📦
-                </Button>
-                <Button
-                  data-testid="selection-ignore"
-                  variant="ghost"
-                  title="Игнор"
-                  onClick={() => void applyBulkIgnore(selectedIds)}
-                  disabled={actionBusy}
-                >
-                  🚫
-                </Button>
-                <Button
-                  data-testid="selection-delete"
-                  variant="ghost"
-                  title="Удалить"
-                  onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                  disabled={actionBusy}
-                >
-                  🗑
-                </Button>
+                {hasSelection ? (
+                  <>
+                    <div data-testid="selection-count">Выбрано: {selectedIds.length}</div>
+                    <Button
+                      data-testid="action-selectall"
+                      variant="ghost"
+                      title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                      onClick={allVisibleSelected ? clearSelection : selectAllVisible}
+                      disabled={actionBusy || !filteredItems.length}
+                      aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                    >
+                      ✓
+                    </Button>
+                    <Button
+                      data-testid="action-clear-selection"
+                      variant="ghost"
+                      title="Снять выделение"
+                      onClick={clearSelection}
+                      disabled={actionBusy}
+                      aria-label="Снять выделение"
+                    >
+                      ✖
+                    </Button>
+                    <Button
+                      data-testid="selection-tag"
+                      variant="ghost"
+                      title="Тег"
+                      onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                      disabled={actionBusy}
+                      aria-label="Тег"
+                    >
+                      🏷
+                    </Button>
+                    <Button
+                      data-testid="action-focus"
+                      variant="primary"
+                      title={focusActionLabel}
+                      onClick={() => openFocusIds(selectedIds, undefined, true)}
+                      disabled={actionBusy || !focusEnabled}
+                      aria-label={focusActionLabel}
+                    >
+                      👁
+                    </Button>
+                    <Button
+                      data-testid="selection-archive"
+                      variant="ghost"
+                      title="Архив"
+                      onClick={() => openArchiveConfirm(selectedIds)}
+                      disabled={actionBusy}
+                      aria-label="Архив"
+                    >
+                      📦
+                    </Button>
+                    <Button
+                      data-testid="selection-ignore"
+                      variant="ghost"
+                      title="Игнор"
+                      onClick={() => void applyBulkIgnore(selectedIds)}
+                      disabled={actionBusy}
+                      aria-label="Игнор"
+                    >
+                      🚫
+                    </Button>
+                    <Button
+                      data-testid="selection-delete"
+                      variant="ghost"
+                      title="Удалить"
+                      onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+                      disabled={actionBusy}
+                      aria-label="Удалить"
+                    >
+                      🗑
+                    </Button>
+                  </>
+                ) : (
+                  <div className="small muted" data-testid="selection-hint">
+                    Выберите файлы для действий
+                  </div>
+                )}
               </div>
             </Card>
           </div>
@@ -2504,7 +2541,7 @@ export default function ProcessInbox(props: { token: string }) {
                 disabled={focusActionBusy}
                 variant="primary"
               >
-                📁 Отправить в одну папку
+                ✅ Отправить в библиотеку ({focusCount})
               </Button>
               <Button
                 data-testid="focus-create-rule"

@@ -49,5 +49,6 @@ test("manual selection select-all and clear", async ({ page, request }) => {
   await expect(selectedCount).toBeVisible();
 
   await page.getByTestId("action-selectall").click();
-  await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+  await expect(page.getByTestId("selection-hint")).toBeVisible();
 });

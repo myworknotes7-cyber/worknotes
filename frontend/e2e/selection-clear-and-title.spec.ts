@@ -45,7 +45,7 @@ test.describe("selection clear + display title", () => {
     await expect(page.getByTestId("action-clear-selection")).toBeVisible();
 
     await page.getByTestId("action-clear-selection").click();
-    await expect(page.getByTestId("selection-actionbar")).toHaveCount(0);
+    await expect(page.getByTestId("selection-hint")).toBeVisible();
   });
 
   test("focus multi view strips [seed] markers", async ({ page, request }) => {
@@ -61,6 +61,11 @@ test.describe("selection clear + display title", () => {
     await page.goto("/#/process");
     await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
+    const firstLabel = page.locator("[data-testid^='inbox-label-']").first();
+    await expect(firstLabel).toBeVisible();
+    await expect(firstLabel).not.toContainText("[seed]");
+    await expect(firstLabel).not.toContainText(/\\bseed\\b/i);
+
     const checks = page.locator("[data-testid^='manual-item-checkbox-']");
     for (let i = 0; i < 6; i += 1) {
       await checks.nth(i).check();
@@ -70,5 +75,6 @@ test.describe("selection clear + display title", () => {
     await expect(page.getByText("Массовый разбор")).toBeVisible();
 
     await expect(page.locator("text=/\\[seed\\]/i")).toHaveCount(0);
+    await expect(page.locator("text=/\\bseed\\b/i")).toHaveCount(0);
   });
 });

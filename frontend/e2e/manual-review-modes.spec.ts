@@ -38,8 +38,9 @@ test.describe("manual review modes", () => {
     await page.goto("/#/process");
     await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
-    await expect(page.getByTestId("selection-actionbar")).toHaveCount(0);
-    await expect(page.getByText(/Выбрано:/)).toHaveCount(0);
+    await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+    await expect(page.getByTestId("selection-hint")).toBeVisible();
+    await expect(page.getByTestId("action-focus")).toHaveCount(0);
   });
 
   test("selection action bar appears and focus stays enabled on multi-select", async ({ page, request }) => {
@@ -111,10 +112,10 @@ test.describe("manual review modes", () => {
 
     await page.getByTestId(`manual-item-checkbox-${firstId}`).check();
     await page.getByTestId("action-selectall").click();
-    await expect(page.getByTestId("selection-actionbar")).toBeVisible();
+    await expect(page.getByTestId("selection-count")).toBeVisible();
 
     await page.getByTestId("action-selectall").click();
-    await expect(page.getByTestId("selection-actionbar")).toHaveCount(0);
+    await expect(page.getByTestId("selection-hint")).toBeVisible();
   });
 
   test("focus switches between single and multi modes", async ({ page, request }) => {

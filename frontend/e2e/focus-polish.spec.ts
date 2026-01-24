@@ -57,7 +57,7 @@ test.describe("focus modal polish", () => {
     await expect(focusModal.getByText("Выбрано: 6 файлов")).toBeVisible();
     await expect(focusModal.getByText("Действие будет применено ко всем выбранным файлам")).toBeVisible();
 
-    await expect(focusModal.getByRole("button", { name: /Отправить в одну папку/ })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: /Отправить в библиотеку/ })).toBeVisible();
     await expect(focusModal.getByRole("button", { name: /Создать правило для всех/ })).toBeVisible();
     await expect(focusModal.getByRole("button", { name: /Присвоить тег/ })).toBeVisible();
     await expect(focusModal.getByRole("button", { name: /Игнорировать/ })).toBeVisible();
