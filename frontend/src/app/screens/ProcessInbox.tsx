@@ -1053,28 +1053,9 @@ export default function ProcessInbox(props: { token: string }) {
     [previewItems, showIgnored]
   );
   const filteredItems = useMemo(() => manualItems.filter((item) => matchQuery(item, search)), [manualItems, search]);
+  const filterKey = `${search}|${showIgnored}|${sortMode}`;
+  const prevFilterKey = useRef(filterKey);
 
-  useEffect(() => {
-    if (!Object.keys(selected).length) return;
-    const ids = new Set(
-      previewItems
-        .map((item) => item.note_id)
-        .filter((id): id is number => typeof id === "number")
-    );
-    setSelected((prev) => {
-      const next: Record<number, true> = {};
-      for (const key of Object.keys(prev)) {
-        const id = parseInt(key, 10);
-        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
-      }
-      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
-    });
-  }, [previewItems, selected]);
-
-  useEffect(() => {
-    if (focusOpen) return;
-    if (selectedIds.length) clearSelection();
-  }, [search, showIgnored, sortMode, focusOpen, selectedIds.length]);
 
   const grouped = useMemo(() => {
     const buckets: Record<GroupKey, PreviewItem[]> = {
@@ -1104,6 +1085,30 @@ export default function ProcessInbox(props: { token: string }) {
   const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
   const rowHeight = mode === "queue" ? 150 : 56;
 
+  useEffect(() => {
+    if (!Object.keys(selected).length) return;
+    const ids = new Set(
+      previewItems
+        .map((item) => item.note_id)
+        .filter((id): id is number => typeof id === "number")
+    );
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = parseInt(key, 10);
+        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [previewItems, selected]);
+
+  useEffect(() => {
+    if (focusOpen) return;
+    if (prevFilterKey.current !== filterKey && selectedIds.length) {
+      clearSelection();
+    }
+    prevFilterKey.current = filterKey;
+  }, [filterKey, focusOpen, selectedIds.length]);
   const viewportStart = Math.max(0, scrollTop - listOffsetTop);
   const viewportEnd = viewportStart + (viewportHeight || 800);
 
