@@ -52,11 +52,15 @@ export default function SideSheet(props: SideSheetProps) {
   const effectiveVariant: SideSheetVariant = variant ?? (isMobile ? "bottom" : "right");
 
   const panelClass = useMemo(() => {
-    return effectiveVariant === "bottom" ? "sideSheetPanel sideSheetBottom" : "sideSheetPanel sideSheetRight";
+    return effectiveVariant === "bottom"
+      ? "h-[90vh] w-full rounded-t-[18px] rounded-b-none border-t border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)] animate-[sideSheetInBottom_200ms_ease] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] flex flex-col"
+      : "h-full w-[360px] max-w-full rounded-l-[18px] border-l border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)] animate-[sideSheetInRight_200ms_ease] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] flex flex-col";
   }, [effectiveVariant]);
 
   const overlayClass = useMemo(() => {
-    return effectiveVariant === "bottom" ? "sideSheetOverlay sideSheetOverlayBottom" : "sideSheetOverlay";
+    return effectiveVariant === "bottom"
+      ? "fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px] animate-[sideSheetFade_160ms_ease]"
+      : "fixed inset-0 z-[60] flex items-stretch justify-end bg-black/25 backdrop-blur-[10px] animate-[sideSheetFade_160ms_ease]";
   }, [effectiveVariant]);
 
   function handleTouchStart(event: React.TouchEvent) {
@@ -92,11 +96,11 @@ export default function SideSheet(props: SideSheetProps) {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
       >
-        <div className="sideSheetHeader">
-          <div className="sideSheetTitle">{header ?? title}</div>
+        <div className="mb-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[15px] font-bold">{header ?? title}</div>
           <button
             type="button"
-            className="sideSheetClose"
+            className="h-8 w-8 rounded-full text-[16px] text-[var(--text)] hover:bg-[var(--surface2)]"
             onClick={onClose}
             aria-label={closeLabel ?? "Закрыть"}
             data-testid={closeTestId}
@@ -104,7 +108,7 @@ export default function SideSheet(props: SideSheetProps) {
             X
           </button>
         </div>
-        <div className="sideSheetBody">{children}</div>
+        <div className="flex-1 overflow-auto pr-0.5">{children}</div>
       </div>
     </div>
   );

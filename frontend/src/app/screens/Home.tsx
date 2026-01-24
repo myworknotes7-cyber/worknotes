@@ -249,34 +249,38 @@ export default function Home(props: { token: string }) {
           </div>
 
           {/* Domain rules */}
-          {domainRules.length ? (
-            <div className="wn-surface p-4 md:p-5">
-              <div className="flex items-center justify-between gap-4">
-                <div className="wn-title">Доменные правила</div>
-                <button
-                  className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
-                  aria-label="Настройки доменных правил"
-                  onClick={() => nav("/settings#domains")}
-                >
-                  ⚙
-                </button>
-              </div>
-
-              <div className="mt-3 flex flex-col gap-1">
-                {visibleDomains.map((d) => (
-                  <div key={d.id} className="wn-row cursor-default px-3 py-2 text-left hover:bg-transparent">
-                    <div className="flex flex-col">
-                      <span className="font-semibold">{d.domain}</span>
-                      <span className="wn-muted">→ {d.tag_name}</span>
-                    </div>
-                    <span className="wn-chip">({d.count})</span>
-                  </div>
-                ))}
-              </div>
-
-              {hiddenCount > 0 ? <div className="mt-3 text-xs text-white/50">+ ещё {hiddenCount}</div> : null}
+          <div className="wn-surface p-4 md:p-5">
+            <div className="flex items-center justify-between gap-4">
+              <div className="wn-title">Доменные правила</div>
+              <button
+                className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
+                aria-label="Настройки доменных правил"
+                onClick={() => nav("/settings#domains")}
+              >
+                ⚙
+              </button>
             </div>
-          ) : null}
+
+            {domainRules.length ? (
+              <>
+                <div className="mt-3 flex flex-col gap-1">
+                  {visibleDomains.map((d) => (
+                    <div key={d.id} className="wn-row cursor-default px-3 py-2 text-left hover:bg-transparent">
+                      <div className="flex flex-col">
+                        <span className="font-semibold">{d.domain}</span>
+                        <span className="wn-muted">→ {d.tag_name}</span>
+                      </div>
+                      <span className="wn-chip">({d.count})</span>
+                    </div>
+                  ))}
+                </div>
+
+                {hiddenCount > 0 ? <div className="mt-3 text-xs text-white/50">+ ещё {hiddenCount}</div> : null}
+              </>
+            ) : (
+              <div className="mt-4 text-sm text-white/50">Пока нет доменных правил.</div>
+            )}
+          </div>
         </div>
 
         {/* Timeline */}

@@ -73,8 +73,16 @@ export default function TagPickerSheet(props: {
   const createName = q.trim() ? (q.trim().startsWith("#") ? q.trim() : `#${q.trim()}`) : "";
 
   return (
-    <div className="sheetBackdrop" onClick={props.onClose} role="dialog" aria-modal="true">
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px]"
+      onClick={props.onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontWeight: 800 }}>Тег</div>
           <Button

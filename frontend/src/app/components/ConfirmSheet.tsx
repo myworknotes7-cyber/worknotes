@@ -16,8 +16,17 @@ export default function ConfirmSheet(props: {
   const confirmTestId = props.testId ? `${props.testId}-confirm` : undefined;
 
   return (
-    <div className="sheetBackdrop" onClick={props.onCancel} role="dialog" aria-modal="true" {...rootTestId}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px]"
+      onClick={props.onCancel}
+      role="dialog"
+      aria-modal="true"
+      {...rootTestId}
+    >
+      <div
+        className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={{ fontWeight: 800, marginBottom: 8 }}>{props.title}</div>
         {props.description ? (
           <div className="small" style={{ marginBottom: 12 }}>

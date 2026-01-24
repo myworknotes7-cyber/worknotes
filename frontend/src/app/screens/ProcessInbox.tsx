@@ -411,7 +411,7 @@ function FileVisual(props: {
   if (showThumb && visual.kind === "image" && visual.thumbUrl) {
     return (
       <div className="fileThumb" data-testid={thumbTestId} style={style}>
-        <img src={visual.thumbUrl} alt="" />
+        <img src={visual.thumbUrl} alt="" className="h-full w-full object-cover" />
       </div>
     );
   }

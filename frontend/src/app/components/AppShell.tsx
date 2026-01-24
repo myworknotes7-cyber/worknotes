@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from "react";
+﻿import React, { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "../../ui/primitives";
@@ -63,30 +63,32 @@ export default function AppShell(props: Props) {
   }, [props.back, goBack]);
 
   return (
-    <div className="safe">
-      <div className="topbar topbar3">
-        <div className="topbarLeft">
-          {props.back ? (
-            <Button
-              variant="ghost"
-              onClick={goBack}
-              aria-label="Назад"
-              title="Назад"
-              className="h-9 w-10 justify-center px-0"
-              // Make icon buttons visually lighter even if base .btn has border/shadow.
-              style={{ border: "none", boxShadow: "none" }}
-            >
-              ←
-            </Button>
-          ) : null}
+    <div className="app-shell">
+      <div className="mx-auto max-w-[560px] px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))]">
+        <div className="mb-3 grid grid-cols-[auto_1fr_auto] items-center gap-2.5">
+          <div className="flex items-center gap-2.5">
+            {props.back ? (
+              <Button
+                variant="ghost"
+                onClick={goBack}
+                aria-label="Назад"
+                title="Назад"
+                className="h-9 w-10 justify-center px-0"
+                // Make icon buttons visually lighter even if base .btn has border/shadow.
+                style={{ border: "none", boxShadow: "none" }}
+              >
+                ←
+              </Button>
+            ) : null}
+          </div>
+
+          <h1 className="m-0 truncate text-center text-xl font-bold">{props.title}</h1>
+
+          <div className="flex items-center justify-end gap-2.5">{props.right}</div>
         </div>
 
-        <h1 className="h1 topbarTitle">{props.title}</h1>
-
-        <div className="topbarRight">{props.right}</div>
+        {props.children}
       </div>
-
-      {props.children}
     </div>
   );
 }
