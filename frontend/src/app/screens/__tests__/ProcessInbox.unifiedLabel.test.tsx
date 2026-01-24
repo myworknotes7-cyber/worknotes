@@ -82,7 +82,7 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("label matches across inbox, focus list, and focus subtitle", async () => {
+test("label matches across inbox and single focus display", async () => {
   mockPreview([401, 402, 403, 404, 405, 406]);
   renderProcess();
 
@@ -90,15 +90,7 @@ test("label matches across inbox, focus list, and focus subtitle", async () => {
   const label = await screen.findByTestId("inbox-label-401");
   expect(label).toHaveTextContent("Unified preview text");
 
-  for (const id of [401, 402, 403, 404, 405, 406]) {
-    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
-  }
-
-  await user.click(screen.getByTestId("manual-item-401"));
-  expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-list-label-401")).toHaveTextContent("Unified preview text");
-
-  await user.click(screen.getByTestId("manual-focus-list-item-401"));
-  expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-subtitle")).toHaveTextContent("Unified preview text");
+  await user.click(screen.getByTestId("manual-resolve-401"));
+  expect(await screen.findByText("Ручной разбор")).toBeInTheDocument();
+  expect(screen.getByTestId("focus-file-name")).toHaveTextContent("Unified preview text");
 });

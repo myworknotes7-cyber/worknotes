@@ -24,8 +24,8 @@ async function fetchToken(request, label: string) {
   return JSON.parse(body) as { access_token: string };
 }
 
-test.describe("focus list polish", () => {
-  test("no checkboxes, no legacy label, no seed markers", async ({ page, request }) => {
+test.describe("focus multi polish", () => {
+  test("no seed markers and no file-specific preview in multi focus", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "focus-list-polish");
     const token = tokenJson.access_token as string;
 
@@ -44,13 +44,8 @@ test.describe("focus list polish", () => {
     }
 
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("focus-list")).toBeVisible();
-
-    await expect(page.getByTestId("focus-list")).toContainText(/элементов/i);
-    await expect(page.getByTestId("focus-list")).not.toContainText("Выбрано");
-
-    const row = page.getByTestId("focus-list-row").first();
-    await expect(row.getByRole("checkbox")).toHaveCount(0);
+    await expect(page.getByText("Массовый разбор")).toBeVisible();
+    await expect(page.getByTestId("focus-file-name")).toHaveCount(0);
 
     await expect(page.locator("text=/\\[seed\\]/i")).toHaveCount(0);
   });

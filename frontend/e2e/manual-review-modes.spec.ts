@@ -117,7 +117,7 @@ test.describe("manual review modes", () => {
     await expect(page.getByTestId("selection-actionbar")).toHaveCount(0);
   });
 
-  test("focus layout threshold: 5 => player, 6 => list", async ({ page, request }) => {
+  test("focus switches between single and multi modes", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "manual-review-focus");
     const token = tokenJson.access_token as string;
 
@@ -132,20 +132,13 @@ test.describe("manual review modes", () => {
     await page.goto("/#/process");
     await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
-    for (const id of ids.slice(0, 5)) {
-      await page.getByTestId(`manual-item-checkbox-${id}`).check();
-    }
-    await page.getByTestId(`manual-item-${ids[0]}`).click();
-    await expect(page.getByTestId("focus-player")).toBeVisible();
+    await page.getByTestId(`manual-item-checkbox-${ids[0]}`).check();
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByText("Ручной разбор")).toBeVisible();
     await page.getByTestId("manual-focus-close").click();
 
-    await page.getByTestId("action-selectall").click();
-    await page.getByTestId("action-selectall").click();
-
-    for (const id of ids.slice(0, 6)) {
-      await page.getByTestId(`manual-item-checkbox-${id}`).check();
-    }
-    await page.getByTestId(`manual-item-${ids[0]}`).click();
-    await expect(page.getByTestId("focus-list")).toBeVisible();
+    await page.getByTestId(`manual-item-checkbox-${ids[1]}`).check();
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByText("Массовый разбор")).toBeVisible();
   });
 });

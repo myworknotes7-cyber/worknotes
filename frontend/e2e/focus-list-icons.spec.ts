@@ -24,8 +24,8 @@ async function fetchToken(request, label: string) {
   return JSON.parse(body) as { access_token: string };
 }
 
-test.describe("focus list visuals", () => {
-  test("focus list rows render icons", async ({ page, request }) => {
+test.describe("focus multi summary", () => {
+  test("focus renders aggregated types and sources", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "focus-list-icons");
     const token = tokenJson.access_token as string;
 
@@ -44,11 +44,8 @@ test.describe("focus list visuals", () => {
     }
 
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("focus-list")).toBeVisible();
-
-    const firstRow = page.getByTestId("focus-list-row").first();
-    await expect(
-      firstRow.getByTestId("file-icon").or(firstRow.getByTestId("file-thumb"))
-    ).toBeVisible();
+    await expect(page.getByText("Массовый разбор")).toBeVisible();
+    await expect(page.getByText(/Типы:/)).toBeVisible();
+    await expect(page.getByText(/Источники:/)).toBeVisible();
   });
 });

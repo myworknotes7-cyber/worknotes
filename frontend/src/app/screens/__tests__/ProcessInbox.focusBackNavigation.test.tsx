@@ -79,7 +79,7 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("focus player back returns to list without clearing selection", async () => {
+test("multi focus does not render file-specific details", async () => {
   mockPreview([10, 11, 12, 13, 14, 15]);
   renderProcess();
 
@@ -89,13 +89,6 @@ test("focus player back returns to list without clearing selection", async () =>
   }
 
   await user.click(screen.getByTestId("manual-item-10"));
-  expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
-
-  await user.click(screen.getByTestId("manual-focus-list-item-12"));
-  expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-back")).toBeInTheDocument();
-
-  await user.click(screen.getByTestId("focus-back"));
-  expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
-  expect(screen.getByTestId("manual-focus-list-count")).toHaveTextContent("6 элементов");
+  expect(await screen.findByText("Массовый разбор")).toBeInTheDocument();
+  expect(screen.queryByTestId("focus-file-name")).not.toBeInTheDocument();
 });

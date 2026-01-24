@@ -62,10 +62,10 @@ test.describe("manual review cards & density", () => {
 
     await expect(page.getByTestId("selection-actionbar")).toBeVisible();
     await expect(page.getByTestId("file-row").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Разобрать" })).toHaveCount(0);
+    await expect(page.getByTestId("action-focus")).toBeVisible();
   });
 
-  test("focus threshold: 5 => player, 6 => list", async ({ page, request }) => {
+  test("focus switches between single and multi modes", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "manual-cards-focus");
     const token = tokenJson.access_token as string;
 
@@ -79,21 +79,14 @@ test.describe("manual review cards & density", () => {
     await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
     const cards = page.getByTestId("file-card");
-    for (let i = 0; i < 5; i += 1) {
-      await cards.nth(i).getByRole("checkbox").check();
-    }
+    await cards.first().getByRole("checkbox").check();
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("focus-player")).toBeVisible();
+    await expect(page.getByText("Ручной разбор")).toBeVisible();
     await page.getByTestId("manual-focus-close").click();
 
-    await page.getByTestId("action-selectall").click();
-    await page.getByTestId("action-selectall").click();
-
-    for (let i = 0; i < 6; i += 1) {
-      await cards.nth(i).getByRole("checkbox").check();
-    }
+    await cards.nth(1).getByRole("checkbox").check();
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("focus-list")).toBeVisible();
+    await expect(page.getByText("Массовый разбор")).toBeVisible();
   });
 
   test("image preview only in queue mode", async ({ page, request }) => {

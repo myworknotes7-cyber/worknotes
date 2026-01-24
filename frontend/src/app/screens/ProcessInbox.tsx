@@ -211,6 +211,20 @@ function getFileKindLabel(note: NoteItem | null): string {
   return "";
 }
 
+function getFocusTypeLabel(note: NoteItem | null, item: PreviewItem | null): string {
+  const type = (note?.type ?? "").toLowerCase();
+  if (type === "photo") return "Image";
+  if (type === "audio" || type === "voice") return "Audio";
+  if (type === "video") return "Video";
+  if (type === "document") return "Document";
+  const ext =
+    extractExtension(note?.file_name) ||
+    extractExtension(note?.url) ||
+    extractExtension(item?.detected_urls?.[0]);
+  if (ext) return ext.replace(".", "").toUpperCase();
+  return "Файл";
+}
+
 function normalizeTagLabel(tag: string): string {
   const trimmed = (tag || "").trim();
   if (!trimmed) return "";
@@ -332,11 +346,17 @@ function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
   return { kind: "unknown", icon: "❔" };
 }
 
-function formatFocusItemTitle(rawTitle: string): string {
+function stripSeedPrefix(rawTitle: string): string {
   let next = (rawTitle || "").trim();
   if (!next) return "";
   next = next.replace(/^\s*\[[^\]]*seed[^\]]*\]\s*/i, "");
   next = next.replace(/^\s*seed\b[\s:.-]*/i, "");
+  return next.trim();
+}
+
+function formatFocusItemTitle(rawTitle: string): string {
+  let next = stripSeedPrefix(rawTitle);
+  if (!next) return "";
   const colonIndex = next.lastIndexOf(":");
   if (colonIndex !== -1) {
     const after = next.slice(colonIndex + 1).trim();
@@ -430,7 +450,6 @@ export default function ProcessInbox(props: { token: string }) {
 
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
-  const [focusView, setFocusView] = useState<"player" | "list">("player");
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
   const [focusBusy, setFocusBusy] = useState(false);
   const [focusPendingAction, setFocusPendingAction] = useState<{ type: string; ids: number[] } | null>(null);
@@ -439,10 +458,9 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
-  const [focusReturnView, setFocusReturnView] = useState<"list" | null>(null);
-
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [confirmArchive, setConfirmArchive] = useState<ConfirmState>({ open: false, noteIds: [] });
+  const [confirmIgnore, setConfirmIgnore] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
   const [tagValue, setTagValue] = useState("");
 
@@ -963,7 +981,6 @@ export default function ProcessInbox(props: { token: string }) {
           const nextIndex = Math.min(resume.index, nextIds.length - 1);
           setFocusIds(nextIds);
           setFocusIndex(nextIndex);
-          setFocusView(nextIds.length > 5 ? "list" : "player");
         }
         setResumeFocus(null);
       }
@@ -992,15 +1009,15 @@ export default function ProcessInbox(props: { token: string }) {
         return prev.map((entry) => (entry.note_id === noteId ? { ...entry, ignored } : entry));
       });
       await loadPreview();
-      const message = ignored ? "????? ????????" : "????? ????";
+      const message = ignored ? "Игнор включен" : "Игнор снят";
       showToast(message, async () => {
         await ignoreAutoSort(props.token, { note_id: noteId, ignored: !ignored });
         await loadPreview();
-        showToast("????? ????????.");
+        showToast("Игнор отменен.");
       });
       return true;
     } catch (e: any) {
-      showToast(formatErrorMessage(e, "?? ??????? ????????? ?????"));
+      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
       return false;
     } finally {
       setIgnoreBusyId(null);
@@ -1039,7 +1056,7 @@ export default function ProcessInbox(props: { token: string }) {
   const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
   const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
   const focusEnabled = selectedIds.length >= 1;
-  const focusLayout = selectedIds.length <= 5 ? "player" : "list";
+  const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
   const rowHeight = mode === "queue" ? 150 : 56;
 
   const viewportStart = Math.max(0, scrollTop - listOffsetTop);
@@ -1161,66 +1178,56 @@ export default function ProcessInbox(props: { token: string }) {
       if (focusActionBusy) return;
       if (key === "Enter") {
         event.preventDefault();
-        if (focusView === "player") {
-          triggerFocusPress("resolve");
-          focusResolve();
-        } else {
+        if (focusMulti) {
           triggerFocusPress("bulk-resolve");
           focusResolveBulk();
+        } else {
+          triggerFocusPress("resolve");
+          focusResolve();
         }
-        return;
-      }
-      if (key === "ArrowLeft" && focusView === "player") {
-        event.preventDefault();
-        setFocusIndex((prev) => Math.max(0, prev - 1));
-        return;
-      }
-      if (key === "ArrowRight" && focusView === "player") {
-        event.preventDefault();
-        setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1));
         return;
       }
       if (key.toLowerCase() === "a") {
         event.preventDefault();
-        if (focusView === "player") {
-          triggerFocusPress("archive");
-          focusArchive();
-        } else {
+        if (focusMulti) {
           triggerFocusPress("bulk-archive");
           applyFocusBulkArchive();
+        } else {
+          triggerFocusPress("archive");
+          focusArchive();
         }
         return;
       }
       if (key.toLowerCase() === "t") {
         event.preventDefault();
-        if (focusView === "player") {
-          triggerFocusPress("tag");
-          focusTag();
-        } else if (focusIds.length) {
+        if (focusMulti) {
           triggerFocusPress("bulk-tag");
           setTagModal({ open: true, noteIds: focusIds });
+        } else {
+          triggerFocusPress("tag");
+          focusTag();
         }
         return;
       }
       if (key.toLowerCase() === "i") {
         event.preventDefault();
-        if (focusView === "player") {
+        if (focusMulti) {
+          triggerFocusPress("bulk-ignore");
+          setConfirmIgnore({ open: true, noteIds: focusIds });
+        } else {
           triggerFocusPress("ignore");
           void focusIgnore();
-        } else {
-          triggerFocusPress("bulk-ignore");
-          void applyFocusBulkIgnore();
         }
         return;
       }
       if (key.toLowerCase() === "d") {
         event.preventDefault();
-        if (focusView === "player") {
-          triggerFocusPress("delete");
-          focusDelete();
-        } else if (focusIds.length) {
+        if (focusMulti) {
           triggerFocusPress("bulk-delete");
           setConfirmDelete({ open: true, noteIds: focusIds });
+        } else {
+          triggerFocusPress("delete");
+          focusDelete();
         }
       }
     };
@@ -1239,8 +1246,8 @@ export default function ProcessInbox(props: { token: string }) {
     focusResolve,
     focusResolveBulk,
     focusTag,
-    focusView,
     focusIds,
+    focusMulti,
   ]);
 
   useEffect(() => {
@@ -1338,25 +1345,46 @@ export default function ProcessInbox(props: { token: string }) {
       setObservedBusy(false);
     }
   }
-  const focusTitle = useMemo(() => {
-    if (!focusId) return "";
-    const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : { id: focusId });
-    return getNoteLabel(note);
-  }, [focusId, focusItem, focusNote, noteById]);
-  const focusDiagnostics = useMemo(() => {
-    if (!focusItem) return null;
-    const confidenceValue = typeof focusItem.confidence === "number" ? focusItem.confidence.toFixed(2) : null;
-    const conflictReason = focusItem.conflict_reason;
-    const explanations = focusItem.explanations ?? [];
-    if (!confidenceValue && !conflictReason && !explanations.length) return null;
-    return { confidenceValue, conflictReason, explanations };
-  }, [focusItem]);
   const focusVisual = useMemo(() => {
     if (!focusId) return null;
     const note = focusNote || noteById.get(focusId) || null;
     return focusItem ? getNoteVisual(focusItem, note) : { kind: "text", icon: "📝" };
   }, [focusId, focusItem, focusNote, noteById]);
-  const showFocusBack = focusIds.length > 1 && focusView === "player" && focusReturnView === "list";
+
+  const focusDisplayNote = focusSingle ? focusNote || noteById.get(focusId) || null : null;
+  const focusDisplayItem = focusSingle ? focusItem : null;
+  const focusRawTitle = focusSingle
+    ? focusDisplayNote?.text_preview || focusDisplayNote?.title || focusItem?.reason || ""
+    : "";
+  const focusDisplayTitle = focusSingle
+    ? focusDisplayNote?.file_name ||
+      formatFocusItemTitle(focusRawTitle) ||
+      getNoteLabel({ ...(focusItem ?? {}), ...(focusDisplayNote ?? {}), id: focusId })
+    : "";
+  const focusDisplayType = focusSingle ? getFocusTypeLabel(focusDisplayNote, focusDisplayItem) : "";
+  const focusDisplaySource = focusSingle ? getSourceLabel(focusDisplayItem, focusDisplayNote) : "";
+  const focusDisplayPreview = focusSingle ? stripSeedPrefix(focusDisplayNote?.text_preview || "") : "";
+
+  const focusAggregate = useMemo(() => {
+    if (!focusMulti) return { types: [] as Array<{ label: string; count: number }>, sources: [] as Array<{ label: string; count: number }> };
+    const typeCounts = new Map<string, number>();
+    const sourceCounts = new Map<string, number>();
+    for (const id of focusIds) {
+      const item = previewItems.find((entry) => entry.note_id === id) ?? null;
+      const note = noteById.get(id) ?? null;
+      const typeLabel = getFocusTypeLabel(note, item);
+      const sourceLabel = getSourceLabel(item, note);
+      typeCounts.set(typeLabel, (typeCounts.get(typeLabel) ?? 0) + 1);
+      sourceCounts.set(sourceLabel, (sourceCounts.get(sourceLabel) ?? 0) + 1);
+    }
+    const types = Array.from(typeCounts.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+    const sources = Array.from(sourceCounts.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+    return { types, sources };
+  }, [focusIds, focusMulti, noteById, previewItems]);
 
   function setSelectedFor(noteId: number, checked: boolean) {
     setSelected((prev) => {
@@ -1425,7 +1453,7 @@ export default function ProcessInbox(props: { token: string }) {
         setSelectionBarHidden(false);
         if (focusIds.length) {
           triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("?? ???????, ?????????? ??? ???.");
+          showToast("Не удалось, попробуйте ещё раз.");
         }
       } else {
         setBulkReport(null);
@@ -1479,7 +1507,7 @@ export default function ProcessInbox(props: { token: string }) {
         setSelectionBarHidden(false);
         if (focusIds.length) {
           triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("?? ???????, ?????????? ??? ???.");
+          showToast("Не удалось, попробуйте ещё раз.");
         }
       } else {
         setBulkReport(null);
@@ -1523,16 +1551,30 @@ export default function ProcessInbox(props: { token: string }) {
       showToast("Не удалось, попробуйте ещё раз.");
     }
     if (focusIds.length) {
-      if (!result.failed.length) {
-        animateFocusRemoval(ids, () => closeFocus());
-      } else if (result.succeeded.length) {
-        animateFocusRemoval(result.succeeded, () => dropFocusIds(result.succeeded));
-      }
+      clearSelection();
+      closeFocus();
     }
+  }
+
+  async function confirmIgnoreApply() {
+    if (!confirmIgnore.noteIds.length) return;
+    const ids = [...confirmIgnore.noteIds];
+    setConfirmIgnore({ open: false, noteIds: [] });
+    setPendingFocusAction("bulk-ignore", ids);
+    const result = await applyBulkIgnore(ids);
+    clearPendingFocusAction();
+    if (!result) return;
+    if (result.failed.length) {
+      triggerFocusShake(result.failed.map((entry) => entry.id));
+      showToast("Не удалось, попробуйте ещё раз.");
+    }
+    clearSelection();
+    closeFocus();
   }
 
   async function applyBulkDelete(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
+    const inFocus = focusIds.length > 0;
     const focusActionType = focusIds.length > 1 ? "bulk-delete" : "delete";
     setPendingFocusAction(focusActionType, noteIds);
     setActionBusy(true);
@@ -1544,39 +1586,29 @@ export default function ProcessInbox(props: { token: string }) {
         "Не удалось удалить"
       );
       setConfirmDelete({ open: false, noteIds: [] });
-      const focusNoteId = focusId;
-      if (result.succeeded.length) {
-        const playerSingle =
-          focusView === "player" &&
-          focusNoteId &&
-          result.succeeded.length === 1 &&
-          result.succeeded[0] === focusNoteId &&
-          focusIds.length > 1;
-        if (playerSingle) {
-          animateFocusRemoval([focusNoteId], () => advanceFocusAfterRemoval(focusNoteId));
-        } else if (focusNoteId && result.succeeded.includes(focusNoteId)) {
-          animateFocusRemoval([focusNoteId], () => closeFocus());
-        } else if (focusIds.length) {
-          animateFocusRemoval(result.succeeded, () => dropFocusIds(result.succeeded));
-        }
-      }
 
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при удалении", failed: result.failed });
-        setSelected(
-          result.failed.reduce<Record<number, true>>((acc, entry) => {
-            acc[entry.id] = true;
-            return acc;
-          }, {})
-        );
-        setSelectionBarHidden(false);
+        if (!inFocus) {
+          setSelected(
+            result.failed.reduce<Record<number, true>>((acc, entry) => {
+              acc[entry.id] = true;
+              return acc;
+            }, {})
+          );
+          setSelectionBarHidden(false);
+        }
         if (focusIds.length) {
           triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("?? ???????, ?????????? ??? ???.");
+          showToast("Не удалось, попробуйте ещё раз.");
         }
       } else {
         setBulkReport(null);
         clearSelection();
+      }
+      if (inFocus) {
+        clearSelection();
+        closeFocus();
       }
       await loadPreview();
       if (result.succeeded.length) {
@@ -1603,6 +1635,7 @@ export default function ProcessInbox(props: { token: string }) {
   async function applyBulkTag(noteIds: number[]) {
     const normalized = normalizeTagName(tagValue);
     if (!props.token || actionBusy || !noteIds.length || !normalized) return;
+    const inFocus = focusIds.length > 0;
     if (isSystemTag(normalized)) {
       showToast("Системные типы нельзя назначать вручную.");
       return;
@@ -1624,20 +1657,26 @@ export default function ProcessInbox(props: { token: string }) {
 
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при добавлении тега", failed: result.failed });
-        setSelected(
-          result.failed.reduce<Record<number, true>>((acc, entry) => {
-            acc[entry.id] = true;
-            return acc;
-          }, {})
-        );
-        setSelectionBarHidden(false);
+        if (!inFocus) {
+          setSelected(
+            result.failed.reduce<Record<number, true>>((acc, entry) => {
+              acc[entry.id] = true;
+              return acc;
+            }, {})
+          );
+          setSelectionBarHidden(false);
+        }
         if (focusIds.length) {
           triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("?? ???????, ?????????? ??? ???.");
+          showToast("Не удалось, попробуйте ещё раз.");
         }
       } else {
         setBulkReport(null);
         clearSelection();
+      }
+      if (inFocus) {
+        clearSelection();
+        closeFocus();
       }
 
       await loadPreview();
@@ -1684,8 +1723,6 @@ export default function ProcessInbox(props: { token: string }) {
     const index = startId ? Math.max(0, ids.indexOf(startId)) : 0;
     setFocusIds(ids);
     setFocusIndex(index >= 0 ? index : 0);
-    setFocusView(ids.length > 5 ? "list" : "player");
-    setFocusReturnView(ids.length > 1 ? "list" : null);
   }
 
   function openFocus(item: PreviewItem) {
@@ -1699,10 +1736,8 @@ export default function ProcessInbox(props: { token: string }) {
   function closeFocus() {
     setFocusIds([]);
     setFocusIndex(0);
-    setFocusView("player");
     setFocusNote(null);
     setFocusBusy(false);
-    setFocusReturnView(null);
     setFocusPendingAction(null);
     setFocusPressedAction(null);
     setFocusPulseIds({});
@@ -1719,10 +1754,8 @@ export default function ProcessInbox(props: { token: string }) {
       const nextIds = prev.filter((id) => !removeSet.has(id));
       if (!nextIds.length) {
         setFocusIndex(0);
-        setFocusView("player");
         setFocusNote(null);
         setFocusBusy(false);
-        setFocusReturnView(null);
         return [];
       }
       const currentIndex = prev.indexOf(currentId);
@@ -1731,9 +1764,6 @@ export default function ProcessInbox(props: { token: string }) {
       } else {
         const removedBefore = prev.slice(0, currentIndex).filter((id) => removeSet.has(id)).length;
         setFocusIndex(Math.max(0, currentIndex - removedBefore));
-      }
-      if (nextIds.length <= 1) {
-        setFocusReturnView(null);
       }
       return nextIds;
     });
@@ -1827,7 +1857,7 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   useEffect(() => {
-    if (!focusId || focusView !== "player") {
+    if (!focusId || !focusSingle) {
       setFocusNote(null);
       setFocusBusy(false);
       return;
@@ -1849,7 +1879,7 @@ export default function ProcessInbox(props: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [focusId, focusView, props.token]);
+  }, [focusId, focusSingle, props.token]);
 
   function focusArchive() {
     if (!focusId) return;
@@ -1867,7 +1897,8 @@ export default function ProcessInbox(props: { token: string }) {
       triggerFocusShake([removedId]);
       return;
     }
-    animateFocusRemoval([removedId], () => advanceFocusAfterRemoval(removedId));
+    clearSelection();
+    closeFocus();
   }
 
   function focusResolve() {
@@ -1908,11 +1939,8 @@ export default function ProcessInbox(props: { token: string }) {
       triggerFocusShake(result.failed.map((entry) => entry.id));
       showToast("Не удалось, попробуйте ещё раз.");
     }
-    if (!result.failed.length) {
-      animateFocusRemoval(result.succeeded, () => closeFocus());
-    } else {
-      animateFocusRemoval(result.succeeded, () => dropFocusIds(result.succeeded));
-    }
+    clearSelection();
+    closeFocus();
   }
 
 
@@ -2048,7 +2076,7 @@ export default function ProcessInbox(props: { token: string }) {
                   onClick={clearSelection}
                   disabled={actionBusy}
                 >
-                  X
+                  Снять выделение
                 </Button>
                 <Button
                   data-testid="selection-tag"
@@ -2061,12 +2089,12 @@ export default function ProcessInbox(props: { token: string }) {
                 </Button>
                 <Button
                   data-testid="action-focus"
-                  variant="ghost"
-                  title={focusLayout === "player" ? "Фокус (плеер)" : "Фокус (список)"}
+                  variant="primary"
+                  title={focusActionLabel}
                   onClick={() => openFocusIds(selectedIds)}
                   disabled={actionBusy || !focusEnabled}
                 >
-                  👁
+                  {focusActionLabel}
                 </Button>
                 <Button
                   data-testid="selection-archive"
@@ -2262,7 +2290,7 @@ export default function ProcessInbox(props: { token: string }) {
                         {isQueueMode ? (
                           <div className="fileActions">
                             <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openFocus(item)} disabled={!noteId}>
-                              Разобрать
+                              Разобрать вручную
                             </Button>
                             <Button
                               variant="secondary"
@@ -2343,110 +2371,53 @@ export default function ProcessInbox(props: { token: string }) {
         closeTestId="manual-focus-close"
         closeLabel="Закрыть"
         ariaBusy={Boolean(focusPendingAction)}
-        header={
-          <div className="row" style={{ alignItems: "center", gap: 8 }}>
-            {showFocusBack ? (
-              <Button
-                data-testid="focus-back"
-                variant="ghost"
-                onClick={() => {
-                  setFocusReturnView("list");
-                  setFocusView("list");
-                }}
-              >
-                Назад
-              </Button>
-            ) : null}
-            <div data-testid="focus-header">
-              <div style={{ fontWeight: 800 }} data-testid="focus-title">
-                {focusId
-                  ? focusView === "player" && focusCount > 1
-                    ? `Фокус #${focusId} (${focusIndex + 1}/${focusCount})`
-                    : `Фокус #${focusId}`
-                  : "Фокус"}
-              </div>
-            </div>
-          </div>
-        }
+        title={focusMulti ? "Массовый разбор" : "Ручной разбор"}
       >
-        <div className="small" style={{ marginTop: 4 }} data-testid="focus-subtitle">
-          {focusTitle}
-        </div>
-
-        {focusView === "list" ? (
+        {focusMulti ? (
           <>
-            <div className="small" style={{ marginTop: 6 }} data-testid="manual-focus-list-count">
-              {focusCount} элементов
+            <div className="small" data-testid="focus-subtitle">
+              Выбрано: {focusCount} файлов
             </div>
-            <div className="focusList" data-testid="focus-list">
-              {focusIds.map((id, index) => {
-                const item = previewItems.find((entry) => entry.note_id === id);
-                const note = noteById.get(id) ?? null;
-                const rawTitle = note?.text_preview || note?.title || item?.reason || "";
-                const cleanedTitle = rawTitle ? formatFocusItemTitle(rawTitle) : "";
-                const title = cleanedTitle || getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
-                const metaSource = getSourceLabel(item ?? null, note);
-                const metaTime = formatShortDate(note?.created_at ?? "");
-                const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
-                const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📄" };
-                const seedInfo = getSeedInfo(rawTitle);
-                const isCurrent = id === focusId;
-                const isRemoving = !!removingIds[id];
-                const isPending = focusPendingIds.includes(id);
-                const isPulse = !!focusPulseIds[id];
-                const isShake = !!focusShakeIds[id];
-                return (
-                  <div
-                    key={id}
-                    className={`focusListItem${isCurrent ? " focusListItemActive" : ""}${isRemoving ? " focusListItemRemoving" : ""}${isPending ? " focusListItemPending" : ""}${isPulse ? " focusListItemPulse" : ""}${isShake ? " focusListItemShake" : ""}`}
-                    data-testid="focus-list-row"
-                    aria-busy={isPending ? "true" : undefined}
-                    onClick={() => {
-                      setFocusIndex(index);
-                      if (focusIds.length > 1) setFocusReturnView("list");
-                      setFocusView("player");
-                    }}
-                  >
-                    <div className="focusVisualWrap">
-                      <FileVisual visual={visual} size={isCurrent ? 32 : 28} showThumb={visual.kind === "image"} />
-                      {seedInfo ? (
-                        <span
-                          className="seedBadge"
-                          title={`Добавлено системой (seed: ${seedInfo.type})`}
-                          aria-label={`Добавлено системой (seed: ${seedInfo.type})`}
-                        >
-                          {seedInfo.icon}
-                        </span>
-                      ) : null}
-                    </div>
-                    <button
-                      type="button"
-                      className="focusListSelect"
-                      data-testid={`manual-focus-list-item-${id}`}
-                      onClick={(event) => event.preventDefault()}
-                    >
-                      <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>
-                        {title}
-                        {isPulse ? <span className="focusRowCheck" aria-hidden="true">{"✓"}</span> : null}
-                      </span>
-                      {meta ? (
-                        <span className="focusListMeta">
-                          {meta}
-                          {isPending ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
-                        </span>
-                      ) : isPending ? (
-                        <span className="focusListMeta">
-                          <span className="focusRowSpinner" aria-hidden="true" />
-                        </span>
-                      ) : null}
-                    </button>
-                    {isPending ? <span className="focusRowProgress" aria-hidden="true" /> : null}
+            <div className="small muted" style={{ marginTop: 4 }}>
+              Действие будет применено ко всем выбранным файлам
+            </div>
+            <Card className="p-3" style={{ marginTop: 10 }}>
+              <div className="small">
+                Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
+              </div>
+              <div className="small" style={{ marginTop: 6 }}>
+                Источники: {focusAggregate.sources.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
+              </div>
+            </Card>
+          </>
+        ) : (
+          <>
+            <div className="small" data-testid="focus-subtitle">
+              Выберите, что сделать с файлом
+            </div>
+            <Card className="p-3" style={{ marginTop: 10 }}>
+              <div className="row" style={{ gap: 10, alignItems: "center" }}>
+                {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
+                <div className="col" style={{ gap: 4, minWidth: 0 }}>
+                  <div style={{ fontWeight: 700 }} data-testid="focus-file-name">
+                    {focusDisplayTitle || "Файл"}
                   </div>
-                );
-              })}
-            </div>
+                  <div className="small">Тип: {focusDisplayType || "-"}</div>
+                  <div className="small">Источник: {focusDisplaySource || "-"}</div>
+                </div>
+              </div>
+              {focusDisplayPreview ? (
+                <div className="small" style={{ marginTop: 10 }}>
+                  {focusDisplayPreview}
+                </div>
+              ) : null}
+            </Card>
+          </>
+        )}
 
-            <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
+        <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }} data-testid="focus-actions">
+          {focusMulti ? (
+            <>
               <Button
                 data-testid="manual-focus-bulk-resolve"
                 onClick={() => {
@@ -2454,12 +2425,20 @@ export default function ProcessInbox(props: { token: string }) {
                   focusResolveBulk();
                 }}
                 disabled={focusActionBusy}
-                title="Применить (Enter)"
-                aria-label="Применить"
-                aria-busy={focusPendingType === "bulk-resolve" ? "true" : undefined}
-                className={`focusIconButton${focusPressedAction === "bulk-resolve" ? " focusIconPressed" : ""}`}
+                variant="primary"
               >
-                {focusPendingType === "bulk-resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✓"}
+                📁 Отправить в одну папку
+              </Button>
+              <Button
+                data-testid="focus-create-rule"
+                onClick={() => {
+                  triggerFocusPress("create-rule");
+                  openCreateRule();
+                }}
+                disabled={!focusCount || focusActionBusy}
+                variant="primary"
+              >
+                🧠 Создать правило для всех
               </Button>
               <Button
                 data-testid="manual-focus-bulk-tag"
@@ -2468,42 +2447,20 @@ export default function ProcessInbox(props: { token: string }) {
                   triggerFocusPress("bulk-tag");
                   setTagModal({ open: true, noteIds: focusIds });
                 }}
-                title="Тег (T)"
-                aria-label="Тег"
-                aria-busy={focusPendingType === "bulk-tag" ? "true" : undefined}
                 disabled={focusActionBusy}
-                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-tag" ? " focusIconPressed" : ""}`}
               >
-                {focusPendingType === "bulk-tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
-              </Button>
-              <Button
-                data-testid="manual-focus-bulk-archive"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("bulk-archive");
-                  applyFocusBulkArchive();
-                }}
-                disabled={focusActionBusy}
-                title="Архив (A)"
-                aria-label="Архив"
-                aria-busy={focusPendingType === "bulk-archive" ? "true" : undefined}
-                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-archive" ? " focusIconPressed" : ""}`}
-              >
-                {focusPendingType === "bulk-archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
+                🏷 Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-bulk-ignore"
+                variant="secondary"
                 onClick={() => {
                   triggerFocusPress("bulk-ignore");
-                  applyFocusBulkIgnore();
+                  setConfirmIgnore({ open: true, noteIds: focusIds });
                 }}
                 disabled={focusActionBusy}
-                title="Игнор (I)"
-                aria-label="Игнор"
-                aria-busy={focusPendingType === "bulk-ignore" ? "true" : undefined}
-                className={`focusIconButton${focusPressedAction === "bulk-ignore" ? " focusIconPressed" : ""}`}
               >
-                {focusPendingType === "bulk-ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
+                🚫 Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-bulk-delete"
@@ -2513,115 +2470,12 @@ export default function ProcessInbox(props: { token: string }) {
                   setConfirmDelete({ open: true, noteIds: focusIds });
                 }}
                 disabled={focusActionBusy}
-                title="Удалить (D)"
-                aria-label="Удалить"
-                aria-busy={focusPendingType === "bulk-delete" ? "true" : undefined}
-                className={`focusIconButton${focusPressedAction === "bulk-delete" ? " focusIconPressed" : ""}`}
               >
-                {focusPendingType === "bulk-delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
+                🗑 Удалить
               </Button>
-              <Button
-                data-testid="focus-create-rule"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("create-rule");
-                  openCreateRule();
-                }}
-                disabled={!focusCount || focusActionBusy}
-                title="Создать правило"
-                aria-label="Создать правило"
-                aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
-                className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
-              >
-                {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✚"}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            {focusCount > 1 ? (
-              <div className="row" style={{ alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-                <div className="small" data-testid="manual-focus-count">
-                  {focusIndex + 1} / {focusCount}
-                </div>
-                <div className="row" style={{ gap: 6 }}>
-                  <Button
-                    data-testid="manual-focus-prev"
-                    variant="secondary"
-                    onClick={() => setFocusIndex((prev) => Math.max(0, prev - 1))}
-                    disabled={focusIndex <= 0}
-                  >
-                    Назад
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-next"
-                    variant="secondary"
-                    onClick={() => setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1))}
-                    disabled={focusIndex >= focusCount - 1}
-                  >
-                    Вперёд
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            <div style={{ marginTop: 10 }} data-testid="focus-player">
-              {focusNote ? (
-                <>
-                  <div className="row" style={{ alignItems: "center", gap: 8 }}>
-                    {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
-                    {focusPendingIds.includes(focusId) ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
-                    <div className="small">
-                      {focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}
-                    </div>
-                  </div>
-                  {focusNote.file_name ? (
-                    <div className="small" style={{ marginTop: 6 }}>
-                      {focusNote.file_name}{focusNote.mime ? ` (${focusNote.mime})` : ""}
-                    </div>
-                  ) : null}
-                  {getFileKindLabel(focusNote) ? (
-                    <div className="small muted" style={{ marginTop: 4 }}>
-                      {getFileKindLabel(focusNote)}
-                    </div>
-                  ) : null}
-                  <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
-                    {focusNote.text_preview || "(пусто)"}
-                  </div>
-                  {focusNote.url ? (
-                    <a
-                      className="small"
-                      href={focusNote.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ display: "block", marginTop: 10, textDecoration: "underline" }}
-                    >
-                      {focusNote.url}
-                    </a>
-                  ) : null}
-                  <div className="small" style={{ marginTop: 12 }}>
-                    Теги: {Array.from(new Set([...(focusNote.tags ?? []), ...(localTags[focusId] ?? [])])).join(" ") || "-"}
-                  </div>
-                  {focusDiagnostics ? (
-                    <div className="small" style={{ marginTop: 10, color: "#555" }}>
-                      {focusDiagnostics.confidenceValue ? (
-                        <div>Уверенность: {focusDiagnostics.confidenceValue}</div>
-                      ) : null}
-                      {focusDiagnostics.conflictReason ? (
-                        <div>Причина: {focusDiagnostics.conflictReason}</div>
-                      ) : null}
-                      {focusDiagnostics.explanations.length ? (
-                        <div>Пояснения: {focusDiagnostics.explanations.join("; ")}</div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <div className="small">{focusBusy ? "Загрузка..." : "Нет деталей"}</div>
-              )}
-            </div>
-
-            <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
+            </>
+          ) : (
+            <>
               <Button
                 data-testid="manual-focus-resolve"
                 onClick={() => {
@@ -2629,12 +2483,20 @@ export default function ProcessInbox(props: { token: string }) {
                   focusResolve();
                 }}
                 disabled={!focusId || focusActionBusy}
-                title="Применить (Enter)"
-                aria-label="Применить"
-                aria-busy={focusPendingType === "resolve" ? "true" : undefined}
-                className={`focusIconButton${focusPressedAction === "resolve" ? " focusIconPressed" : ""}`}
+                variant="primary"
               >
-                {focusPendingType === "resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✓"}
+                ✅ Отправить в библиотеку
+              </Button>
+              <Button
+                data-testid="focus-create-rule"
+                onClick={() => {
+                  triggerFocusPress("create-rule");
+                  openCreateRule();
+                }}
+                disabled={!focusId || focusActionBusy}
+                variant="primary"
+              >
+                🧠 Создать правило
               </Button>
               <Button
                 data-testid="manual-focus-tag"
@@ -2644,27 +2506,8 @@ export default function ProcessInbox(props: { token: string }) {
                   focusTag();
                 }}
                 disabled={!focusId || focusActionBusy}
-                title="Тег (T)"
-                aria-label="Тег"
-                aria-busy={focusPendingType === "tag" ? "true" : undefined}
-                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "tag" ? " focusIconPressed" : ""}`}
               >
-                {focusPendingType === "tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
-              </Button>
-              <Button
-                data-testid="manual-focus-archive"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("archive");
-                  focusArchive();
-                }}
-                disabled={!focusId || focusActionBusy}
-                title="Архив (A)"
-                aria-label="Архив"
-                aria-busy={focusPendingType === "archive" ? "true" : undefined}
-                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "archive" ? " focusIconPressed" : ""}`}
-              >
-                {focusPendingType === "archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
+                🏷 Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-ignore"
@@ -2674,12 +2517,8 @@ export default function ProcessInbox(props: { token: string }) {
                   void focusIgnore();
                 }}
                 disabled={!focusId || focusActionBusy}
-                title="Игнор (I)"
-                aria-label="Игнор"
-                aria-busy={focusPendingType === "ignore" ? "true" : undefined}
-                className={`focusIconButton${focusPressedAction === "ignore" ? " focusIconPressed" : ""}`}
               >
-                {focusPendingType === "ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
+                🚫 Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-delete"
@@ -2689,31 +2528,12 @@ export default function ProcessInbox(props: { token: string }) {
                   focusDelete();
                 }}
                 disabled={!focusId || focusActionBusy}
-                title="Удалить (D)"
-                aria-label="Удалить"
-                aria-busy={focusPendingType === "delete" ? "true" : undefined}
-                className={`focusIconButton${focusPressedAction === "delete" ? " focusIconPressed" : ""}`}
               >
-                {focusPendingType === "delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
+                🗑 Удалить
               </Button>
-              <Button
-                data-testid="focus-create-rule"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("create-rule");
-                  openCreateRule();
-                }}
-                disabled={!focusId || focusActionBusy}
-                title="Создать правило"
-                aria-label="Создать правило"
-                aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
-                className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
-              >
-                {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✚"}
-              </Button>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </SideSheet>
 
       {createRuleOpen ? (
@@ -2825,7 +2645,14 @@ export default function ProcessInbox(props: { token: string }) {
       {confirmDelete.open ? (
         <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-confirm-delete" onClick={() => setConfirmDelete({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Удалить выбранные заметки?</div>
+            <div style={{ fontWeight: 800, marginBottom: 8 }}>
+              {confirmDelete.noteIds.length > 1 ? "Удалить выбранные файлы?" : "Удалить файл?"}
+            </div>
+            {confirmDelete.noteIds.length > 1 ? (
+              <div className="small" style={{ marginBottom: 8 }}>
+                Действие будет применено ко всем выбранным файлам
+              </div>
+            ) : null}
             <div className="row" style={{ marginTop: 12 }}>
               <Button
                 data-testid="manual-confirm-delete-no"
@@ -2848,6 +2675,16 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </div>
       ) : null}
+
+      <ConfirmSheet
+        open={confirmIgnore.open}
+        title="Игнорировать выбранные файлы?"
+        description="Действие будет применено ко всем выбранным файлам"
+        confirmText="Игнорировать"
+        testId="manual-confirm-ignore"
+        onCancel={() => setConfirmIgnore({ open: false, noteIds: [] })}
+        onConfirm={() => void confirmIgnoreApply()}
+      />
 
       <ConfirmSheet
         open={confirmArchive.open}

@@ -25,7 +25,7 @@ async function fetchToken(request, label: string) {
 }
 
 test.describe("focus modal polish", () => {
-  test("hides seed labels, shows tooltips, and supports hotkeys", async ({ page, request }) => {
+  test("multi-focus hides seed labels and renders aggregated actions", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "focus-polish");
     const token = tokenJson.access_token as string;
 
@@ -44,7 +44,7 @@ test.describe("focus modal polish", () => {
     }
 
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("focus-list")).toBeVisible();
+    await expect(page.getByText("Массовый разбор")).toBeVisible();
 
     const focusModal = page.getByTestId("manual-focus");
 
@@ -54,40 +54,19 @@ test.describe("focus modal polish", () => {
     await expect(focusModal.getByText(/image drop/i)).toHaveCount(0);
     await expect(focusModal.getByText(/\bseed\b/i)).toHaveCount(0);
 
-    const seedBadge = focusModal.locator(".seedBadge").first();
-    await expect(seedBadge).toBeVisible();
-    await expect(seedBadge).toHaveAttribute("title", /Добавлено системой/);
+    await expect(focusModal.getByText("Выбрано: 6 файлов")).toBeVisible();
+    await expect(focusModal.getByText("Действие будет применено ко всем выбранным файлам")).toBeVisible();
 
-    await expect(focusModal.getByRole("button", { name: "Применить" })).toBeVisible();
-    await expect(focusModal.getByRole("button", { name: "Тег" })).toBeVisible();
-    await expect(focusModal.getByRole("button", { name: "Архив" })).toBeVisible();
-    await expect(focusModal.getByRole("button", { name: "Игнор" })).toBeVisible();
-    await expect(focusModal.getByRole("button", { name: "Удалить" })).toBeVisible();
-    await expect(focusModal.getByRole("button", { name: "Создать правило" })).toBeVisible();
-
-    await expect(focusModal.getByRole("button", { name: "Применить" })).toHaveAttribute("title", /Enter/);
-    await expect(focusModal.getByRole("button", { name: "Тег" })).toHaveAttribute("title", /\(T\)/);
-    await expect(focusModal.getByRole("button", { name: "Архив" })).toHaveAttribute("title", /\(A\)/);
-    await expect(focusModal.getByRole("button", { name: "Игнор" })).toHaveAttribute("title", /\(I\)/);
-    await expect(focusModal.getByRole("button", { name: "Удалить" })).toHaveAttribute("title", /\(D\)/);
-
-    await expect(focusModal.getByText("Применить")).toHaveCount(0);
-    await expect(focusModal.getByText("Тег")).toHaveCount(0);
-    await expect(focusModal.getByText("Архив")).toHaveCount(0);
-    await expect(focusModal.getByText("Игнор")).toHaveCount(0);
-    await expect(focusModal.getByText("Удалить")).toHaveCount(0);
-    await expect(focusModal.getByText("Создать правило")).toHaveCount(0);
-
-    const titleCandidates = focusModal.locator("[data-testid^='focus-list-label-']");
-    await expect(titleCandidates.filter({ hasText: /\.(pdf|png|mp3|zip)$/i }).first()).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: /Отправить в одну папку/ })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: /Создать правило для всех/ })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: /Присвоить тег/ })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: /Игнорировать/ })).toBeVisible();
+    await expect(focusModal.getByRole("button", { name: /Удалить/ })).toBeVisible();
 
     await page.keyboard.press("Escape");
     await expect(focusModal).toBeHidden();
 
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("focus-list")).toBeVisible();
-
-    await page.keyboard.press("I");
-    await expect(focusModal).toBeHidden({ timeout: 10000 });
+    await expect(page.getByText("Массовый разбор")).toBeVisible();
   });
 });

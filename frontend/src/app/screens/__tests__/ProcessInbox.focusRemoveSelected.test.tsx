@@ -79,7 +79,7 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("focus list rows have no checkboxes", async () => {
+test("multi focus view has no per-file checkboxes", async () => {
   mockPreview([1, 2, 3, 4, 5, 6]);
   renderProcess();
 
@@ -89,8 +89,6 @@ test("focus list rows have no checkboxes", async () => {
   }
 
   await user.click(screen.getByTestId("manual-item-1"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("6 элементов");
-
-  const row = screen.getByTestId("focus-list-row");
-  expect(row.querySelector("input[type='checkbox']")).toBeNull();
+  expect(await screen.findByText("Массовый разбор")).toBeInTheDocument();
+  expect(screen.queryByTestId("focus-file-name")).not.toBeInTheDocument();
 });

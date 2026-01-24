@@ -3,6 +3,7 @@ import { Button } from "../../ui/primitives";
 export default function ConfirmSheet(props: {
   open: boolean;
   title: string;
+  description?: string;
   confirmText: string;
   onCancel: () => void;
   onConfirm: () => void;
@@ -18,6 +19,11 @@ export default function ConfirmSheet(props: {
     <div className="sheetBackdrop" onClick={props.onCancel} role="dialog" aria-modal="true" {...rootTestId}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 800, marginBottom: 8 }}>{props.title}</div>
+        {props.description ? (
+          <div className="small" style={{ marginBottom: 12 }}>
+            {props.description}
+          </div>
+        ) : null}
 
         <div className="row" style={{ marginTop: 12 }}>
           <Button style={{ flex: 1 }} onClick={props.onCancel} data-testid={cancelTestId}>

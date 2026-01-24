@@ -48,7 +48,7 @@ test.describe("selection clear + display title", () => {
     await expect(page.getByTestId("selection-actionbar")).toHaveCount(0);
   });
 
-  test("focus list titles strip [seed] markers", async ({ page, request }) => {
+  test("focus multi view strips [seed] markers", async ({ page, request }) => {
     const tokenJson = await fetchToken(request, "focus-title-strip");
     const token = tokenJson.access_token as string;
 
@@ -67,7 +67,7 @@ test.describe("selection clear + display title", () => {
     }
 
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("focus-list")).toBeVisible();
+    await expect(page.getByText("Массовый разбор")).toBeVisible();
 
     await expect(page.locator("text=/\\[seed\\]/i")).toHaveCount(0);
   });

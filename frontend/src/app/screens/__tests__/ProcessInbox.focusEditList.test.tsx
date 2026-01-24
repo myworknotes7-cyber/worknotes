@@ -79,7 +79,7 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("focus list shows count and has no remove buttons", async () => {
+test("multi focus shows aggregated header and has no remove buttons", async () => {
   mockPreview([1, 2, 3, 4, 5, 6]);
   renderProcess();
 
@@ -89,21 +89,16 @@ test("focus list shows count and has no remove buttons", async () => {
   }
 
   await user.click(screen.getByTestId("manual-item-1"));
-  expect(await screen.findByTestId("manual-focus-list-count")).toHaveTextContent("6 элементов");
+  expect(await screen.findByText("Массовый разбор")).toBeInTheDocument();
   expect(screen.queryByText("Убрать")).toBeNull();
 });
 
-test("focus player has no remove button", async () => {
+test("single focus has no remove button", async () => {
   mockPreview([21, 22, 23]);
   renderProcess();
 
   const user = userEvent.setup();
-  for (const id of [21, 22, 23]) {
-    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
-  }
-
-  await user.click(screen.getByTestId("manual-item-21"));
-  expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-title")).toHaveTextContent("Фокус #21 (1/3)");
+  await user.click(await screen.findByTestId("manual-resolve-21"));
+  expect(await screen.findByText("Ручной разбор")).toBeInTheDocument();
   expect(screen.queryByText("Убрать")).toBeNull();
 });
