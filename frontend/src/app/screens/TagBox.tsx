@@ -9,6 +9,7 @@ import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { Button, Card } from "../../ui/primitives";
+import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
 type NotesPage = { items: Note[]; total: number; offset: number; limit: number };
 
@@ -21,6 +22,7 @@ export default function TagBox(props: { token: string }) {
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -44,7 +46,9 @@ export default function TagBox(props: { token: string }) {
   }
 
   async function load(reset = false) {
+    if (busy) return;
     setBusy(true);
+    setError(null);
     try {
       const off = reset ? 0 : offset;
       const res = await http<NotesPage>(
@@ -58,8 +62,14 @@ export default function TagBox(props: { token: string }) {
         setOffset(res.items.length);
       } else {
         setItems((prev) => [...prev, ...res.items]);
-        setOffset(offset + res.items.length);
+        setOffset((prev) => prev + res.items.length);
       }
+    } catch (e: any) {
+      if (e instanceof HttpError && e.status === 402) {
+        nav(`/pro?reason=${encodeURIComponent(e.detail || e.message)}`);
+        return;
+      }
+      setError(e?.message || "Не удалось загрузить список.");
     } finally {
       setBusy(false);
     }
@@ -173,6 +183,20 @@ export default function TagBox(props: { token: string }) {
   return (
     <AppShell title={tagName} right={right} back backFallback="/">
       <div className="col">
+        {busy && items.length === 0 ? <LoadingCard message="Загрузка списка..." /> : null}
+        {error ? (
+          <ErrorState
+            title="Ошибка загрузки"
+            message={error}
+            actionLabel="Повторить"
+            onAction={() => void load(items.length === 0)}
+            disabled={busy}
+          />
+        ) : null}
+        {!busy && !error && items.length === 0 ? (
+          <EmptyState title="Ничего не найдено" hint="В этом теге пока нет заметок." />
+        ) : null}
+
         {selectMode && selectedCount > 0 ? (
           <Card style={{ padding: 12 }}>
             <div className="row" style={{ alignItems: "center" }}>
