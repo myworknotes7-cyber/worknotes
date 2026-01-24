@@ -1054,6 +1054,23 @@ export default function ProcessInbox(props: { token: string }) {
   );
   const filteredItems = useMemo(() => manualItems.filter((item) => matchQuery(item, search)), [manualItems, search]);
 
+  useEffect(() => {
+    if (!Object.keys(selected).length) return;
+    const ids = new Set(
+      previewItems
+        .map((item) => item.note_id)
+        .filter((id): id is number => typeof id === "number")
+    );
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = parseInt(key, 10);
+        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [previewItems, selected]);
+
   const grouped = useMemo(() => {
     const buckets: Record<GroupKey, PreviewItem[]> = {
       no_rule: [],
