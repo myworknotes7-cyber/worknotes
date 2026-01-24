@@ -4,6 +4,7 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
+import SideSheet from "../components/SideSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../api/notes";
@@ -56,6 +57,8 @@ type TagState = {
   noteIds: number[];
 };
 
+type SortMode = "newest" | "oldest" | "source";
+
 type BulkReport = {
   title: string;
   failed: Array<{ id: number; error: string }>;
@@ -104,6 +107,12 @@ const HARD_DOMAINS = [
   "substack.com",
   "arxiv.org",
   "habr.com",
+];
+
+const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
+  { value: "newest", label: "Сначала новые" },
+  { value: "oldest", label: "Сначала старые" },
+  { value: "source", label: "По источнику" },
 ];
 
 const FOCUS_REMOVE_ANIM_MS = 180;
@@ -378,6 +387,10 @@ export default function ProcessInbox(props: { token: string }) {
   const [loadMoreBusy, setLoadMoreBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showIgnored, setShowIgnored] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>("newest");
+  const [draftShowIgnored, setDraftShowIgnored] = useState(false);
+  const [draftSortMode, setDraftSortMode] = useState<SortMode>("newest");
   const [search, setSearch] = useState("");
   const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
   const [selected, setSelected] = useState<Record<number, true>>({});
@@ -448,6 +461,14 @@ export default function ProcessInbox(props: { token: string }) {
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
 
+  useEffect(() => {
+    setDraftShowIgnored(showIgnored);
+  }, [showIgnored]);
+
+  useEffect(() => {
+    setDraftSortMode(sortMode);
+  }, [sortMode]);
+
   function formatErrorMessage(err: any, fallback: string) {
     const detail = err?.detail || err?.message;
     if (detail === "NOTE_NOT_FOUND") return "Заметка не найдена";
@@ -509,6 +530,26 @@ export default function ProcessInbox(props: { token: string }) {
 
     await Promise.all(Array.from({ length: concurrency }, runWorker));
     return { succeeded, failed };
+  }
+
+  function applyProcessFilters() {
+    setShowIgnored(draftShowIgnored);
+    setSortMode(draftSortMode);
+    setFiltersOpen(false);
+  }
+
+  function resetProcessFilters() {
+    setDraftShowIgnored(false);
+    setDraftSortMode("newest");
+    setShowIgnored(false);
+    setSortMode("newest");
+    setFiltersOpen(false);
+  }
+
+  function closeFilters() {
+    setFiltersOpen(false);
+    setDraftShowIgnored(showIgnored);
+    setDraftSortMode(sortMode);
   }
 
   function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
@@ -1933,14 +1974,58 @@ export default function ProcessInbox(props: { token: string }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
-            Показывать игнор
-          </label>
+          <Button variant="secondary" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen}>
+            Фильтры ▾
+          </Button>
           <Button variant="secondary" onClick={() => void loadPreview()} disabled={loading}>
             Обновить
           </Button>
         </div>
+
+        <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
+          <div className="col" style={{ gap: 16 }}>
+            <div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Показ</div>
+              <label className="mt-2 flex items-center gap-2 text-sm text-white/80">
+                <input
+                  type="checkbox"
+                  checked={draftShowIgnored}
+                  onChange={(e) => setDraftShowIgnored(e.target.checked)}
+                  className="accent-white"
+                />
+                Показывать игнор
+              </label>
+            </div>
+
+            <div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Сортировка</div>
+              <div className="mt-2 flex flex-col gap-2">
+                {SORT_OPTIONS.map((opt) => (
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
+                    <input
+                      type="radio"
+                      name="process-sort"
+                      value={opt.value}
+                      checked={draftSortMode === opt.value}
+                      onChange={() => setDraftSortMode(opt.value)}
+                      className="accent-white"
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="row" style={{ gap: 10, marginTop: 8 }}>
+              <Button variant="secondary" onClick={resetProcessFilters}>
+                Сбросить всё
+              </Button>
+              <Button onClick={applyProcessFilters}>
+                Применить
+              </Button>
+            </div>
+          </div>
+        </SideSheet>
 
         {mode === "selection" && !selectionBarHidden ? (
           <div className="selectionOverlay" data-testid="selection-toolbar">
@@ -2251,389 +2336,385 @@ export default function ProcessInbox(props: { token: string }) {
         onConfirm={() => void applyRuleSuggestion()}
       />
 
-      {focusIds.length ? (
-        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true" aria-busy={focusPendingAction ? "true" : undefined}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-              <div className="row" style={{ alignItems: "center", gap: 8 }}>
-                {showFocusBack ? (
-                  <Button
-                    data-testid="focus-back"
-                    variant="ghost"
+      <SideSheet
+        isOpen={focusIds.length > 0}
+        onClose={closeFocus}
+        testId="manual-focus"
+        closeTestId="manual-focus-close"
+        closeLabel="Закрыть"
+        ariaBusy={Boolean(focusPendingAction)}
+        header={
+          <div className="row" style={{ alignItems: "center", gap: 8 }}>
+            {showFocusBack ? (
+              <Button
+                data-testid="focus-back"
+                variant="ghost"
+                onClick={() => {
+                  setFocusReturnView("list");
+                  setFocusView("list");
+                }}
+              >
+                Назад
+              </Button>
+            ) : null}
+            <div data-testid="focus-header">
+              <div style={{ fontWeight: 800 }} data-testid="focus-title">
+                {focusId
+                  ? focusView === "player" && focusCount > 1
+                    ? `Фокус #${focusId} (${focusIndex + 1}/${focusCount})`
+                    : `Фокус #${focusId}`
+                  : "Фокус"}
+              </div>
+            </div>
+          </div>
+        }
+      >
+        <div className="small" style={{ marginTop: 4 }} data-testid="focus-subtitle">
+          {focusTitle}
+        </div>
+
+        {focusView === "list" ? (
+          <>
+            <div className="small" style={{ marginTop: 6 }} data-testid="manual-focus-list-count">
+              {focusCount} элементов
+            </div>
+            <div className="focusList" data-testid="focus-list">
+              {focusIds.map((id, index) => {
+                const item = previewItems.find((entry) => entry.note_id === id);
+                const note = noteById.get(id) ?? null;
+                const rawTitle = note?.text_preview || note?.title || item?.reason || "";
+                const cleanedTitle = rawTitle ? formatFocusItemTitle(rawTitle) : "";
+                const title = cleanedTitle || getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
+                const metaSource = getSourceLabel(item ?? null, note);
+                const metaTime = formatShortDate(note?.created_at ?? "");
+                const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
+                const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📄" };
+                const seedInfo = getSeedInfo(rawTitle);
+                const isCurrent = id === focusId;
+                const isRemoving = !!removingIds[id];
+                const isPending = focusPendingIds.includes(id);
+                const isPulse = !!focusPulseIds[id];
+                const isShake = !!focusShakeIds[id];
+                return (
+                  <div
+                    key={id}
+                    className={`focusListItem${isCurrent ? " focusListItemActive" : ""}${isRemoving ? " focusListItemRemoving" : ""}${isPending ? " focusListItemPending" : ""}${isPulse ? " focusListItemPulse" : ""}${isShake ? " focusListItemShake" : ""}`}
+                    data-testid="focus-list-row"
+                    aria-busy={isPending ? "true" : undefined}
                     onClick={() => {
-                      setFocusReturnView("list");
-                      setFocusView("list");
+                      setFocusIndex(index);
+                      if (focusIds.length > 1) setFocusReturnView("list");
+                      setFocusView("player");
                     }}
+                  >
+                    <div className="focusVisualWrap">
+                      <FileVisual visual={visual} size={isCurrent ? 32 : 28} showThumb={visual.kind === "image"} />
+                      {seedInfo ? (
+                        <span
+                          className="seedBadge"
+                          title={`Добавлено системой (seed: ${seedInfo.type})`}
+                          aria-label={`Добавлено системой (seed: ${seedInfo.type})`}
+                        >
+                          {seedInfo.icon}
+                        </span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      className="focusListSelect"
+                      data-testid={`manual-focus-list-item-${id}`}
+                      onClick={(event) => event.preventDefault()}
+                    >
+                      <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>
+                        {title}
+                        {isPulse ? <span className="focusRowCheck" aria-hidden="true">{"✓"}</span> : null}
+                      </span>
+                      {meta ? (
+                        <span className="focusListMeta">
+                          {meta}
+                          {isPending ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
+                        </span>
+                      ) : isPending ? (
+                        <span className="focusListMeta">
+                          <span className="focusRowSpinner" aria-hidden="true" />
+                        </span>
+                      ) : null}
+                    </button>
+                    {isPending ? <span className="focusRowProgress" aria-hidden="true" /> : null}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
+              <Button
+                data-testid="manual-focus-bulk-resolve"
+                onClick={() => {
+                  triggerFocusPress("bulk-resolve");
+                  focusResolveBulk();
+                }}
+                disabled={focusActionBusy}
+                title="Применить (Enter)"
+                aria-label="Применить"
+                aria-busy={focusPendingType === "bulk-resolve" ? "true" : undefined}
+                className={`focusIconButton${focusPressedAction === "bulk-resolve" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "bulk-resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✓"}
+              </Button>
+              <Button
+                data-testid="manual-focus-bulk-tag"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("bulk-tag");
+                  setTagModal({ open: true, noteIds: focusIds });
+                }}
+                title="Тег (T)"
+                aria-label="Тег"
+                aria-busy={focusPendingType === "bulk-tag" ? "true" : undefined}
+                disabled={focusActionBusy}
+                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-tag" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "bulk-tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
+              </Button>
+              <Button
+                data-testid="manual-focus-bulk-archive"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("bulk-archive");
+                  applyFocusBulkArchive();
+                }}
+                disabled={focusActionBusy}
+                title="Архив (A)"
+                aria-label="Архив"
+                aria-busy={focusPendingType === "bulk-archive" ? "true" : undefined}
+                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-archive" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "bulk-archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
+              </Button>
+              <Button
+                data-testid="manual-focus-bulk-ignore"
+                onClick={() => {
+                  triggerFocusPress("bulk-ignore");
+                  applyFocusBulkIgnore();
+                }}
+                disabled={focusActionBusy}
+                title="Игнор (I)"
+                aria-label="Игнор"
+                aria-busy={focusPendingType === "bulk-ignore" ? "true" : undefined}
+                className={`focusIconButton${focusPressedAction === "bulk-ignore" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "bulk-ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
+              </Button>
+              <Button
+                data-testid="manual-focus-bulk-delete"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("bulk-delete");
+                  setConfirmDelete({ open: true, noteIds: focusIds });
+                }}
+                disabled={focusActionBusy}
+                title="Удалить (D)"
+                aria-label="Удалить"
+                aria-busy={focusPendingType === "bulk-delete" ? "true" : undefined}
+                className={`focusIconButton${focusPressedAction === "bulk-delete" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "bulk-delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
+              </Button>
+              <Button
+                data-testid="focus-create-rule"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("create-rule");
+                  openCreateRule();
+                }}
+                disabled={!focusCount || focusActionBusy}
+                title="Создать правило"
+                aria-label="Создать правило"
+                aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
+                className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✚"}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            {focusCount > 1 ? (
+              <div className="row" style={{ alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+                <div className="small" data-testid="manual-focus-count">
+                  {focusIndex + 1} / {focusCount}
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <Button
+                    data-testid="manual-focus-prev"
+                    variant="secondary"
+                    onClick={() => setFocusIndex((prev) => Math.max(0, prev - 1))}
+                    disabled={focusIndex <= 0}
                   >
                     Назад
                   </Button>
-                ) : null}
-                <div data-testid="focus-header">
-                  <div style={{ fontWeight: 800 }} data-testid="focus-title">
-                    {focusId
-                      ? focusView === "player" && focusCount > 1
-                        ? `Фокус #${focusId} (${focusIndex + 1}/${focusCount})`
-                        : `Фокус #${focusId}`
-                      : "Фокус"}
-                  </div>
+                  <Button
+                    data-testid="manual-focus-next"
+                    variant="secondary"
+                    onClick={() => setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1))}
+                    disabled={focusIndex >= focusCount - 1}
+                  >
+                    Вперёд
+                  </Button>
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                data-testid="manual-focus-close"
-                onClick={closeFocus}
-                className="h-9 w-10 justify-center px-0"
-                style={{ border: "none", boxShadow: "none" }}
-              >
-                X
-              </Button>
-            </div>
-            <div className="small" style={{ marginTop: 4 }} data-testid="focus-subtitle">
-              {focusTitle}
-            </div>
+            ) : null}
 
-            {focusView === "list" ? (
-              <>
-                <div className="small" style={{ marginTop: 6 }} data-testid="manual-focus-list-count">
-                  {focusCount} элементов
-                </div>
-                <div className="focusList" data-testid="focus-list">
-                  {focusIds.map((id, index) => {
-                    const item = previewItems.find((entry) => entry.note_id === id);
-                    const note = noteById.get(id) ?? null;
-                    const rawTitle = note?.text_preview || note?.title || item?.reason || "";
-                    const cleanedTitle = rawTitle ? formatFocusItemTitle(rawTitle) : "";
-                    const title = cleanedTitle || getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
-                    const metaSource = getSourceLabel(item ?? null, note);
-                    const metaTime = formatShortDate(note?.created_at ?? "");
-                    const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
-                    const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📝" };
-                    const seedInfo = getSeedInfo(rawTitle);
-                    const isCurrent = id === focusId;
-                    const isRemoving = !!removingIds[id];
-                    const isPending = focusPendingIds.includes(id);
-                    const isPulse = !!focusPulseIds[id];
-                    const isShake = !!focusShakeIds[id];
-                    return (
-                      <div
-                        key={id}
-                        className={`focusListItem${isCurrent ? " focusListItemActive" : ""}${isRemoving ? " focusListItemRemoving" : ""}${isPending ? " focusListItemPending" : ""}${isPulse ? " focusListItemPulse" : ""}${isShake ? " focusListItemShake" : ""}`}
-                        data-testid="focus-list-row"
-                        aria-busy={isPending ? "true" : undefined}
-                        onClick={() => {
-                          setFocusIndex(index);
-                          if (focusIds.length > 1) setFocusReturnView("list");
-                          setFocusView("player");
-                        }}
-                      >
-                        <div className="focusVisualWrap">
-                          <FileVisual visual={visual} size={isCurrent ? 32 : 28} showThumb={visual.kind === "image"} />
-                          {seedInfo ? (
-                            <span
-                              className="seedBadge"
-                              title={`Добавлено системой (seed: ${seedInfo.type})`}
-                              aria-label={`Добавлено системой (seed: ${seedInfo.type})`}
-                            >
-                              {seedInfo.icon}
-                            </span>
-                          ) : null}
-                        </div>
-                        <button
-                          type="button"
-                          className="focusListSelect"
-                          data-testid={`manual-focus-list-item-${id}`}
-                          onClick={(event) => event.preventDefault()}
-                        >
-                          <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>
-                            {title}
-                            {isPulse ? <span className="focusRowCheck" aria-hidden="true">{"\u2713"}</span> : null}
-                          </span>
-                          {meta ? (
-                            <span className="focusListMeta">
-                              {meta}
-                              {isPending ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
-                            </span>
-                          ) : isPending ? (
-                            <span className="focusListMeta">
-                              <span className="focusRowSpinner" aria-hidden="true" />
-                            </span>
-                          ) : null}
-                        </button>
-                        {isPending ? <span className="focusRowProgress" aria-hidden="true" /> : null}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
-                  <Button
-                    data-testid="manual-focus-bulk-resolve"
-                    onClick={() => {
-                      triggerFocusPress("bulk-resolve");
-                      focusResolveBulk();
-                    }}
-                    disabled={focusActionBusy}
-                    title="????????? (Enter)"
-                    aria-label="?????????"
-                    aria-busy={focusPendingType === "bulk-resolve" ? "true" : undefined}
-                    className={`focusIconButton${focusPressedAction === "bulk-resolve" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "bulk-resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✅"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-bulk-tag"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("bulk-tag");
-                      setTagModal({ open: true, noteIds: focusIds });
-                    }}
-                    title="??? (T)"
-                    aria-label="???"
-                    aria-busy={focusPendingType === "bulk-tag" ? "true" : undefined}
-                    disabled={focusActionBusy}
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-tag" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "bulk-tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-bulk-archive"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("bulk-archive");
-                      applyFocusBulkArchive();
-                    }}
-                    disabled={focusActionBusy}
-                    title="????? (A)"
-                    aria-label="?????"
-                    aria-busy={focusPendingType === "bulk-archive" ? "true" : undefined}
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "bulk-archive" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "bulk-archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-bulk-ignore"
-                    onClick={() => {
-                      triggerFocusPress("bulk-ignore");
-                      applyFocusBulkIgnore();
-                    }}
-                    disabled={focusActionBusy}
-                    title="????? (I)"
-                    aria-label="?????"
-                    aria-busy={focusPendingType === "bulk-ignore" ? "true" : undefined}
-                    className={`focusIconButton${focusPressedAction === "bulk-ignore" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "bulk-ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-bulk-delete"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("bulk-delete");
-                      setConfirmDelete({ open: true, noteIds: focusIds });
-                    }}
-                    disabled={focusActionBusy}
-                    title="??????? (D)"
-                    aria-label="???????"
-                    aria-busy={focusPendingType === "bulk-delete" ? "true" : undefined}
-                    className={`focusIconButton${focusPressedAction === "bulk-delete" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "bulk-delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
-                  </Button>
-                  <Button
-                    data-testid="focus-create-rule"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("create-rule");
-                      openCreateRule();
-                    }}
-                    disabled={!focusCount || focusActionBusy}
-                    title="??????? ???????"
-                    aria-label="??????? ???????"
-                    aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
-                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "➕"}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                {focusCount > 1 ? (
-                  <div className="row" style={{ alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-                    <div className="small" data-testid="manual-focus-count">
-                      {focusIndex + 1} / {focusCount}
-                    </div>
-                    <div className="row" style={{ gap: 6 }}>
-                      <Button
-                        data-testid="manual-focus-prev"
-                        variant="secondary"
-                        onClick={() => setFocusIndex((prev) => Math.max(0, prev - 1))}
-                        disabled={focusIndex <= 0}
-                      >
-                        Назад
-                      </Button>
-                      <Button
-                        data-testid="manual-focus-next"
-                        variant="secondary"
-                        onClick={() => setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1))}
-                        disabled={focusIndex >= focusCount - 1}
-                      >
-                        Вперёд
-                      </Button>
+            <div style={{ marginTop: 10 }} data-testid="focus-player">
+              {focusNote ? (
+                <>
+                  <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                    {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
+                    {focusPendingIds.includes(focusId) ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
+                    <div className="small">
+                      {focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}
                     </div>
                   </div>
-                ) : null}
+                  {focusNote.file_name ? (
+                    <div className="small" style={{ marginTop: 6 }}>
+                      {focusNote.file_name}{focusNote.mime ? ` (${focusNote.mime})` : ""}
+                    </div>
+                  ) : null}
+                  {getFileKindLabel(focusNote) ? (
+                    <div className="small muted" style={{ marginTop: 4 }}>
+                      {getFileKindLabel(focusNote)}
+                    </div>
+                  ) : null}
+                  <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
+                    {focusNote.text_preview || "(пусто)"}
+                  </div>
+                  {focusNote.url ? (
+                    <a
+                      className="small"
+                      href={focusNote.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ display: "block", marginTop: 10, textDecoration: "underline" }}
+                    >
+                      {focusNote.url}
+                    </a>
+                  ) : null}
+                  <div className="small" style={{ marginTop: 12 }}>
+                    Теги: {Array.from(new Set([...(focusNote.tags ?? []), ...(localTags[focusId] ?? [])])).join(" ") || "-"}
+                  </div>
+                  {focusDiagnostics ? (
+                    <div className="small" style={{ marginTop: 10, color: "#555" }}>
+                      {focusDiagnostics.confidenceValue ? (
+                        <div>Уверенность: {focusDiagnostics.confidenceValue}</div>
+                      ) : null}
+                      {focusDiagnostics.conflictReason ? (
+                        <div>Причина: {focusDiagnostics.conflictReason}</div>
+                      ) : null}
+                      {focusDiagnostics.explanations.length ? (
+                        <div>Пояснения: {focusDiagnostics.explanations.join("; ")}</div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <div className="small">{focusBusy ? "Загрузка..." : "Нет деталей"}</div>
+              )}
+            </div>
 
-                <div style={{ marginTop: 10 }} data-testid="focus-player">
-                  {focusNote ? (
-                    <>
-                      <div className="row" style={{ alignItems: "center", gap: 8 }}>
-                        {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
-                        {focusPendingIds.includes(focusId) ? <span className="focusRowSpinner" aria-hidden="true" /> : null}
-                        <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
-                      </div>
-                      {focusNote.file_name ? (
-                        <div className="small" style={{ marginTop: 6 }}>
-                          {focusNote.file_name}{focusNote.mime ? ` (${focusNote.mime})` : ""}
-                        </div>
-                      ) : null}
-                      {getFileKindLabel(focusNote) ? (
-                        <div className="small muted" style={{ marginTop: 4 }}>
-                          {getFileKindLabel(focusNote)}
-                        </div>
-                      ) : null}
-                      <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
-                        {focusNote.text_preview || "(пусто)"}
-                      </div>
-                      {focusNote.url ? (
-                        <a
-                          className="small"
-                          href={focusNote.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ display: "block", marginTop: 10, textDecoration: "underline" }}
-                        >
-                          {focusNote.url}
-                        </a>
-                      ) : null}
-                      <div className="small" style={{ marginTop: 12 }}>
-                        Теги: {Array.from(new Set([...(focusNote.tags ?? []), ...(localTags[focusId] ?? [])])).join(" ") || "-"}
-                      </div>
-                      {focusDiagnostics ? (
-                        <div className="small" style={{ marginTop: 10, color: "#555" }}>
-                          {focusDiagnostics.confidenceValue ? (
-                            <div>Уверенность: {focusDiagnostics.confidenceValue}</div>
-                          ) : null}
-                          {focusDiagnostics.conflictReason ? (
-                            <div>Причина: {focusDiagnostics.conflictReason}</div>
-                          ) : null}
-                          {focusDiagnostics.explanations.length ? (
-                            <div>Пояснения: {focusDiagnostics.explanations.join("; ")}</div>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </>
-                  ) : (
-                    <div className="small">{focusBusy ? "Загрузка..." : "Нет деталей"}</div>
-                  )}
-                </div>
-
-                <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
-                  <Button
-                    data-testid="manual-focus-resolve"
-                    onClick={() => {
-                      triggerFocusPress("resolve");
-                      focusResolve();
-                    }}
-                    disabled={!focusId || focusActionBusy}
-                    title="????????? (Enter)"
-                    aria-label="?????????"
-                    aria-busy={focusPendingType === "resolve" ? "true" : undefined}
-                    className={`focusIconButton${focusPressedAction === "resolve" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✅"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-tag"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("tag");
-                      focusTag();
-                    }}
-                    disabled={!focusId || focusActionBusy}
-                    title="??? (T)"
-                    aria-label="???"
-                    aria-busy={focusPendingType === "tag" ? "true" : undefined}
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "tag" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-archive"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("archive");
-                      focusArchive();
-                    }}
-                    disabled={!focusId || focusActionBusy}
-                    title="????? (A)"
-                    aria-label="?????"
-                    aria-busy={focusPendingType === "archive" ? "true" : undefined}
-                    className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "archive" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-ignore"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("ignore");
-                      void focusIgnore();
-                    }}
-                    disabled={!focusId || focusActionBusy}
-                    title="????? (I)"
-                    aria-label="?????"
-                    aria-busy={focusPendingType === "ignore" ? "true" : undefined}
-                    className={`focusIconButton${focusPressedAction === "ignore" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-delete"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("delete");
-                      focusDelete();
-                    }}
-                    disabled={!focusId || focusActionBusy}
-                    title="??????? (D)"
-                    aria-label="???????"
-                    aria-busy={focusPendingType === "delete" ? "true" : undefined}
-                    className={`focusIconButton${focusPressedAction === "delete" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
-                  </Button>
-                  <Button
-                    data-testid="focus-create-rule"
-                    variant="secondary"
-                    onClick={() => {
-                      triggerFocusPress("create-rule");
-                      openCreateRule();
-                    }}
-                    disabled={!focusId || focusActionBusy}
-                    title="??????? ???????"
-                    aria-label="??????? ???????"
-                    aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
-                    className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
-                  >
-                    {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "➕"}
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      ) : null}
+            <div className="row focusActions" style={{ marginTop: 14, gap: 8 }}>
+              <Button
+                data-testid="manual-focus-resolve"
+                onClick={() => {
+                  triggerFocusPress("resolve");
+                  focusResolve();
+                }}
+                disabled={!focusId || focusActionBusy}
+                title="Применить (Enter)"
+                aria-label="Применить"
+                aria-busy={focusPendingType === "resolve" ? "true" : undefined}
+                className={`focusIconButton${focusPressedAction === "resolve" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "resolve" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✓"}
+              </Button>
+              <Button
+                data-testid="manual-focus-tag"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("tag");
+                  focusTag();
+                }}
+                disabled={!focusId || focusActionBusy}
+                title="Тег (T)"
+                aria-label="Тег"
+                aria-busy={focusPendingType === "tag" ? "true" : undefined}
+                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "tag" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "tag" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🏷️"}
+              </Button>
+              <Button
+                data-testid="manual-focus-archive"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("archive");
+                  focusArchive();
+                }}
+                disabled={!focusId || focusActionBusy}
+                title="Архив (A)"
+                aria-label="Архив"
+                aria-busy={focusPendingType === "archive" ? "true" : undefined}
+                className={`focusIconButton${focusMulti ? " focusIconEmphasis" : ""}${focusPressedAction === "archive" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "archive" ? <span className="focusIconSpinner" aria-hidden="true" /> : "📦"}
+              </Button>
+              <Button
+                data-testid="manual-focus-ignore"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("ignore");
+                  void focusIgnore();
+                }}
+                disabled={!focusId || focusActionBusy}
+                title="Игнор (I)"
+                aria-label="Игнор"
+                aria-busy={focusPendingType === "ignore" ? "true" : undefined}
+                className={`focusIconButton${focusPressedAction === "ignore" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "ignore" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🚫"}
+              </Button>
+              <Button
+                data-testid="manual-focus-delete"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("delete");
+                  focusDelete();
+                }}
+                disabled={!focusId || focusActionBusy}
+                title="Удалить (D)"
+                aria-label="Удалить"
+                aria-busy={focusPendingType === "delete" ? "true" : undefined}
+                className={`focusIconButton${focusPressedAction === "delete" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "delete" ? <span className="focusIconSpinner" aria-hidden="true" /> : "🗑️"}
+              </Button>
+              <Button
+                data-testid="focus-create-rule"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("create-rule");
+                  openCreateRule();
+                }}
+                disabled={!focusId || focusActionBusy}
+                title="Создать правило"
+                aria-label="Создать правило"
+                aria-busy={focusPendingType === "create-rule" ? "true" : undefined}
+                className={`focusIconButton${focusSingle ? " focusIconPrimary" : ""}${focusPressedAction === "create-rule" ? " focusIconPressed" : ""}`}
+              >
+                {focusPendingType === "create-rule" ? <span className="focusIconSpinner" aria-hidden="true" /> : "✚"}
+              </Button>
+            </div>
+          </>
+        )}
+      </SideSheet>
 
       {createRuleOpen ? (
         <div
@@ -2825,3 +2906,5 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
+

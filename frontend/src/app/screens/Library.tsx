@@ -2,6 +2,7 @@
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
+import SideSheet from "../components/SideSheet";
 import { Input } from "../../ui/primitives";
 
 type StatusFilter = "all" | "inbox" | "archived" | "deleted";
@@ -125,6 +126,7 @@ export default function Library() {
     setDraftTypes(emptyTypes);
     setStatus("all");
     setTypeFilters(emptyTypes);
+    setFiltersOpen(false);
     const nextParams = new URLSearchParams(params);
     nextParams.delete("status");
     setParams(nextParams, { replace: true });
@@ -209,58 +211,14 @@ export default function Library() {
               Сбросить всё
             </button>
           ) : null}
-          <div className="relative">
-            <button
-              type="button"
-              className="pill"
-              onClick={() => setFiltersOpen((prev) => !prev)}
-              aria-expanded={filtersOpen}
-            >
-              Фильтры ▾
-            </button>
-            {filtersOpen ? (
-              <div className="filtersDropdown">
-                <div className="text-xs uppercase tracking-widest text-white/40">Статус</div>
-                <div className="mt-2 flex flex-col gap-2">
-                  {STATUS_OPTIONS.map((opt) => (
-                    <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
-                      <input
-                        type="radio"
-                        name="status"
-                        value={opt.value}
-                        checked={draftStatus === opt.value}
-                        onChange={() => setDraftStatus(opt.value)}
-                        className="accent-white"
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
-                </div>
-                <div className="mt-4 text-xs uppercase tracking-widest text-white/40">Тип</div>
-                <div className="mt-2 flex flex-col gap-2">
-                  {TYPE_OPTIONS.map((opt) => (
-                    <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
-                      <input
-                        type="checkbox"
-                        checked={draftTypes[opt.value]}
-                        onChange={() => toggleDraftType(opt.value)}
-                        className="accent-white"
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <button type="button" className="pill" onClick={resetFilters} disabled={filtersApplying}>
-                    Сбросить всё
-                  </button>
-                  <button type="button" className="pill" onClick={applyFilters} disabled={filtersApplying}>
-                    Применить
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            className="pill"
+            onClick={() => setFiltersOpen(true)}
+            aria-expanded={filtersOpen}
+          >
+            Фильтры ▾
+          </button>
         </div>
 
         <div className="wn-surface p-4">
@@ -299,6 +257,59 @@ export default function Library() {
           </div>
         </div>
 
+        <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Фильтры">
+          <div className="col" style={{ gap: 16 }}>
+            <div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Статус</div>
+              <div className="mt-2 flex flex-col gap-2">
+                {STATUS_OPTIONS.map((opt) => (
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
+                    <input
+                      type="radio"
+                      name="status"
+                      value={opt.value}
+                      checked={draftStatus === opt.value}
+                      onChange={() => setDraftStatus(opt.value)}
+                      className="accent-white"
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Тип</div>
+              <div className="mt-2 flex flex-col gap-2">
+                {TYPE_OPTIONS.map((opt) => (
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
+                    <input
+                      type="checkbox"
+                      checked={draftTypes[opt.value]}
+                      onChange={() => toggleDraftType(opt.value)}
+                      className="accent-white"
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Домены</div>
+              <div className="mt-2 text-sm text-white/50">Секция будет доступна позже.</div>
+            </div>
+
+            <div className="row" style={{ gap: 10, marginTop: 8 }}>
+              <button type="button" className="pill" onClick={resetFilters} disabled={filtersApplying}>
+                Сбросить всё
+              </button>
+              <button type="button" className="pill" onClick={applyFilters} disabled={filtersApplying}>
+                Применить
+              </button>
+            </div>
+          </div>
+        </SideSheet>
       </div>
     </AppShell>
   );
