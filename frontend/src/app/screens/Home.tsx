@@ -8,6 +8,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import ToastUndo from "../components/ToastUndo";
 import SettingsMenu from "../components/SettingsMenu";
 import { useAutoProcessToast } from "../state/autoProcessToastContext";
+import { Info, Settings } from "lucide-react";
 
 import { Input } from "../../ui/primitives";
 
@@ -180,36 +181,36 @@ export default function Home(props: { token: string }) {
             onKeyDown={(e) => {
               if (e.key === "Enter") goSearch();
             }}
-            className="bg-white/5 text-white placeholder:text-white/40 border-white/10 shadow-none focus-visible:ring-white/20"
+            className="md:w-[320px]"
           />
-          <button className="wn-btn w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
+          <button className="btnSecondary w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
             Найти
           </button>
         </div>
 
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
           {/* Входящие */}
-          <div className="wn-surface p-4 md:p-5" data-testid="tile-inbox">
+          <div className="card card-pad" data-testid="tile-inbox">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
-                <div className="wn-title">Инбокс</div>
-                <span className="wn-chip tileCount" data-testid="inbox-count">
+                <div className="t-h2">Инбокс</div>
+                <span className="pill tileCount" data-testid="inbox-count">
                   {inboxCount}
                 </span>
               </div>
-              <div className="wn-muted text-sm">без тегов · требуют разбора</div>
+              <div className="t-mute text-sm">без тегов · требуют разбора</div>
             </div>
-            <div className="wn-divider my-4" />
+            <div className="divider my-4" />
             <div className="flex flex-col gap-3">
               <button
-                className="wn-btn-primary w-full"
+                className="btnSecondary w-full"
                 onClick={() => nav("/process")}
                 disabled={inboxCount === 0 || busy}
               >
                 Разобрать вручную
               </button>
               <button
-                className="wn-btn-primary w-full"
+                className="btnPrimary w-full"
                 data-testid="autosort-run"
                 onClick={runAuto}
                 disabled={busy}
@@ -217,28 +218,30 @@ export default function Home(props: { token: string }) {
               >
                 {busy ? "Разбираю…" : "Авторазобрать сейчас"}
               </button>
-              <p className="text-xs text-white/50">
+              <p className="text-xs text-[var(--muted2)]">
                 Заметки покидают Входящие, если получили хотя бы один тег{" "}
                 <Tooltip.Provider>
-                  <Tooltip.Root>
-                    <Tooltip.Trigger asChild>
-                      <span className="inline-flex items-center text-[12px] opacity-60 hover:opacity-100">ℹ️</span>
-                    </Tooltip.Trigger>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger asChild>
+                      <span className="inline-flex items-center text-[12px] opacity-60 hover:opacity-100">
+                        <Info size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+                      </span>
+                      </Tooltip.Trigger>
                     <Tooltip.Content
                       side="top"
                       align="center"
-                      className="z-50 max-w-[260px] rounded-lg border border-white/10 bg-black/80 px-3 py-2 text-xs text-white shadow-xl"
+                      className="z-50 max-w-[260px] rounded-lg border border-[var(--glass-border)] bg-[var(--glass)] px-3 py-2 text-xs text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)]"
                     >
                       Входящие содержат только заметки без тегов.
                       <br />
                       Если теги добавлены — заметка перемещается в Библиотеку.
-                      <Tooltip.Arrow className="fill-black/80" />
+                      <Tooltip.Arrow className="fill-[var(--glass)]" />
                     </Tooltip.Content>
                   </Tooltip.Root>
                 </Tooltip.Provider>
               </p>
               {manualCount > 0 ? (
-                <p className="text-sm text-yellow-400">
+                <p className="text-sm text-[var(--warn)]">
                   {manualCount} {leftoverLabel} не удалось обработать —{" "}
                   <a href="#/process" className="underline">
                     Ручной разбор
@@ -249,15 +252,15 @@ export default function Home(props: { token: string }) {
           </div>
 
           {/* Domain rules */}
-          <div className="wn-surface p-4 md:p-5">
+          <div className="card card-pad">
             <div className="flex items-center justify-between gap-4">
-              <div className="wn-title">Доменные правила</div>
+              <div className="t-h2">Доменные правила</div>
               <button
-                className="wn-btn h-9 w-10 justify-center px-0 text-white hover:bg-white/10"
+                className="btnGhost h-9 w-10 justify-center px-0"
                 aria-label="Настройки доменных правил"
                 onClick={() => nav("/settings#domains")}
               >
-                ⚙
+                <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
               </button>
             </div>
 
@@ -268,23 +271,23 @@ export default function Home(props: { token: string }) {
                     <button
                       key={d.id}
                       type="button"
-                      className="wn-row px-3 py-2 text-left"
+                      className="list-row px-3 py-2 text-left"
                       onClick={() => nav("/settings#domains")}
                       aria-label={`Открыть правило ${d.domain}`}
                     >
                       <div className="flex flex-col">
                         <span className="font-semibold">{d.domain}</span>
-                        <span className="wn-muted">→ {d.tag_name}</span>
+                        <span className="t-mute">→ {d.tag_name}</span>
                       </div>
-                      <span className="wn-chip">({d.count})</span>
+                      <span className="pill">({d.count})</span>
                     </button>
                   ))}
                 </div>
 
-                {hiddenCount > 0 ? <div className="mt-3 text-xs text-white/50">+ ещё {hiddenCount}</div> : null}
+                {hiddenCount > 0 ? <div className="mt-3 text-xs text-[var(--muted2)]">+ ещё {hiddenCount}</div> : null}
               </>
             ) : (
-              <div className="mt-4 text-sm text-white/50">Пока нет доменных правил.</div>
+              <div className="mt-4 text-sm text-[var(--muted2)]">Пока нет доменных правил.</div>
             )}
           </div>
         </div>
@@ -293,16 +296,16 @@ export default function Home(props: { token: string }) {
         <div className="flex flex-col gap-4">
           {timelineSections.map((section) => (
             <div key={section.title} className="flex flex-col gap-2">
-              <div className="wn-muted text-xs uppercase tracking-widest">{section.title}</div>
-              <div className="flex flex-col">
+              <div className="t-sub">{section.title}</div>
+              <div className="list">
                 {section.items.map((item) => (
                   <div
                     key={`${section.title}-${item.title}-${item.time}`}
-                    className="flex items-center gap-2 border-b border-white/5 py-1.5 last:border-b-0"
+                    className="list-row"
                   >
                     <span className="text-sm">{item.icon}</span>
                     <span className="flex-1 text-sm">{item.title}</span>
-                    <span className="wn-muted text-xs">{item.time}</span>
+                    <span className="t-mute text-xs">{item.time}</span>
                   </div>
                 ))}
               </div>
@@ -310,11 +313,11 @@ export default function Home(props: { token: string }) {
           ))}
         </div>
 
-        <div className="wn-muted">
+        <div className="t-mute">
           Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
         </div>
 
-        <button className="wn-btn w-full" onClick={() => nav("/library")}>
+        <button className="btnGhost w-full" onClick={() => nav("/library")}>
           Библиотека (Все заметки)
         </button>
       </div>

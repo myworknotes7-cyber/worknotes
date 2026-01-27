@@ -1,4 +1,5 @@
-п»їimport { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { X } from "lucide-react";
 
 type Props = {
   processedCount?: number;
@@ -22,38 +23,38 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
   }
 
   return (
-    <div className="fixed inset-0 z-50 pointer-events-none">
-      <div className="pointer-events-auto absolute left-1/2 top-1/2 w-[360px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
-        <div className="flex items-start justify-between gap-4">
-          <div className="text-sm font-semibold">вњ… РђРІС‚РѕСЂР°Р·Р±РѕСЂ Р·Р°РІРµСЂС€С‘РЅ</div>
-          <button className="text-white/60 hover:text-white" onClick={onClose} aria-label="Р—Р°РєСЂС‹С‚СЊ">
-            Г—
+    <div className="toast" role="status" aria-live="polite" data-testid="auto-process-toast">
+      <div className="flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="text-sm font-semibold">? Авторазбор завершён</div>
+          <button className="btnGhost h-7 w-7 justify-center px-0" onClick={onClose} aria-label="Закрыть">
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
         {hasData ? (
-          <div className="mt-3 space-y-1 text-sm">
+          <div className="mt-2 space-y-1 text-sm">
             {processedCount ? (
-              <div>вњ” {processedCount} Р·Р°РјРµС‚РѕРє РѕР±СЂР°Р±РѕС‚Р°РЅРѕ Рё РїРѕРєРёРЅСѓР»Рё Р’С…РѕРґСЏС‰РёРµ</div>
+              <div>? {processedCount} заметок обработано и покинули Входящие</div>
             ) : null}
             {failedCount ? (
-              <div className="text-yellow-300">
-                вќЊ {failedCount} Р·Р°РјРµС‚РѕРє РЅРµ СѓРґР°Р»РѕСЃСЊ РѕР±СЂР°Р±РѕС‚Р°С‚СЊ вЂ” С‚СЂРµР±СѓСЋС‚ СЂСѓС‡РЅРѕРіРѕ СЂР°Р·Р±РѕСЂР°
+              <div className="text-[var(--warn)]">
+                ? {failedCount} заметок не удалось обработать — требуют ручного разбора
               </div>
             ) : null}
           </div>
         ) : (
-          <div className="mt-3 text-sm text-white/70">РђРІС‚РѕСЂР°Р·Р±РѕСЂ Р·Р°РІРµСЂС€С‘РЅ. РќРµС‚ РЅРѕРІС‹С… РёР·РјРµРЅРµРЅРёР№.</div>
+          <div className="mt-2 text-sm text-[var(--muted)]">Авторазбор завершён. Нет новых изменений.</div>
         )}
+      </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button className="wn-btn-primary" type="button" onClick={handleLibrary}>
-            РЎРјРѕС‚СЂРµС‚СЊ РѕР±СЂР°Р±РѕС‚Р°РЅРЅС‹Рµ
-          </button>
-          <button className="wn-btn" type="button" onClick={handleManual}>
-            РџРµСЂРµР№С‚Рё РІ СЂСѓС‡РЅРѕР№ СЂР°Р·Р±РѕСЂ
-          </button>
-        </div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btnPrimary" type="button" onClick={handleLibrary}>
+          Смотреть обработанные
+        </button>
+        <button className="btnSecondary" type="button" onClick={handleManual}>
+          Перейти в ручной разбор
+        </button>
       </div>
     </div>
   );

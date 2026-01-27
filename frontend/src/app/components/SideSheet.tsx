@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 
 type SideSheetVariant = "right" | "bottom";
 
@@ -21,7 +22,7 @@ export default function SideSheet(props: SideSheetProps) {
   const touchStartY = useRef<number | null>(null);
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 640px)");
+    const mq = window.matchMedia("(max-width: 767px)");
     const handle = () => setIsMobile(mq.matches);
     handle();
     mq.addEventListener("change", handle);
@@ -49,18 +50,18 @@ export default function SideSheet(props: SideSheetProps) {
     };
   }, [isOpen]);
 
-  const effectiveVariant: SideSheetVariant = variant ?? (isMobile ? "bottom" : "right");
+  const effectiveVariant: SideSheetVariant = isMobile ? "bottom" : (variant ?? "right");
 
   const panelClass = useMemo(() => {
     return effectiveVariant === "bottom"
-      ? "h-[90vh] w-full rounded-t-[18px] rounded-b-none border-t border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)] animate-[sideSheetInBottom_200ms_ease] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] flex flex-col"
-      : "h-full w-[360px] max-w-full rounded-l-[18px] border-l border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)] animate-[sideSheetInRight_200ms_ease] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] flex flex-col";
+      ? "bottom-sheet"
+      : "inspector";
   }, [effectiveVariant]);
 
   const overlayClass = useMemo(() => {
     return effectiveVariant === "bottom"
-      ? "fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px] animate-[sideSheetFade_160ms_ease]"
-      : "fixed inset-0 z-[60] flex items-stretch justify-end bg-black/25 backdrop-blur-[10px] animate-[sideSheetFade_160ms_ease]";
+      ? "sheetBackdrop flex items-end justify-center animate-[sideSheetFade_160ms_ease]"
+      : "sheetBackdrop flex items-stretch justify-end animate-[sideSheetFade_160ms_ease]";
   }, [effectiveVariant]);
 
   function handleTouchStart(event: React.TouchEvent) {
@@ -96,16 +97,21 @@ export default function SideSheet(props: SideSheetProps) {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
       >
+        {effectiveVariant === "bottom" ? (
+          <div className="mb-2 flex justify-center">
+            <div className="h-1.5 w-12 rounded-full bg-[var(--muted2)] opacity-70" />
+          </div>
+        ) : null}
         <div className="mb-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[15px] font-bold">{header ?? title}</div>
           <button
             type="button"
-            className="h-8 w-8 rounded-full text-[16px] text-[var(--text)] hover:bg-[var(--surface2)]"
+            className="btnGhost h-8 w-8 justify-center px-0"
             onClick={onClose}
             aria-label={closeLabel ?? "Закрыть"}
             data-testid={closeTestId}
           >
-            X
+            <X size={18} strokeWidth={1.5} />
           </button>
         </div>
         <div className="flex-1 overflow-auto pr-0.5">{children}</div>

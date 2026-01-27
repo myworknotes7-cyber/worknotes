@@ -23,8 +23,8 @@ export function Button({
 
   const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
     primary: "btnPrimary",
-    secondary: "btn",
-    ghost: "btn-ghost",
+    secondary: "btnSecondary",
+    ghost: "btnGhost",
     danger: "btnDanger",
   };
 

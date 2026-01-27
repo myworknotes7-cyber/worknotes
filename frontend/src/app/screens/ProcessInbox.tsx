@@ -2749,7 +2749,7 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="small">Папка</div>
                 {domains.length ? (
                   <select
-                    className="h-11 w-full rounded-xl bg-white border border-black/10 px-3 text-sm shadow-sm"
+                    className="input h-11"
                     value={createRuleTarget}
                     onChange={(e) => setCreateRuleTarget(e.target.value)}
                   >
@@ -2888,5 +2888,6 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
 
 

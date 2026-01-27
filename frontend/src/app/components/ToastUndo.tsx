@@ -27,7 +27,7 @@ export default function ToastUndo(props: Props) {
 
   return (
     <div className="toast" role="status" aria-live="polite" data-testid="toast">
-      <div style={{ fontSize: 13, flex: 1 }}>{props.message}</div>
+      <div className="text-sm" style={{ flex: 1 }}>{props.message}</div>
 
       {showUndo || showSecondary ? (
         <div className="toastActions">
