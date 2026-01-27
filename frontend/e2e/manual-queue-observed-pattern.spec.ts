@@ -62,10 +62,10 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
   const seed = await authAndSeed(request, page);
 
   await page.goto("/#/");
-  const inboxTile = page.getByTestId("tile-inbox");
-  await expect(inboxTile).toBeVisible({ timeout: 15000 });
-  await expect.poll(async () => parseCount(await inboxTile.innerText()), { timeout: 15000 }).toBeGreaterThan(0);
-  const inboxInitial = parseCount(await inboxTile.innerText());
+  const inboxCount = page.getByTestId("inbox-count");
+  await expect(inboxCount).toBeVisible({ timeout: 15000 });
+  await expect.poll(async () => parseCount(await inboxCount.innerText()), { timeout: 15000 }).toBeGreaterThan(0);
+  const inboxInitial = parseCount(await inboxCount.innerText());
   const backendFolder = page
     .getByRole("button", { name: /backend\.local/i })
     .first();
@@ -92,9 +92,11 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
 
     await page.getByTestId(`manual-item-checkbox-${noteId}`).check();
     await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+    await expect(page.getByTestId("selection-count")).toContainText("Выбрано");
+    await expect(page.getByTestId("action-focus")).toBeEnabled();
 
     await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("manual-focus")).toBeVisible();
+    await expect(page.getByTestId("manual-focus")).toBeVisible({ timeout: 15000 });
     await page.getByTestId("manual-focus-resolve").click();
     await expect(page.getByTestId("resolve-modal")).toBeVisible();
     await selectResolveDomain(page, "backend.local");
@@ -132,8 +134,8 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
   }
 
   await page.goto("/#/");
-  await expect.poll(async () => parseCount(await inboxTile.innerText()), { timeout: 15000 }).toBeGreaterThan(0);
-  const inboxAfter = parseCount(await inboxTile.innerText());
+  await expect.poll(async () => parseCount(await inboxCount.innerText()), { timeout: 15000 }).toBeGreaterThan(0);
+  const inboxAfter = parseCount(await inboxCount.innerText());
   const backendAfter =
     (await backendFolder.count()) > 0
       ? parseCount(await backendFolder.innerText())

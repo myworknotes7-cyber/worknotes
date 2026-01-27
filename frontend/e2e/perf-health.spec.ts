@@ -58,7 +58,7 @@ test.describe("@perf", () => {
 
     const start = Date.now();
     await page.getByTestId("autosort-run").click();
-    await expect(page.getByTestId("toast")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Авторазбор завершён/)).toBeVisible({ timeout: 15000 });
     const elapsed = Date.now() - start;
     console.log(`[perf] autosort elapsed=${elapsed}ms`);
     expect(elapsed).toBeLessThanOrEqual(AUTOSORT_INTERACTION_BUDGET_MS);

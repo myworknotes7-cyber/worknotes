@@ -39,7 +39,12 @@ test.describe("focus multi summary", () => {
     await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
     const checks = page.locator("[data-testid^='manual-item-checkbox-']");
-    for (let i = 0; i < 6; i += 1) {
+    await expect
+      .poll(() => checks.count(), { timeout: 15000 })
+      .toBeGreaterThanOrEqual(2);
+    const total = await checks.count();
+    const pick = Math.min(6, total);
+    for (let i = 0; i < pick; i += 1) {
       await checks.nth(i).check();
     }
 

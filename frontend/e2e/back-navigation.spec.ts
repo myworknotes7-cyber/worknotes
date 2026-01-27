@@ -64,15 +64,16 @@ test.beforeEach(async ({ page, request }) => {
 
 test("back from photo card returns to Home and BackButton show/hide is called", async ({ page }) => {
   await page.goto("/#/");
+  await expect(page.getByTestId("tile-inbox")).toBeVisible();
 
-  await page.getByTestId("tile-photo").click();
+  await page.goto("/#/box/photo");
   await expect(page).toHaveURL(/#\/box\/photo/);
   await expect.poll(async () => {
     return await page.evaluate(() => (window as any).__bbCalls || []);
   }).toContain("show");
 
   await page.getByRole("button", { name: "Назад" }).click();
-  await expect(page.getByTestId("tile-photo")).toBeVisible();
+  await expect(page.getByTestId("tile-inbox")).toBeVisible();
 
   await expect.poll(async () => {
     return await page.evaluate(() => (window as any).__bbCalls || []);

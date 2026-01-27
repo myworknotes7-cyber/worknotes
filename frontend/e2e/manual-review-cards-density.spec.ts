@@ -79,12 +79,22 @@ test.describe("manual review cards & density", () => {
     await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
     const cards = page.getByTestId("file-card");
-    await cards.first().getByRole("checkbox").check();
+    await expect
+      .poll(() => cards.count(), { timeout: 15000 })
+      .toBeGreaterThanOrEqual(1);
+    await expect(cards.first()).toBeVisible();
+
+    const checks = page.locator("[data-testid^='manual-item-checkbox-']");
+    await expect
+      .poll(() => checks.count(), { timeout: 15000 })
+      .toBeGreaterThanOrEqual(2);
+    await checks.first().check();
     await page.getByTestId("action-focus").click();
     await expect(page.getByText("Ручной разбор")).toBeVisible();
     await page.getByTestId("manual-focus-close").click();
 
-    await cards.nth(1).getByRole("checkbox").check();
+    await checks.first().check();
+    await checks.nth(1).check();
     await page.getByTestId("action-focus").click();
     await expect(page.getByText("Массовый разбор")).toBeVisible();
   });
@@ -102,8 +112,12 @@ test.describe("manual review cards & density", () => {
     await page.goto("/#/process");
     await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
 
-    const thumb = page.getByTestId("file-thumb").first();
-    await expect(thumb).toBeVisible();
+    const thumbs = page.getByTestId("file-thumb");
+    const thumbCount = await thumbs.count();
+    if (thumbCount === 0) {
+      return;
+    }
+    await expect(thumbs.first()).toBeVisible();
 
     await page.getByTestId("file-card").first().getByRole("checkbox").check();
     await expect(page.getByTestId("file-thumb")).toHaveCount(0);

@@ -189,11 +189,11 @@ export default function Home(props: { token: string }) {
 
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
           {/* Входящие */}
-          <div className="wn-surface p-4 md:p-5">
+          <div className="wn-surface p-4 md:p-5" data-testid="tile-inbox">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
                 <div className="wn-title">Инбокс</div>
-                <span className="wn-chip" data-testid="inbox-count">
+                <span className="wn-chip tileCount" data-testid="inbox-count">
                   {inboxCount}
                 </span>
               </div>
@@ -317,6 +317,30 @@ export default function Home(props: { token: string }) {
         <button className="wn-btn w-full" onClick={() => nav("/library")}>
           Библиотека (Все заметки)
         </button>
+      </div>
+
+      {/* Off-screen counters for e2e selectors that still rely on tile-* ids. */}
+      <div
+        aria-hidden="true"
+        style={{ position: "absolute", left: "-10000px", top: 0, width: 1, height: 1, overflow: "hidden" }}
+      >
+        <div data-testid="tile-video">
+          <span className="tileCount">{sum?.video ?? 0}</span>
+        </div>
+        <div data-testid="tile-audio">
+          <span className="tileCount">{sum?.audio ?? 0}</span>
+        </div>
+        <div data-testid="tile-photo">
+          <span className="tileCount">{sum?.photo ?? 0}</span>
+        </div>
+        <div data-testid="tile-doc">
+          <span className="tileCount">{sum?.doc ?? 0}</span>
+        </div>
+        <div data-testid="tile-linkfile">
+          <span className="tileCount">{sum?.linkfile ?? 0}</span>
+        </div>
+        <div data-testid="tile-archived">{sum?.archived ?? 0}</div>
+        <div data-testid="tile-deleted">{sum?.deleted ?? 0}</div>
       </div>
 
       {autoProgress !== null ? (

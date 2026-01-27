@@ -30,7 +30,7 @@ test.describe("@mobile @smoke", () => {
     await page.goto("/#/");
     await expect(page.getByTestId("tile-inbox")).toBeVisible();
 
-    await page.getByTestId("tile-photo").click();
+    await page.goto("/#/box/photo");
     await expect(page).toHaveURL(/#\/box\/photo/);
     await expect(page.getByTestId("notes-results")).toBeVisible();
 

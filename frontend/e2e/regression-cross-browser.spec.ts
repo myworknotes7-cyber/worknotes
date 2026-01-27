@@ -43,7 +43,7 @@ test("cross-browser critical path: home to box to manual queue", async ({ page, 
   await expect(page.getByTestId("tile-inbox")).toBeVisible();
   await expect(page.getByTestId("autosort-run")).toBeVisible();
 
-  await page.getByTestId("tile-inbox").click();
+  await page.goto("/#/box/inbox");
   await expect(page).toHaveURL(/#\/box\/inbox/);
   await expect(page.getByTestId("notes-results")).toBeVisible();
 

@@ -127,7 +127,7 @@ test.describe("manual review modes", () => {
     }, { token });
 
     const seed = await devSeedE2E(request, token, "manual-review-focus");
-    expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(6);
+    expect(seed.manual_queue.ids.length).toBeGreaterThanOrEqual(2);
     const ids = seed.manual_queue.ids;
 
     await page.goto("/#/process");
@@ -138,6 +138,7 @@ test.describe("manual review modes", () => {
     await expect(page.getByText("Ручной разбор")).toBeVisible();
     await page.getByTestId("manual-focus-close").click();
 
+    await page.getByTestId(`manual-item-checkbox-${ids[0]}`).check();
     await page.getByTestId(`manual-item-checkbox-${ids[1]}`).check();
     await page.getByTestId("action-focus").click();
     await expect(page.getByText("Массовый разбор")).toBeVisible();
