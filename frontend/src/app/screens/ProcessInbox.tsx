@@ -2539,7 +2539,7 @@ export default function ProcessInbox(props: { token: string }) {
               Снять всё
             </Button>
             <Card className="p-2" style={{ marginTop: 10 }}>
-              <div className="col" style={{ gap: 8, maxHeight: 260, overflowY: "auto" }} data-testid="focus-selected-list">
+              <div className="col overscroll-contain" style={{ gap: 8, maxHeight: 260, overflowY: "auto" }} data-testid="focus-selected-list">
                 {focusDisplayItems.length ? (
                   focusDisplayItems.map((entry) => (
                     <div key={entry.id} className="row" style={{ gap: 10, alignItems: "center" }} data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>

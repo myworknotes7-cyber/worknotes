@@ -114,7 +114,7 @@ export default function SideSheet(props: SideSheetProps) {
             <X size={18} strokeWidth={1.5} />
           </button>
         </div>
-        <div className="flex-1 overflow-auto pr-0.5">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain pr-0.5">{children}</div>
       </div>
     </div>
   );

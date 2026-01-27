@@ -1,5 +1,5 @@
-import { useNavigate } from "react-router-dom";
-import { X } from "lucide-react";
+п»їimport { useNavigate } from "react-router-dom";
+import { AlertTriangle, Check, CheckCircle2, X } from "lucide-react";
 
 type Props = {
   processedCount?: number;
@@ -23,38 +23,50 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
   }
 
   return (
-    <div className="toast" role="status" aria-live="polite" data-testid="auto-process-toast">
-      <div className="flex-1">
+    <div
+      className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center"
+      role="status"
+      aria-live="polite"
+      data-testid="auto-process-toast"
+    >
+      <div className="card-glass pointer-events-auto w-[420px] max-w-[92vw] px-4 py-3.5 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
-          <div className="text-sm font-semibold">? Авторазбор завершён</div>
-          <button className="btnGhost h-7 w-7 justify-center px-0" onClick={onClose} aria-label="Закрыть">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <CheckCircle2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+            РђРІС‚РѕСЂР°Р·Р±РѕСЂ Р·Р°РІРµСЂС€С‘РЅ
+          </div>
+          <button className="btnGhost h-7 w-7 justify-center px-0" onClick={onClose} aria-label="Р—Р°РєСЂС‹С‚СЊ">
             <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
         {hasData ? (
-          <div className="mt-2 space-y-1 text-sm">
+          <div className="space-y-1 text-sm">
             {processedCount ? (
-              <div>? {processedCount} заметок обработано и покинули Входящие</div>
+              <div className="flex items-center gap-2">
+                <Check size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+                {processedCount} Р·Р°РјРµС‚РѕРє РѕР±СЂР°Р±РѕС‚Р°РЅРѕ Рё РїРѕРєРёРЅСѓР»Рё Р’С…РѕРґСЏС‰РёРµ
+              </div>
             ) : null}
             {failedCount ? (
-              <div className="text-[var(--warn)]">
-                ? {failedCount} заметок не удалось обработать — требуют ручного разбора
+              <div className="flex items-center gap-2 text-[var(--warn)]">
+                <AlertTriangle size={16} strokeWidth={1.5} className="text-[var(--warn)]" />
+                {failedCount} Р·Р°РјРµС‚РѕРє РЅРµ СѓРґР°Р»РѕСЃСЊ РѕР±СЂР°Р±РѕС‚Р°С‚СЊ вЂ” С‚СЂРµР±СѓСЋС‚ СЂСѓС‡РЅРѕРіРѕ СЂР°Р·Р±РѕСЂР°
               </div>
             ) : null}
           </div>
         ) : (
-          <div className="mt-2 text-sm text-[var(--muted)]">Авторазбор завершён. Нет новых изменений.</div>
+          <div className="text-sm text-[var(--muted)]">РђРІС‚РѕСЂР°Р·Р±РѕСЂ Р·Р°РІРµСЂС€С‘РЅ. РќРµС‚ РЅРѕРІС‹С… РёР·РјРµРЅРµРЅРёР№.</div>
         )}
-      </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button className="btnPrimary" type="button" onClick={handleLibrary}>
-          Смотреть обработанные
-        </button>
-        <button className="btnSecondary" type="button" onClick={handleManual}>
-          Перейти в ручной разбор
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className="btnPrimary" type="button" onClick={handleLibrary}>
+            РЎРјРѕС‚СЂРµС‚СЊ РѕР±СЂР°Р±РѕС‚Р°РЅРЅС‹Рµ
+          </button>
+          <button className="btnSecondary" type="button" onClick={handleManual}>
+            РџРµСЂРµР№С‚Рё РІ СЂСѓС‡РЅРѕР№ СЂР°Р·Р±РѕСЂ
+          </button>
+        </div>
       </div>
     </div>
   );

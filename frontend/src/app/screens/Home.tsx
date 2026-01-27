@@ -347,9 +347,12 @@ export default function Home(props: { token: string }) {
       </div>
 
       {autoProgress !== null ? (
-        <div className="fixed inset-0 z-50 pointer-events-none">
-          <div className="pointer-events-auto absolute left-1/2 top-1/2 w-[360px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
-            <div className="text-sm font-semibold"><RefreshCcw size={16} strokeWidth={1.5} className="text-[var(--muted)]" /> Авторазбор запущен…</div>
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center">
+          <div className="pointer-events-auto w-[360px] max-w-[92vw] rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <RefreshCcw size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+              Авторазбор запущен…
+            </div>
             <div className="mt-3 h-2 w-full rounded-full bg-white/10">
               <div
                 className="h-full rounded-full bg-white/70 transition-all"

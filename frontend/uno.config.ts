@@ -38,18 +38,18 @@ export default defineConfig({
     "col": "flex flex-col gap-2.5",
 
     // Surfaces
-    "card": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-sm)]",
+    "card": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-sm)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "card-pad": "p-4 md:p-5",
-    "card-glass": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--glass)] text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)]",
-    "panel": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--surface)] shadow-[var(--shadow-md)]",
-    "divider": "h-px w-full bg-[var(--glass-border)]",
+    "card-glass": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--glass)] text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "panel": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--surface)] shadow-[var(--shadow-md)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "divider": "h-px w-full bg-[var(--divider)]",
 
     // Text
-    "t-h1": "text-2xl md:text-3xl font-semibold tracking-tight",
-    "t-h2": "text-lg md:text-xl font-semibold tracking-tight",
-    "t-body": "text-sm md:text-[15px]",
-    "t-sub": "text-xs uppercase tracking-[0.2em] text-[var(--muted2)]",
-    "t-mute": "text-[var(--muted)]",
+    "t-h1": "text-2xl md:text-[28px] font-semibold tracking-tight text-[var(--text)]",
+    "t-h2": "text-[17px] md:text-[18px] font-semibold tracking-tight text-[var(--text)]",
+    "t-body": "text-sm md:text-[15px] text-[var(--text)] leading-[1.45]",
+    "t-sub": "text-[11px] uppercase tracking-[0.22em] text-[var(--muted2)]",
+    "t-mute": "text-[13px] text-[var(--muted2)]",
     "h1": "t-h1",
     "h2": "t-h2",
     "wn-title": "t-h2",
@@ -58,7 +58,7 @@ export default defineConfig({
     "wn-muted": "t-mute text-sm",
 
     // Controls
-    "btn": "inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium transition border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface2)] active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)] focus-visible:(outline-none shadow-[var(--ring)])",
+    "btn": "inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface2)] active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)] focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "btnPrimary": "btn border-transparent bg-[var(--accent)] text-white hover:brightness-110",
     "btnSecondary": "btn bg-[var(--surface2)]",
     "btnGhost": "btn border-transparent bg-transparent hover:bg-white/10",
@@ -69,22 +69,22 @@ export default defineConfig({
     "wn-chip": "pill",
 
     "input":
-      "w-full rounded-[var(--radius-md)] border border-[var(--control-border)] bg-[var(--control-bg)] px-[14px] py-3 text-sm text-[var(--control-text)] outline-none transition placeholder:text-[var(--control-muted)] hover:bg-[var(--control-bg-hover)] focus:(border-[var(--control-border-focus)] shadow-[var(--ring-strong)]) disabled:(cursor-not-allowed bg-[var(--control-disabled-bg)] text-[var(--control-disabled-text)] border-[var(--control-disabled-border)])",
+      "w-full rounded-[var(--radius-md)] border border-[var(--control-border)] bg-[var(--control-bg)] px-[14px] py-3 text-sm text-[var(--control-text)] outline-none placeholder:text-[var(--control-muted)] hover:bg-[var(--control-bg-hover)] focus:(border-[var(--control-border-focus)] shadow-[var(--ring-strong)]) disabled:(cursor-not-allowed bg-[var(--control-disabled-bg)] text-[var(--control-disabled-text)] border-[var(--control-disabled-border)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "pill": "inline-flex items-center gap-2 rounded-full px-3 py-2 text-[13px] border border-[var(--glass-border)] bg-[var(--surface2)] text-[var(--muted)] disabled:(opacity-60 cursor-not-allowed)",
 
     // Lists
-    "list": "flex flex-col gap-1 rounded-[14px] border border-[var(--glass-border)] bg-[var(--surface2)] p-2",
-    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-3 min-h-[44px] cursor-pointer transition active:translate-y-[1px] active:bg-white/10 md:hover:bg-white/5",
-    "row-actions": "flex items-center gap-2 text-[var(--muted)]",
+    "list": "flex flex-col gap-1 rounded-[14px] bg-[var(--surface2)] p-2 divide-y divide-[var(--divider)]",
+    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-3 min-h-[44px] cursor-pointer md:hover:bg-white/5 active:translate-y-[1px] active:bg-white/10 focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "row-actions": "flex items-center gap-2 text-[var(--muted2)] opacity-80",
 
     // Overlays / Sheets
     "sheetBackdrop": "fixed inset-0 z-[60] flex items-end justify-center bg-black/35 backdrop-blur-[6px]",
     "sheetBackdropTop": "items-start pt-[calc(env(safe-area-inset-top,0px)+12px)]",
-    "inspector": "card-glass w-[360px] max-w-full h-full rounded-l-[18px] rounded-r-none border-l border-[var(--glass-border)] shadow-[var(--shadow-lg)] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] flex flex-col animate-[sideSheetInRight_200ms_ease]",
-    "bottom-sheet": "card-glass w-full max-w-full max-h-[85vh] rounded-t-[18px] rounded-b-none shadow-[var(--shadow-lg)] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] flex flex-col animate-[sideSheetInBottom_200ms_ease]",
+    "inspector": "card-glass w-[360px] max-w-full h-full rounded-l-[18px] rounded-r-none border-l border-[var(--glass-border)] shadow-[var(--shadow-lg)] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] flex flex-col animate-[sideSheetInRight_200ms_ease] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "bottom-sheet": "card-glass w-full max-w-full max-h-[85vh] rounded-t-[18px] rounded-b-none shadow-[var(--shadow-lg)] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] flex flex-col animate-[sideSheetInBottom_200ms_ease] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
 
     // Toast
-    "toast": "fixed bottom-[calc(14px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-24px)] max-w-[520px] -translate-x-1/2 rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass)] text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)] px-3.5 py-3 flex flex-col gap-2 md:flex-row md:items-center md:left-auto md:right-6 md:translate-x-0 md:w-auto md:max-w-[420px]",
+    "toast": "fixed bottom-[calc(14px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-24px)] max-w-[520px] -translate-x-1/2 rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass)] text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)] px-3.5 py-3 flex flex-col gap-2 md:flex-row md:items-center md:left-auto md:right-6 md:translate-x-0 md:w-auto md:max-w-[420px] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "toastActions": "flex gap-2",
     "toastBtn": "rounded-full border border-transparent bg-white/10 px-2.5 py-2 text-[13px] text-[var(--text)] hover:bg-white/20 disabled:opacity-60",
 
