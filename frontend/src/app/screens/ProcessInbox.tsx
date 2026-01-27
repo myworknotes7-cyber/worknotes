@@ -21,7 +21,6 @@ import {
   Archive,
   Ban,
   Check,
-  CheckCircle2,
   CircleHelp,
   Eye,
   File,
@@ -29,7 +28,7 @@ import {
   Image as ImageIcon,
   Link2,
   Music2,
-  Sparkles,
+  SlidersHorizontal,
   Tag,
   Trash2,
   Video,
@@ -2594,7 +2593,7 @@ export default function ProcessInbox(props: { token: string }) {
           </>
         )}
 
-        <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }} data-testid="focus-actions">
+        <div className="flex flex-col gap-2" style={{ marginTop: 14 }} data-testid="focus-actions">
           {focusMulti ? (
             <>
               <Button
@@ -2605,8 +2604,10 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={focusActionBusy}
                 variant={focusPressedAction === "bulk-resolve" ? "primary" : "secondary"}
+                size="sm"
+                className="w-full"
               >
-                <CheckCircle2 size={18} strokeWidth={1.5} className="text-current" /> Отправить в библиотеку ({focusCount})
+                <Archive size={16} strokeWidth={1.5} className="text-current opacity-85" /> Отправить в библиотеку ({focusCount})
               </Button>
               <Button
                 data-testid="focus-create-rule"
@@ -2615,9 +2616,11 @@ export default function ProcessInbox(props: { token: string }) {
                   openCreateRule();
                 }}
                 disabled={!focusCount || focusActionBusy}
-                variant={focusPressedAction === "create-rule" ? "primary" : "secondary"}
+                variant="secondary"
+                size="sm"
+                className="w-full"
               >
-                <Sparkles size={18} strokeWidth={1.5} className="text-current" /> Создать правило для всех
+                <SlidersHorizontal size={16} strokeWidth={1.5} className="text-current opacity-85" /> Создать правило для всех
               </Button>
               <Button
                 data-testid="manual-focus-bulk-tag"
@@ -2627,8 +2630,10 @@ export default function ProcessInbox(props: { token: string }) {
                   setTagModal({ open: true, noteIds: focusIds });
                 }}
                 disabled={focusActionBusy}
+                size="sm"
+                className="w-full"
               >
-                <Tag size={18} strokeWidth={1.5} className="text-current" /> Присвоить тег
+                <Tag size={16} strokeWidth={1.5} className="text-current opacity-85" /> Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-bulk-ignore"
@@ -2638,8 +2643,10 @@ export default function ProcessInbox(props: { token: string }) {
                   setConfirmIgnore({ open: true, noteIds: focusIds });
                 }}
                 disabled={focusActionBusy}
+                size="sm"
+                className="w-full"
               >
-                <Ban size={18} strokeWidth={1.5} className="text-current" /> Игнорировать
+                <Ban size={16} strokeWidth={1.5} className="text-current opacity-85" /> Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-bulk-delete"
@@ -2649,8 +2656,10 @@ export default function ProcessInbox(props: { token: string }) {
                   setConfirmDelete({ open: true, noteIds: focusIds });
                 }}
                 disabled={focusActionBusy}
+                size="sm"
+                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
               >
-                <Trash2 size={18} strokeWidth={1.5} className="text-current" /> Удалить
+                <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
               </Button>
             </>
           ) : (
@@ -2663,8 +2672,10 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={!focusId || focusActionBusy}
                 variant={focusPressedAction === "resolve" ? "primary" : "secondary"}
+                size="sm"
+                className="w-full"
               >
-                <CheckCircle2 size={18} strokeWidth={1.5} className="text-current" /> Отправить в библиотеку
+                <Archive size={16} strokeWidth={1.5} className="text-current opacity-85" /> Отправить в библиотеку
               </Button>
               <Button
                 data-testid="focus-create-rule"
@@ -2673,9 +2684,11 @@ export default function ProcessInbox(props: { token: string }) {
                   openCreateRule();
                 }}
                 disabled={!focusId || focusActionBusy}
-                variant={focusPressedAction === "create-rule" ? "primary" : "secondary"}
+                variant="secondary"
+                size="sm"
+                className="w-full"
               >
-                <Sparkles size={18} strokeWidth={1.5} className="text-current" /> Создать правило
+                <SlidersHorizontal size={16} strokeWidth={1.5} className="text-current opacity-85" /> Создать правило
               </Button>
               <Button
                 data-testid="manual-focus-tag"
@@ -2685,8 +2698,10 @@ export default function ProcessInbox(props: { token: string }) {
                   focusTag();
                 }}
                 disabled={!focusId || focusActionBusy}
+                size="sm"
+                className="w-full"
               >
-                <Tag size={18} strokeWidth={1.5} className="text-current" /> Присвоить тег
+                <Tag size={16} strokeWidth={1.5} className="text-current opacity-85" /> Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-ignore"
@@ -2696,8 +2711,10 @@ export default function ProcessInbox(props: { token: string }) {
                   void focusIgnore();
                 }}
                 disabled={!focusId || focusActionBusy}
+                size="sm"
+                className="w-full"
               >
-                <Ban size={18} strokeWidth={1.5} className="text-current" /> Игнорировать
+                <Ban size={16} strokeWidth={1.5} className="text-current opacity-85" /> Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-delete"
@@ -2707,8 +2724,10 @@ export default function ProcessInbox(props: { token: string }) {
                   focusDelete();
                 }}
                 disabled={!focusId || focusActionBusy}
+                size="sm"
+                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
               >
-                <Trash2 size={18} strokeWidth={1.5} className="text-current" /> Удалить
+                <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
               </Button>
             </>
           )}
