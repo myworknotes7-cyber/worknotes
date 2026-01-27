@@ -73,8 +73,8 @@ export default defineConfig({
     "pill": "inline-flex items-center gap-2 rounded-full px-3 py-2 text-[13px] border border-[var(--glass-border)] bg-[var(--surface2)] text-[var(--muted)] disabled:(opacity-60 cursor-not-allowed)",
 
     // Lists
-    "list": "flex flex-col gap-1 rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--surface)] p-2",
-    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-2.5 transition md:hover:bg-white/5",
+    "list": "flex flex-col gap-1 rounded-[14px] border border-[var(--glass-border)] bg-[var(--surface2)] p-2",
+    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-3 min-h-[44px] cursor-pointer transition active:translate-y-[1px] active:bg-white/10 md:hover:bg-white/5",
     "row-actions": "flex items-center gap-2 text-[var(--muted)]",
 
     // Overlays / Sheets

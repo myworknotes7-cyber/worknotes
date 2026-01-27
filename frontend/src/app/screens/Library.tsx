@@ -1,9 +1,10 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
 import SideSheet from "../components/SideSheet";
 import { Input } from "../../ui/primitives";
+import { Code2, FileText, Headphones, Image as ImageIcon, Link2, Video } from "lucide-react";
 
 type StatusFilter = "all" | "inbox" | "archived" | "deleted";
 
@@ -15,7 +16,7 @@ type LibraryItem = {
   time: string;
   status: StatusFilter;
   type: ItemType;
-  icon: string;
+  icon: ReactNode;
 };
 
 const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
@@ -34,13 +35,13 @@ const TYPE_OPTIONS: Array<{ value: ItemType; label: string }> = [
 ];
 
 const ITEMS: LibraryItem[] = [
-  { id: "1", title: "Рабочие заметки.pdf", time: "12:40", status: "inbox", type: "document", icon: "📄" },
-  { id: "2", title: "Новая запись встречи", time: "09:10", status: "inbox", type: "audio", icon: "🎧" },
-  { id: "3", title: "Фото с экрана", time: "08:25", status: "inbox", type: "photo", icon: "🖼️" },
-  { id: "4", title: "Ссылка на доклад", time: "19:18", status: "archived", type: "document", icon: "🔗" },
-  { id: "5", title: "Конспект главы 3", time: "16:02", status: "archived", type: "document", icon: "📄" },
-  { id: "6", title: "Черновик скрипта", time: "10:11", status: "deleted", type: "code", icon: "</>" },
-  { id: "7", title: "Демо-видео", time: "14:33", status: "archived", type: "video", icon: "🎬" },
+  { id: "1", title: "Рабочие заметки.pdf", time: "12:40", status: "inbox", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "2", title: "Новая запись встречи", time: "09:10", status: "inbox", type: "audio", icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "3", title: "Фото с экрана", time: "08:25", status: "inbox", type: "photo", icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "4", title: "Ссылка на доклад", time: "19:18", status: "archived", type: "document", icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "5", title: "Конспект главы 3", time: "16:02", status: "archived", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "6", title: "Черновик скрипта", time: "10:11", status: "deleted", type: "code", icon: <Code2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "7", title: "Демо-видео", time: "14:33", status: "archived", type: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
 ];
 
 export default function Library() {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -17,6 +17,24 @@ import {
   ObservedPatternSuggestion,
   ignoreObservedPattern,
 } from "../api/observedPatterns";
+import {
+  Archive,
+  Ban,
+  Check,
+  CheckCircle2,
+  CircleHelp,
+  Eye,
+  File,
+  FileText,
+  Image as ImageIcon,
+  Link2,
+  Music2,
+  Sparkles,
+  Tag,
+  Trash2,
+  Video,
+  X,
+} from "lucide-react";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
@@ -337,27 +355,31 @@ function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
   const hasImage =
     type === "photo" || mime.startsWith("image/") || (ext && IMAGE_EXTENSIONS.has(ext));
   if (hasImage) {
-    return { kind: "image", icon: "🖼️", thumbUrl: url && IMAGE_EXTENSIONS.has(ext) ? url : "" };
+    return {
+      kind: "image",
+      icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />,
+      thumbUrl: url && IMAGE_EXTENSIONS.has(ext) ? url : "",
+    };
   }
   if (type === "audio" || type === "voice" || mime.startsWith("audio/") || (ext && AUDIO_EXTENSIONS.has(ext))) {
-    return { kind: "audio", icon: "🎵" };
+    return { kind: "audio", icon: <Music2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
   if (type === "video" || mime.startsWith("video/") || (ext && VIDEO_EXTENSIONS.has(ext))) {
-    return { kind: "video", icon: "🎞️" };
+    return { kind: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
   if (ext && ARCHIVE_EXTENSIONS.has(ext)) {
-    return { kind: "archive", icon: "🗜️" };
+    return { kind: "archive", icon: <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
   if (ext && DOC_EXTENSIONS.has(ext)) {
-    return { kind: "doc", icon: "📄" };
+    return { kind: "doc", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
   if (type === "link" || url) {
-    return { kind: "link", icon: "🔗" };
+    return { kind: "link", icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
   if (type === "text") {
-    return { kind: "text", icon: "📝" };
+    return { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
-  return { kind: "unknown", icon: "❔" };
+  return { kind: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
 }
 
 function stripSeedPrefix(rawTitle: string): string {
@@ -388,20 +410,28 @@ function formatFocusItemTitle(rawTitle: string): string {
   return next.trim();
 }
 
-function getSeedInfo(rawTitle: string): { type: string; icon: string } | null {
+function getSeedInfo(rawTitle: string): { type: string; icon: ReactNode } | null {
   const raw = (rawTitle || "").toLowerCase();
   if (!raw) return null;
-  const hasSeed = raw.includes("[seed]") || /\bseed\b/.test(raw);
+  const hasSeed = raw.includes("[seed]") || /seed/.test(raw);
   if (!hasSeed) return null;
-  if (raw.includes("image drop")) return { type: "image_drop", icon: "🖼️" };
-  if (raw.includes("backup archive")) return { type: "backup_archive", icon: "📦" };
-  if (raw.includes("voice memo")) return { type: "voice_memo", icon: "🎤" };
-  if (raw.includes("invoice")) return { type: "document", icon: "📄" };
-  return { type: "unknown", icon: "❓" };
+  if (raw.includes("image drop")) {
+    return { type: "image_drop", icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (raw.includes("backup archive")) {
+    return { type: "backup_archive", icon: <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (raw.includes("voice memo")) {
+    return { type: "voice_memo", icon: <Music2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (raw.includes("invoice")) {
+    return { type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  return { type: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
 }
 
 function FileVisual(props: {
-  visual: { kind: string; icon: string; thumbUrl?: string };
+  visual: { kind: string; icon: ReactNode; thumbUrl?: string };
   size: number;
   showThumb?: boolean;
   iconTestId?: string;
@@ -1428,7 +1458,7 @@ export default function ProcessInbox(props: { token: string }) {
   const focusVisual = useMemo(() => {
     if (!focusId) return null;
     const note = focusNote || noteById.get(focusId) || null;
-    return focusItem ? getNoteVisual(focusItem, note) : { kind: "text", icon: "📝" };
+    return focusItem ? getNoteVisual(focusItem, note) : { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }, [focusId, focusItem, focusNote, noteById]);
 
   const focusDisplayNote = focusSingle ? focusNote || noteById.get(focusId) || null : null;
@@ -1459,7 +1489,7 @@ export default function ProcessInbox(props: { token: string }) {
         const metaSource = getSourceLabel(item, note);
         const metaTime = formatShortDate(note?.created_at ?? "");
         const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
-        const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: "📝" };
+        const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
         return { id, title, meta, visual };
       })
       .filter((entry) => entry.id);
@@ -2171,7 +2201,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy || !filteredItems.length}
                       aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
                     >
-                      ✓
+                      <Check size={18} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="action-clear-selection"
@@ -2181,7 +2211,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Снять выделение"
                     >
-                      ✖
+                      <X size={18} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-tag"
@@ -2191,7 +2221,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Тег"
                     >
-                      🏷
+                      <Tag size={18} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="action-focus"
@@ -2201,7 +2231,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy || !focusEnabled}
                       aria-label={focusActionLabel}
                     >
-                      👁
+                      <Eye size={18} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-archive"
@@ -2211,7 +2241,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Архив"
                     >
-                      📦
+                      <Archive size={18} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-ignore"
@@ -2221,7 +2251,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Игнор"
                     >
-                      🚫
+                      <Ban size={18} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-delete"
@@ -2231,7 +2261,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Удалить"
                     >
-                      🗑
+                      <Trash2 size={18} strokeWidth={1.5} className="text-current" />
                     </Button>
                   </>
                 ) : (
@@ -2576,7 +2606,7 @@ export default function ProcessInbox(props: { token: string }) {
                 disabled={focusActionBusy}
                 variant="primary"
               >
-                ✅ Отправить в библиотеку ({focusCount})
+                <CheckCircle2 size={18} strokeWidth={1.5} className="text-current" /> Отправить в библиотеку ({focusCount})
               </Button>
               <Button
                 data-testid="focus-create-rule"
@@ -2587,7 +2617,7 @@ export default function ProcessInbox(props: { token: string }) {
                 disabled={!focusCount || focusActionBusy}
                 variant="primary"
               >
-                🧠 Создать правило для всех
+                <Sparkles size={18} strokeWidth={1.5} className="text-current" /> Создать правило для всех
               </Button>
               <Button
                 data-testid="manual-focus-bulk-tag"
@@ -2598,7 +2628,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={focusActionBusy}
               >
-                🏷 Присвоить тег
+                <Tag size={18} strokeWidth={1.5} className="text-current" /> Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-bulk-ignore"
@@ -2609,7 +2639,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={focusActionBusy}
               >
-                🚫 Игнорировать
+                <Ban size={18} strokeWidth={1.5} className="text-current" /> Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-bulk-delete"
@@ -2620,7 +2650,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={focusActionBusy}
               >
-                🗑 Удалить
+                <Trash2 size={18} strokeWidth={1.5} className="text-current" /> Удалить
               </Button>
             </>
           ) : (
@@ -2634,7 +2664,7 @@ export default function ProcessInbox(props: { token: string }) {
                 disabled={!focusId || focusActionBusy}
                 variant="primary"
               >
-                ✅ Отправить в библиотеку
+                <CheckCircle2 size={18} strokeWidth={1.5} className="text-current" /> Отправить в библиотеку
               </Button>
               <Button
                 data-testid="focus-create-rule"
@@ -2645,7 +2675,7 @@ export default function ProcessInbox(props: { token: string }) {
                 disabled={!focusId || focusActionBusy}
                 variant="primary"
               >
-                🧠 Создать правило
+                <Sparkles size={18} strokeWidth={1.5} className="text-current" /> Создать правило
               </Button>
               <Button
                 data-testid="manual-focus-tag"
@@ -2656,7 +2686,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={!focusId || focusActionBusy}
               >
-                🏷 Присвоить тег
+                <Tag size={18} strokeWidth={1.5} className="text-current" /> Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-ignore"
@@ -2667,7 +2697,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={!focusId || focusActionBusy}
               >
-                🚫 Игнорировать
+                <Ban size={18} strokeWidth={1.5} className="text-current" /> Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-delete"
@@ -2678,7 +2708,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={!focusId || focusActionBusy}
               >
-                🗑 Удалить
+                <Trash2 size={18} strokeWidth={1.5} className="text-current" /> Удалить
               </Button>
             </>
           )}

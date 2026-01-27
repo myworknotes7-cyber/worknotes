@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { MapPin, Pin } from "lucide-react";
 import { archiveNote, deleteNote, restoreNote, unarchiveNote, togglePin, listNotes, NoteItem } from "../api/notes";
 import ToastUndo from "../components/ToastUndo";
 import TagPickerSheet from "../components/TagPickerSheet";
@@ -534,7 +535,7 @@ export default function Box(props: { token: string }) {
                         disabled={busy}
                         aria-label={n.is_pinned ? "Unpin" : "Pin"}
                       >
-                        {n.is_pinned ? "📌" : "📍"}
+                        {n.is_pinned ? <Pin size={18} strokeWidth={1.5} className="text-current" /> : <MapPin size={18} strokeWidth={1.5} className="text-current" />}
                       </Button>
                     ) : null}
 

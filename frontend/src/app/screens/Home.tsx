@@ -8,7 +8,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import ToastUndo from "../components/ToastUndo";
 import SettingsMenu from "../components/SettingsMenu";
 import { useAutoProcessToast } from "../state/autoProcessToastContext";
-import { Info, Settings } from "lucide-react";
+import { FileText, Headphones, Image as ImageIcon, Info, Link2, RefreshCcw, Settings } from "lucide-react";
 
 import { Input } from "../../ui/primitives";
 
@@ -152,16 +152,16 @@ export default function Home(props: { token: string }) {
     {
       title: "Сегодня",
       items: [
-        { icon: "📄", title: "Рабочие заметки.pdf", time: "12:40" },
-        { icon: "🎧", title: "Новая запись встречи", time: "09:10" },
-        { icon: "🖼️", title: "Фото с экрана", time: "08:25" },
+        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Рабочие заметки.pdf", time: "12:40" },
+        { icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Новая запись встречи", time: "09:10" },
+        { icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Фото с экрана", time: "08:25" },
       ],
     },
     {
       title: "Вчера",
       items: [
-        { icon: "🔗", title: "Ссылка на доклад", time: "19:18" },
-        { icon: "📄", title: "Конспект главы 3", time: "16:02" },
+        { icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Ссылка на доклад", time: "19:18" },
+        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Конспект главы 3", time: "16:02" },
       ],
     },
   ];
@@ -183,7 +183,7 @@ export default function Home(props: { token: string }) {
             }}
             className="md:w-[320px]"
           />
-          <button className="btnSecondary w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
+          <button className="btnGhost w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
             Найти
           </button>
         </div>
@@ -194,7 +194,7 @@ export default function Home(props: { token: string }) {
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
                 <div className="t-h2">Инбокс</div>
-                <span className="pill tileCount" data-testid="inbox-count">
+                <span className="pill tileCount text-[12px] px-2 py-1 text-[var(--muted2)]" data-testid="inbox-count">
                   {inboxCount}
                 </span>
               </div>
@@ -279,7 +279,7 @@ export default function Home(props: { token: string }) {
                         <span className="font-semibold">{d.domain}</span>
                         <span className="t-mute">→ {d.tag_name}</span>
                       </div>
-                      <span className="pill">({d.count})</span>
+                      <span className="pill text-[12px] px-2 py-1 text-[var(--muted2)]">({d.count})</span>
                     </button>
                   ))}
                 </div>
@@ -349,7 +349,7 @@ export default function Home(props: { token: string }) {
       {autoProgress !== null ? (
         <div className="fixed inset-0 z-50 pointer-events-none">
           <div className="pointer-events-auto absolute left-1/2 top-1/2 w-[360px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
-            <div className="text-sm font-semibold">🔄 Авторазбор запущен…</div>
+            <div className="text-sm font-semibold"><RefreshCcw size={16} strokeWidth={1.5} className="text-[var(--muted)]" /> Авторазбор запущен…</div>
             <div className="mt-3 h-2 w-full rounded-full bg-white/10">
               <div
                 className="h-full rounded-full bg-white/70 transition-all"
