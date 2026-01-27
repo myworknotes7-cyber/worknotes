@@ -19,7 +19,7 @@ import {
 } from "../api/observedPatterns";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
-import { getDisplayTitle } from "../../shared/lib/noteDisplay";
+import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 
 type PreviewItemRule = {
   rule_id?: number | null;
@@ -196,7 +196,7 @@ function sanitizeSeedTitle(rawTitle: string): string {
 
 function getNoteLabel(note: {
   id?: number;
-  note_id?: number;
+  note_id?: number | null;
   file_name?: string | null;
   fileName?: string | null;
   mime?: string | null;
@@ -208,7 +208,8 @@ function getNoteLabel(note: {
   const fileName = note.file_name || note.fileName || "";
   const mime = note.mime || "";
   if (fileName) return mime ? `${fileName} (${mime})` : fileName;
-  return sanitizeSeedTitle(getDisplayTitle(note));
+  const safeNote: DisplayNote = { ...note, note_id: note.note_id ?? undefined };
+  return sanitizeSeedTitle(getDisplayTitle(safeNote));
 }
 
 function getFileKindLabel(note: NoteItem | null): string {
@@ -1433,7 +1434,7 @@ export default function ProcessInbox(props: { token: string }) {
   const focusDisplayNote = focusSingle ? focusNote || noteById.get(focusId) || null : null;
   const focusDisplayItem = focusSingle ? focusItem : null;
   const focusRawTitle = focusSingle
-    ? focusDisplayNote?.text_preview || focusDisplayNote?.title || focusItem?.reason || ""
+    ? getDisplayTitle(focusDisplayNote) || focusItem?.reason || ""
     : "";
   const focusDisplayTitle = focusSingle
     ? focusDisplayNote?.file_name ||
@@ -1450,7 +1451,7 @@ export default function ProcessInbox(props: { token: string }) {
       .map((id) => {
         const item = previewItems.find((entry) => entry.note_id === id) ?? null;
         const note = noteById.get(id) ?? null;
-        const rawTitle = note?.text_preview || note?.title || item?.reason || "";
+        const rawTitle = getDisplayTitle(note) || item?.reason || "";
         const title =
           note?.file_name ||
           formatFocusItemTitle(rawTitle) ||
@@ -1542,7 +1543,9 @@ export default function ProcessInbox(props: { token: string }) {
       const targets = [...noteIds];
       const result = await runBulkOperation(
         targets,
-        (id) => ignoreAutoSort(props.token, { note_id: id, ignored: true }),
+        async (id) => {
+          await ignoreAutoSort(props.token, { note_id: id, ignored: true });
+        },
         "Не удалось применить игнор"
       );
 
@@ -1749,7 +1752,9 @@ export default function ProcessInbox(props: { token: string }) {
       const targets = [...noteIds];
       const result = await runBulkOperation(
         targets,
-        (id) => addTag(props.token, id, normalized),
+        async (id) => {
+          await addTag(props.token, id, normalized);
+        },
         "Не удалось добавить тег"
       );
       setTagValue("");
@@ -1833,7 +1838,7 @@ export default function ProcessInbox(props: { token: string }) {
   function openFocus(item: PreviewItem) {
     const noteId = item.note_id ?? 0;
     if (!noteId) return;
-    const useSelection = selectedIds.length && selectedIds.includes(noteId);
+    const useSelection = selectedIds.length > 0 && selectedIds.includes(noteId);
     const ids = useSelection ? selectedIds : [noteId];
     openFocusIds(ids, noteId, useSelection);
   }
@@ -1950,7 +1955,6 @@ export default function ProcessInbox(props: { token: string }) {
       const nextIds = prev.filter((id) => id !== removedId);
       if (!nextIds.length) {
         setFocusIndex(0);
-        setFocusView("player");
         return [];
       }
       const nextIndex = Math.min(Math.max(currentIndex, 0), nextIds.length - 1);
