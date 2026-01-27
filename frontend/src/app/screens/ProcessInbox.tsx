@@ -2191,7 +2191,10 @@ export default function ProcessInbox(props: { token: string }) {
               <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }} data-testid="selection-actionbar">
                 {hasSelection ? (
                   <>
-                    <div data-testid="selection-count">Выбрано: {selectedIds.length}</div>
+                    <div data-testid="selection-count" className="flex items-center gap-2">
+                      Выбрано:
+                      <span className="pillAccent">{selectedIds.length}</span>
+                    </div>
                     <Button
                       data-testid="action-selectall"
                       variant="ghost"
@@ -2200,7 +2203,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy || !filteredItems.length}
                       aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
                     >
-                      <Check size={18} strokeWidth={1.5} className="text-current" />
+                      <Check size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="action-clear-selection"
@@ -2210,7 +2213,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Снять выделение"
                     >
-                      <X size={18} strokeWidth={1.5} className="text-current" />
+                      <X size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-tag"
@@ -2220,7 +2223,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Тег"
                     >
-                      <Tag size={18} strokeWidth={1.5} className="text-current" />
+                      <Tag size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="action-focus"
@@ -2230,7 +2233,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy || !focusEnabled}
                       aria-label={focusActionLabel}
                     >
-                      <Eye size={18} strokeWidth={1.5} className="text-current" />
+                      <Eye size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-archive"
@@ -2240,7 +2243,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Архив"
                     >
-                      <Archive size={18} strokeWidth={1.5} className="text-current" />
+                      <Archive size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-ignore"
@@ -2250,7 +2253,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Игнор"
                     >
-                      <Ban size={18} strokeWidth={1.5} className="text-current" />
+                      <Ban size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-delete"
@@ -2260,7 +2263,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Удалить"
                     >
-                      <Trash2 size={18} strokeWidth={1.5} className="text-current" />
+                      <Trash2 size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                   </>
                 ) : (
