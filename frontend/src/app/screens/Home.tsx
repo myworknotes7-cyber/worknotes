@@ -194,7 +194,7 @@ export default function Home(props: { token: string }) {
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
                 <div className="t-h2">Инбокс</div>
-                <span className="pill tileCount text-[12px] px-2 py-1 text-[var(--muted2)]" data-testid="inbox-count">
+                <span className="pillAccent tileCount" data-testid="inbox-count">
                   {inboxCount}
                 </span>
               </div>
@@ -266,7 +266,7 @@ export default function Home(props: { token: string }) {
 
             {domainRules.length ? (
               <>
-                <div className="mt-3 flex flex-col gap-1">
+                <div className="mt-3 list">
                   {visibleDomains.map((d) => (
                     <button
                       key={d.id}
@@ -277,9 +277,9 @@ export default function Home(props: { token: string }) {
                     >
                       <div className="flex flex-col">
                         <span className="font-semibold">{d.domain}</span>
-                        <span className="t-mute">→ {d.tag_name}</span>
+                        <span className="t-mute opacity-70">→ {d.tag_name}</span>
                       </div>
-                      <span className="pill text-[12px] px-2 py-1 text-[var(--muted2)]">({d.count})</span>
+                      <span className="pillNeutral">({d.count})</span>
                     </button>
                   ))}
                 </div>
@@ -317,7 +317,7 @@ export default function Home(props: { token: string }) {
           Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
         </div>
 
-        <button className="btnSecondary w-full" onClick={() => nav("/library")}>
+        <button className="btnSecondary w-full h-12 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0))] hover:-translate-y-[1px] hover:shadow-[var(--shadow-sm)]" onClick={() => nav("/library")}>
           Библиотека (Все заметки)
         </button>
       </div>

@@ -72,6 +72,9 @@ export default defineConfig({
     "input":
       "w-full rounded-[var(--radius-md)] border border-[var(--control-border)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0))] px-[14px] py-3 text-sm text-[var(--control-text)] outline-none placeholder:text-[var(--control-muted)] hover:bg-[var(--control-bg-hover)] focus:(border-[var(--control-border-focus)] shadow-[var(--ring-strong)]) disabled:(cursor-not-allowed bg-[var(--control-disabled-bg)] text-[var(--control-disabled-text)] border-[var(--control-disabled-border)]) shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "pill": "inline-flex items-center gap-2 rounded-full px-3 py-2 text-[13px] border border-[var(--glass-border)] bg-[var(--surface2)] text-[var(--muted)] disabled:(opacity-60 cursor-not-allowed)",
+    "pillSmall": "pill px-2 py-1 text-[12px] font-semibold",
+    "pillNeutral": "pillSmall bg-[var(--surface2)] text-[var(--muted2)] border-[var(--divider)]",
+    "pillAccent": "pillSmall bg-[rgba(90,167,255,0.16)] text-[var(--accent)] border-[rgba(90,167,255,0.28)]",
 
     // Lists
     "list": "flex flex-col gap-1 rounded-[14px] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] p-2 divide-y divide-[var(--divider)]",
