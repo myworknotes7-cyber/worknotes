@@ -1,4 +1,4 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+п»їimport * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNavigate } from "react-router-dom";
 import { Archive, Settings, Trash2 } from "lucide-react";
 
@@ -9,7 +9,7 @@ export default function SettingsMenu() {
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
-          aria-label="Настройки"
+          aria-label="РќР°СЃС‚СЂРѕР№РєРё"
           className="btnGhost h-9 w-10 justify-center px-0"
           data-testid="settings-open"
         >
@@ -26,14 +26,14 @@ export default function SettingsMenu() {
             onSelect={() => nav("/library?status=archived")}
           >
             <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
-            Архив
+            РђСЂС…РёРІ
           </DropdownMenu.Item>
           <DropdownMenu.Item
             className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-white/10 focus:bg-white/10"
             onSelect={() => nav("/library?status=deleted")}
           >
             <Trash2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
-            Корзина
+            РљРѕСЂР·РёРЅР°
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--glass-border)]" />
           <DropdownMenu.Item
@@ -41,7 +41,7 @@ export default function SettingsMenu() {
             onSelect={() => nav("/settings")}
           >
             <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
-            Настройки
+            РќР°СЃС‚СЂРѕР№РєРё
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
