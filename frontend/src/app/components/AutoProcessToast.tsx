@@ -1,0 +1,73 @@
+﻿import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Check, CheckCircle2, X } from "lucide-react";
+
+type Props = {
+  processedCount?: number;
+  failedCount?: number;
+  onClose: () => void;
+};
+
+export default function AutoProcessToast({ processedCount, failedCount, onClose }: Props) {
+  const nav = useNavigate();
+
+  const hasData = Boolean((processedCount ?? 0) > 0 || (failedCount ?? 0) > 0);
+
+  function handleLibrary() {
+    nav("/box/all?q=updated:today");
+    onClose();
+  }
+
+  function handleManual() {
+    nav("/process");
+    onClose();
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center"
+      role="status"
+      aria-live="polite"
+      data-testid="auto-process-toast"
+    >
+      <div className="card-glass pointer-events-auto w-[420px] max-w-[92vw] px-4 py-3.5 flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <CheckCircle2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+            Авторазбор завершён
+          </div>
+          <button className="btnGhost h-7 w-7 justify-center px-0" onClick={onClose} aria-label="Закрыть">
+            <X size={16} strokeWidth={1.5} />
+          </button>
+        </div>
+
+        {hasData ? (
+          <div className="space-y-1 text-sm">
+            {processedCount ? (
+              <div className="flex items-center gap-2">
+                <Check size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+                {processedCount} заметок обработано и покинули Входящие
+              </div>
+            ) : null}
+            {failedCount ? (
+              <div className="flex items-center gap-2 text-[var(--warn)]">
+                <AlertTriangle size={16} strokeWidth={1.5} className="text-[var(--warn)]" />
+                {failedCount} заметок не удалось обработать — требуют ручного разбора
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="text-sm text-[var(--muted)]">Авторазбор завершён. Нет новых изменений.</div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <button className="btnPrimary" type="button" onClick={handleLibrary}>
+            Смотреть обработанные
+          </button>
+          <button className="btnSecondary" type="button" onClick={handleManual}>
+            Перейти в ручной разбор
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

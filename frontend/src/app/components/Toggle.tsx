@@ -1,6 +1,7 @@
 export default function Toggle(props: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   const cls = props.value ? "toggle toggleOn" : "toggle";
   const disabled = !!props.disabled;
+  const knobCls = props.value ? "toggleKnob translate-x-[20px]" : "toggleKnob";
 
   return (
     <button
@@ -12,7 +13,7 @@ export default function Toggle(props: { value: boolean; onChange: (v: boolean) =
       aria-checked={props.value}
       disabled={disabled}
     >
-      <div className="toggleKnob" />
+      <div className={knobCls} />
     </button>
   );
 }

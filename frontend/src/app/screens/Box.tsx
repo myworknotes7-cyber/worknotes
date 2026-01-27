@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { MapPin, Pin } from "lucide-react";
 import { archiveNote, deleteNote, restoreNote, unarchiveNote, togglePin, listNotes, NoteItem } from "../api/notes";
 import ToastUndo from "../components/ToastUndo";
 import TagPickerSheet from "../components/TagPickerSheet";
@@ -158,6 +159,19 @@ export default function Box(props: { token: string }) {
       .map((x) => x.n);
   }, [items]);
 
+  useEffect(() => {
+    if (!selectMode || !items.length) return;
+    const ids = new Set(items.map((item) => item.id));
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = parseInt(key, 10);
+        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [items, selectMode]);
+
   const right = (
     <div className="row" style={{ gap: 8 }}>
       {bulkAvailable ? (
@@ -174,17 +188,6 @@ export default function Box(props: { token: string }) {
           {selectMode ? "Готово" : "Выбрать"}
         </Button>
       ) : null}
-
-      <Button
-        variant="ghost"
-        onClick={() => nav("/")}
-        aria-label="Close"
-        className="h-9 w-10 justify-center px-0"
-        style={{ border: "none", boxShadow: "none" }}
-        disabled={busy}
-      >
-        ✕
-      </Button>
     </div>
   );
 
@@ -244,14 +247,14 @@ export default function Box(props: { token: string }) {
         }
         if (e.status >= 500) {
           setErrorTitle("Ошибка сервера");
-          setError("Search service is temporarily unavailable. Please try again.");
+          setError("Сервис поиска временно недоступен. Попробуйте ещё раз.");
         } else {
           setErrorTitle("Ошибка загрузки");
-          setError(e.message || "Failed to load the list.");
+          setError(e.message || "Не удалось загрузить список.");
         }
       } else {
         setErrorTitle("Ошибка сети");
-        setError("Network error. Please check your connection and retry.");
+        setError("Ошибка сети. Проверьте соединение и попробуйте ещё раз.");
       }
       setErrorActionLabel("Повторить");
       setErrorActionTestId("error-retry");
@@ -367,6 +370,7 @@ export default function Box(props: { token: string }) {
   }
 
   async function onPickBulkTag(tag: string) {
+    if (!selectedIds.length) return;
     setTagOpen(false);
     if (isSystemTag(tag)) {
       setToastMsg("Content type views cannot be assigned manually.");
@@ -393,6 +397,7 @@ export default function Box(props: { token: string }) {
   }
 
   async function onBulkArchive() {
+    if (!selectedIds.length) return;
     setBusy(true);
     try {
       const res = await bulkArchive(props.token, selectedIds);
@@ -417,7 +422,7 @@ export default function Box(props: { token: string }) {
   return (
     <AppShell title={titleFor(boxId)} right={right} back backFallback="/">
       <div className="col">
-        <NotesSearchBar value={qInput} onChange={setQInput} busy={busy} placeholder="Search (FTS)…" />
+      <NotesSearchBar value={qInput} onChange={setQInput} busy={busy} placeholder="Поиск (FTS)…" />
 
         <div className="small muted" style={{ minHeight: 18 }}>
           {listBusy ? (listMode === "more" ? TEXT_LOADING : items.length ? TEXT_REFRESH : TEXT_LOADING) : null}
@@ -463,7 +468,7 @@ export default function Box(props: { token: string }) {
               </Button>
             </div>
             <div className="small muted" style={{ marginTop: 8 }}>
-              Bulk-действия доступны в Pro.
+              Массовые действия доступны в Pro.
             </div>
           </Card>
         ) : null}
@@ -530,7 +535,7 @@ export default function Box(props: { token: string }) {
                         disabled={busy}
                         aria-label={n.is_pinned ? "Unpin" : "Pin"}
                       >
-                        {n.is_pinned ? "📌" : "📍"}
+                        {n.is_pinned ? <Pin size={18} strokeWidth={1.5} className="text-current" /> : <MapPin size={18} strokeWidth={1.5} className="text-current" />}
                       </Button>
                     ) : null}
 

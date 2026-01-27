@@ -7,13 +7,13 @@ import { Button, Card } from "../../ui/primitives";
 function reasonText(reason?: string) {
   switch (reason) {
     case "PRO_REQUIRED_BULK_ACTIONS":
-      return "Bulk-действия доступны только в Pro: выбрать несколько заметок и разом отправить в архив или присвоить тег.";
+      return "Массовые действия доступны только в Pro: выбрать несколько заметок и разом отправить в архив или присвоить тег.";
     case "PRO_REQUIRED_DOMAIN_AUTO":
       return "Авто-режим для правил доменов доступен только в Pro (автоматически ставит тег по домену).";
     case "PRO_REQUIRED_MORE_DOMAIN_RULES":
-      return "В Free можно создать до 2 доменных правил. Для большего количества нужен Pro.";
+      return "В бесплатном тарифе можно создать до 2 доменных правил. Для большего количества нужен Pro.";
     case "PRO_REQUIRED_MORE_PINNED_DOMAINS":
-      return "В Free можно закрепить на Home только 1 доменную папку. Для большего количества нужен Pro.";
+      return "В бесплатном тарифе можно закрепить на Главной только 1 доменную папку. Для большего количества нужен Pro.";
     default:
       return "Оформите Pro, чтобы разблокировать расширенные функции.";
   }
@@ -51,17 +51,6 @@ export default function ProScreen(props: { token: string }) {
       title="WorkNotes Pro"
       back
       backFallback="/"
-      right={
-        <Button
-          variant="ghost"
-          onClick={() => nav("/")}
-          aria-label="Close"
-          className="h-9 w-10 justify-center px-0"
-          style={{ border: "none", boxShadow: "none" }}
-        >
-          ✕
-        </Button>
-      }
     >
       <div className="col">
         <Card style={{ padding: 14 }}>
@@ -72,7 +61,7 @@ export default function ProScreen(props: { token: string }) {
 
           {sub ? (
             <div className="row" style={{ marginTop: 12, alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }}>{isPro ? "Pro активен" : "Free"}</div>
+              <div style={{ fontWeight: 800 }}>{isPro ? "Pro активен" : "Бесплатный"}</div>
               <div className="muted small" style={{ marginLeft: "auto" }}>
                 {sub.current_period_end ? `до ${new Date(sub.current_period_end).toLocaleDateString()}` : ""}
               </div>
@@ -116,10 +105,10 @@ export default function ProScreen(props: { token: string }) {
           <div style={{ fontWeight: 800 }}>Что даёт Pro</div>
           <ul className="small" style={{ marginTop: 10, paddingLeft: 18 }}>
             <li>
-              <b>Bulk-действия</b>: выбрать несколько заметок → тег/архив.
+              <b>Массовые действия</b>: выбрать несколько заметок → тег/архив.
             </li>
             <li>
-              <b>Правила доменов</b>: больше правил, больше закреплений на Home.
+              <b>Правила доменов</b>: больше правил, больше закреплений на Главной.
             </li>
             <li>
               <b>Авто-режим домена</b>: тег ставится автоматически при сохранении ссылки.

@@ -302,15 +302,6 @@ export default function ManualInbox({ token }: { token: string }) {
           <Button variant="secondary" onClick={() => void loadPreview()} disabled={loading}>
             Обновить
           </Button>
-          <Button
-            variant="ghost"
-            onClick={() => nav("/")}
-            aria-label="Close"
-            className="h-9 w-10 justify-center px-0"
-            style={{ border: "none", boxShadow: "none" }}
-          >
-            ✕
-          </Button>
         </div>
       }
       back

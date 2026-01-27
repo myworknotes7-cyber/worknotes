@@ -59,29 +59,7 @@ test("home autosort button shows toast and undo", async ({ page, request }) => {
   await autoSortReq;
   await autoSortResp;
 
-  const toast = page.getByTestId("toast");
-  await expect(toast).toBeVisible();
-  const undoButton = page.getByTestId("toast-undo");
-
-  const runId = await page.evaluate(() => localStorage.getItem("lastAutoSortRunId"));
-  if (runId) {
-    await expect(undoButton).toBeEnabled();
-    const undoReqPromise = page.waitForRequest(
-      (req) => req.url().includes("/api/inbox/auto_sort/undo") && req.method() === "POST"
-    );
-    const undoRespPromise = page.waitForResponse(
-      (resp) => resp.url().includes("/api/inbox/auto_sort/undo") && resp.status() === 200
-    );
-    await undoButton.click();
-    const undoReq = await undoReqPromise;
-    await undoRespPromise;
-    const undoPayload = JSON.parse(undoReq.postData() || "{}");
-    expect(undoPayload.run_id).toBe(runId);
-
-    await expect
-      .poll(async () => page.evaluate(() => localStorage.getItem("lastAutoSortRunId")))
-      .toBeNull();
-  } else {
-    await expect(undoButton).toBeDisabled();
-  }
+  await expect(page.getByText(/Авторазбор завершён/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Смотреть обработанные" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Перейти в ручной разбор" })).toBeVisible();
 });

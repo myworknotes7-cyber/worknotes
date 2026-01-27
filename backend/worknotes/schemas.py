@@ -23,6 +23,15 @@ class DomainRuleOut(DomainRuleIn):
     id: int
     created_at: str
 
+class FileKindRuleIn(BaseModel):
+    file_kind: str
+    action: Literal["move_to_domain", "move_to_inbox", "delete"] = "move_to_domain"
+    target_id: str
+
+class FileKindRuleOut(FileKindRuleIn):
+    id: int
+    created_at: str
+
 class ObservedPatternTarget(BaseModel):
     id: str
     title: str

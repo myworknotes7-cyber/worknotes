@@ -100,6 +100,9 @@ test("@smoke resolve_apply updates manual list and undo restores item", async ({
   await expect(card).toBeVisible();
 
   await page.getByTestId(`manual-resolve-${noteId}`).click();
+  const focusModal = page.getByTestId("manual-focus");
+  await expect(focusModal).toBeVisible();
+  await focusModal.getByTestId("manual-focus-resolve").click();
   const domainSelect = page.getByTestId("resolve-domain-select");
   await expect(domainSelect).toBeVisible();
   await expect(domainSelect).toBeEnabled();

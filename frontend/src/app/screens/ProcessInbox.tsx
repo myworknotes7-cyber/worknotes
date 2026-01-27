@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
+import SideSheet from "../components/SideSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../api/inbox";
-import { DomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
+import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag, removeTag } from "../api/tags";
+import { createFileKindRule } from "../api/fileKindRules";
 import {
   acceptObservedPattern,
   dismissObservedPattern,
@@ -15,8 +17,26 @@ import {
   ObservedPatternSuggestion,
   ignoreObservedPattern,
 } from "../api/observedPatterns";
+import {
+  Archive,
+  Ban,
+  Check,
+  CircleHelp,
+  Eye,
+  File,
+  FileText,
+  Image as ImageIcon,
+  Link2,
+  Music2,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  Video,
+  X,
+} from "lucide-react";
 import { Button, Card, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
+import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 
 type PreviewItemRule = {
   rule_id?: number | null;
@@ -54,6 +74,8 @@ type TagState = {
   noteIds: number[];
 };
 
+type SortMode = "newest" | "oldest" | "source";
+
 type BulkReport = {
   title: string;
   failed: Array<{ id: number; error: string }>;
@@ -70,10 +92,54 @@ const RULE_SUGGESTION_THRESHOLD = 3;
 
 const SYSTEM_TAGS = new Set(["#video", "#audio", "#photo", "#doc", "#linkfile"]);
 
+const HELPER_NO_RULE =
+  "Добавьте правило — и такие файлы будут разбираться автоматически";
+
+const HARD_EXTENSIONS = new Set([
+  ".pdf",
+  ".mp3",
+  ".png",
+  ".mp4",
+  ".docx",
+  ".xlsx",
+  ".pptx",
+  ".zip",
+]);
+
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"]);
+const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".flac"]);
+const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".avi", ".mkv", ".webm"]);
+const DOC_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx"]);
+const ARCHIVE_EXTENSIONS = new Set([".zip", ".rar", ".7z", ".tar", ".gz"]);
+
+const HARD_DOMAINS = [
+  "youtube.com",
+  "youtu.be",
+  "docs.google.com",
+  "drive.google.com",
+  "github.com",
+  "figma.com",
+  "notion.so",
+  "medium.com",
+  "substack.com",
+  "arxiv.org",
+  "habr.com",
+];
+
+const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
+  { value: "newest", label: "Сначала новые" },
+  { value: "oldest", label: "Сначала старые" },
+  { value: "source", label: "По источнику" },
+];
+
+const FOCUS_REMOVE_ANIM_MS = 180;
+const FOCUS_PRESS_MS = 140;
+const FOCUS_PULSE_MS = 600;
+const FOCUS_SHAKE_MS = 320;
+
 const PREVIEW_PAGE_SIZE = 60;
 const PREVIEW_PAGE_STEP = 60;
 const PREVIEW_MAX_LIMIT = 600;
-const VIRTUAL_ROW_HEIGHT = 150;
 const VIRTUAL_HEADER_HEIGHT = 34;
 const VIRTUAL_GROUP_GAP = 12;
 const VIRTUAL_OVERSCAN = 6;
@@ -132,38 +198,35 @@ function saveRuleSuggestionCounts(counts: Record<string, number>) {
   }
 }
 
+function sanitizeSeedTitle(rawTitle: string): string {
+  const raw = (rawTitle || "").trim();
+  if (!raw) return "";
+  const hasSeed =
+    /\bseed\b/i.test(raw) ||
+    /\[[^\]]*seed[^\]]*\]/i.test(raw) ||
+    /image drop/i.test(raw) ||
+    /backup archive/i.test(raw) ||
+    /voice memo/i.test(raw);
+  if (!hasSeed) return raw;
+  return formatFocusItemTitle(raw);
+}
+
 function getNoteLabel(note: {
   id?: number;
-  note_id?: number;
+  note_id?: number | null;
   file_name?: string | null;
   fileName?: string | null;
   mime?: string | null;
   text_preview?: string | null;
   textPreview?: string | null;
   title?: string | null;
-  url?: string | null;
-  primary_domain?: string | null;
-  detected_url?: string | null;
-  detected_urls?: string[] | null;
-  reason?: string | null;
 } | null): string {
   if (!note) return "";
   const fileName = note.file_name || note.fileName || "";
   const mime = note.mime || "";
   if (fileName) return mime ? `${fileName} (${mime})` : fileName;
-
-  const preview = (note.text_preview || note.textPreview || note.title || "").trim();
-  if (preview) return preview;
-
-  const url = note.url || "";
-  if (url) return url;
-
-  const detectedUrl = note.detected_url || (note.detected_urls && note.detected_urls[0]) || "";
-  const fallback = note.primary_domain || detectedUrl || note.reason || "";
-  if (fallback) return fallback;
-
-  const noteId = note.id ?? note.note_id;
-  return noteId ? `Заметка ${noteId}` : "Заметка";
+  const safeNote: DisplayNote = { ...note, note_id: note.note_id ?? undefined };
+  return sanitizeSeedTitle(getDisplayTitle(safeNote));
 }
 
 function getFileKindLabel(note: NoteItem | null): string {
@@ -179,6 +242,216 @@ function getFileKindLabel(note: NoteItem | null): string {
   return "";
 }
 
+function getFocusTypeLabel(note: NoteItem | null, item: PreviewItem | null): string {
+  const type = (note?.type ?? "").toLowerCase();
+  if (type === "photo") return "Фото";
+  if (type === "audio" || type === "voice") return "Аудио";
+  if (type === "video") return "Видео";
+  if (type === "document") return "Документ";
+  const ext =
+    extractExtension(note?.file_name) ||
+    extractExtension(note?.url) ||
+    extractExtension(item?.detected_urls?.[0]);
+  if (ext) return ext.replace(".", "").toUpperCase();
+  return "Файл";
+}
+
+function normalizeTagLabel(tag: string): string {
+  const trimmed = (tag || "").trim();
+  if (!trimmed) return "";
+  return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+}
+
+function extractExtension(value: string | null | undefined): string {
+  const raw = (value ?? "").trim().toLowerCase();
+  if (!raw) return "";
+  const clean = raw.split("?")[0].split("#")[0];
+  const idx = clean.lastIndexOf(".");
+  if (idx <= 0 || idx === clean.length - 1) return "";
+  const ext = clean.slice(idx);
+  return ext.length <= 16 ? ext : "";
+}
+
+function extractDomain(value: string | null | undefined): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  if (!raw.includes("://") && !raw.includes("/")) return raw.toLowerCase();
+  try {
+    const normalized = raw.includes("://") ? raw : `https://${raw}`;
+    return new URL(normalized).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function formatShortDate(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getSourceLabel(item: PreviewItem | null, note: NoteItem | null): string {
+  const primary = (item?.primary_domain ?? "").trim();
+  if (primary) return primary;
+  const url = note?.url || item?.detected_urls?.[0] || "";
+  const domain = extractDomain(url);
+  if (domain) return domain;
+  return "telegram";
+}
+
+function getSuggestionTag(item: PreviewItem, note: NoteItem | null): string {
+  const tagFromItem = (item.tags_to_add ?? []).find(Boolean) ?? "";
+  const tagFromNote = note?.suggested_tag ?? "";
+  const tagFromRule = item.matched_rule?.name ?? "";
+  const resolved = normalizeTagLabel(tagFromItem || tagFromNote || tagFromRule);
+  if (resolved) return resolved;
+  const ext = extractExtension(note?.file_name) || extractExtension(note?.url) || extractExtension(item.detected_urls?.[0]);
+  if (ext) {
+    if (IMAGE_EXTENSIONS.has(ext)) return "#photo";
+    if (AUDIO_EXTENSIONS.has(ext)) return "#audio";
+    if (VIDEO_EXTENSIONS.has(ext)) return "#video";
+    if (DOC_EXTENSIONS.has(ext)) return "#doc";
+    if (ARCHIVE_EXTENSIONS.has(ext)) return "#linkfile";
+  }
+  const type = note?.type ?? "";
+  if (type === "photo") return "#photo";
+  if (type === "audio" || type === "voice") return "#audio";
+  if (type === "video") return "#video";
+  if (type === "document") return "#doc";
+  if (type === "link") return "#linkfile";
+  return "";
+}
+
+function hasHardSignal(item: PreviewItem, note: NoteItem | null): boolean {
+  const fileName = note?.file_name ?? "";
+  const url = note?.url || item.detected_urls?.[0] || "";
+  const ext = extractExtension(fileName) || extractExtension(url);
+  if (ext && HARD_EXTENSIONS.has(ext)) return true;
+  const mime = (note?.mime ?? "").toLowerCase();
+  if (mime.startsWith("image/") || mime.startsWith("audio/") || mime.startsWith("video/") || mime === "application/pdf") {
+    return true;
+  }
+  const type = note?.type ?? "";
+  if (["photo", "voice", "audio", "video", "document"].includes(type)) return true;
+  const domain = extractDomain(item.primary_domain || url);
+  if (domain && HARD_DOMAINS.some((hard) => domain === hard || domain.endsWith(`.${hard}`))) return true;
+  if (item.matched_rule?.rule_id != null) return true;
+  return false;
+}
+
+function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
+  const url = note?.url || item.detected_urls?.[0] || "";
+  const fileName = note?.file_name ?? "";
+  const ext = extractExtension(fileName) || extractExtension(url);
+  const mime = (note?.mime ?? "").toLowerCase();
+  const type = note?.type ?? "";
+  const hasImage =
+    type === "photo" || mime.startsWith("image/") || (ext && IMAGE_EXTENSIONS.has(ext));
+  if (hasImage) {
+    return {
+      kind: "image",
+      icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />,
+      thumbUrl: url && IMAGE_EXTENSIONS.has(ext) ? url : "",
+    };
+  }
+  if (type === "audio" || type === "voice" || mime.startsWith("audio/") || (ext && AUDIO_EXTENSIONS.has(ext))) {
+    return { kind: "audio", icon: <Music2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (type === "video" || mime.startsWith("video/") || (ext && VIDEO_EXTENSIONS.has(ext))) {
+    return { kind: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (ext && ARCHIVE_EXTENSIONS.has(ext)) {
+    return { kind: "archive", icon: <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (ext && DOC_EXTENSIONS.has(ext)) {
+    return { kind: "doc", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (type === "link" || url) {
+    return { kind: "link", icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (type === "text") {
+    return { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  return { kind: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+}
+
+function stripSeedPrefix(rawTitle: string): string {
+  let next = (rawTitle || "").trim();
+  if (!next) return "";
+  next = next.replace(/^\s*\[[^\]]*seed[^\]]*\]\s*/i, "");
+  next = next.replace(/^\s*seed\b[\s:.-]*/i, "");
+  return next.trim();
+}
+
+function formatFocusItemTitle(rawTitle: string): string {
+  const raw = (rawTitle || "").trim();
+  if (!raw) return "";
+  const hasSeed =
+    /\bseed\b/i.test(raw) ||
+    /\[[^\]]*seed[^\]]*\]/i.test(raw) ||
+    /image drop/i.test(raw) ||
+    /backup archive/i.test(raw) ||
+    /voice memo/i.test(raw);
+  if (!hasSeed) return raw;
+  let next = stripSeedPrefix(raw);
+  if (!next) return "";
+  const colonIndex = next.lastIndexOf(":");
+  if (colonIndex !== -1) {
+    const after = next.slice(colonIndex + 1).trim();
+    if (after) return after;
+  }
+  return next.trim();
+}
+
+function getSeedInfo(rawTitle: string): { type: string; icon: ReactNode } | null {
+  const raw = (rawTitle || "").toLowerCase();
+  if (!raw) return null;
+  const hasSeed = raw.includes("[seed]") || /seed/.test(raw);
+  if (!hasSeed) return null;
+  if (raw.includes("image drop")) {
+    return { type: "image_drop", icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (raw.includes("backup archive")) {
+    return { type: "backup_archive", icon: <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (raw.includes("voice memo")) {
+    return { type: "voice_memo", icon: <Music2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  if (raw.includes("invoice")) {
+    return { type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  }
+  return { type: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+}
+
+function FileVisual(props: {
+  visual: { kind: string; icon: ReactNode; thumbUrl?: string };
+  size: number;
+  showThumb?: boolean;
+  iconTestId?: string;
+  thumbTestId?: string;
+}) {
+  const { visual, size, showThumb, iconTestId = "file-icon", thumbTestId = "file-thumb" } = props;
+  const style = { width: size, height: size };
+  if (showThumb && visual.kind === "image" && visual.thumbUrl) {
+    return (
+      <div className="fileThumb" data-testid={thumbTestId} style={style}>
+        <img src={visual.thumbUrl} alt="" className="h-full w-full object-cover" />
+      </div>
+    );
+  }
+  return (
+    <div className="fileIcon" data-testid={iconTestId} style={style}>
+      {visual.icon}
+    </div>
+  );
+}
+
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
@@ -186,6 +459,10 @@ export default function ProcessInbox(props: { token: string }) {
   const [loadMoreBusy, setLoadMoreBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showIgnored, setShowIgnored] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>("newest");
+  const [draftShowIgnored, setDraftShowIgnored] = useState(false);
+  const [draftSortMode, setDraftSortMode] = useState<SortMode>("newest");
   const [search, setSearch] = useState("");
   const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
   const [selected, setSelected] = useState<Record<number, true>>({});
@@ -213,19 +490,30 @@ export default function ProcessInbox(props: { token: string }) {
   const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
   const [ruleSuggestion, setRuleSuggestion] = useState<{ ruleId: string; domain?: string } | null>(null);
   const [ruleSuggestionBusy, setRuleSuggestionBusy] = useState(false);
+  const [createRuleOpen, setCreateRuleOpen] = useState(false);
+  const [createRuleMode, setCreateRuleMode] = useState<"domain" | "type" | "extension">("domain");
+  const [createRuleDomain, setCreateRuleDomain] = useState("");
+  const [createRuleTarget, setCreateRuleTarget] = useState("");
+  const [createRuleTag, setCreateRuleTag] = useState("");
+  const [createRuleFileKind, setCreateRuleFileKind] = useState("");
+  const [createRuleBusy, setCreateRuleBusy] = useState(false);
+  const [createRuleError, setCreateRuleError] = useState<string | null>(null);
+  const [createRuleSourceId, setCreateRuleSourceId] = useState<number | null>(null);
 
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
-  const [focusView, setFocusView] = useState<"player" | "list">("player");
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
   const [focusBusy, setFocusBusy] = useState(false);
-  const [focusSelectedIds, setFocusSelectedIds] = useState<number[]>([]);
+  const [focusPendingAction, setFocusPendingAction] = useState<{ type: string; ids: number[] } | null>(null);
+  const [focusPressedAction, setFocusPressedAction] = useState<string | null>(null);
+  const [focusPulseIds, setFocusPulseIds] = useState<Record<number, true>>({});
+  const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
-  const [focusReturnView, setFocusReturnView] = useState<"list" | null>(null);
-
+  const [focusSelectionMode, setFocusSelectionMode] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [confirmArchive, setConfirmArchive] = useState<ConfirmState>({ open: false, noteIds: [] });
+  const [confirmIgnore, setConfirmIgnore] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
   const [tagValue, setTagValue] = useState("");
 
@@ -234,6 +522,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
+  const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
@@ -242,6 +531,14 @@ export default function ProcessInbox(props: { token: string }) {
 
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
+
+  useEffect(() => {
+    setDraftShowIgnored(showIgnored);
+  }, [showIgnored]);
+
+  useEffect(() => {
+    setDraftSortMode(sortMode);
+  }, [sortMode]);
 
   function formatErrorMessage(err: any, fallback: string) {
     const detail = err?.detail || err?.message;
@@ -304,6 +601,26 @@ export default function ProcessInbox(props: { token: string }) {
 
     await Promise.all(Array.from({ length: concurrency }, runWorker));
     return { succeeded, failed };
+  }
+
+  function applyProcessFilters() {
+    setShowIgnored(draftShowIgnored);
+    setSortMode(draftSortMode);
+    setFiltersOpen(false);
+  }
+
+  function resetProcessFilters() {
+    setDraftShowIgnored(false);
+    setDraftSortMode("newest");
+    setShowIgnored(false);
+    setSortMode("newest");
+    setFiltersOpen(false);
+  }
+
+  function closeFilters() {
+    setFiltersOpen(false);
+    setDraftShowIgnored(showIgnored);
+    setDraftSortMode(sortMode);
   }
 
   function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
@@ -422,6 +739,104 @@ export default function ProcessInbox(props: { token: string }) {
       if (!parts.includes(file)) parts.push(file);
     }
     return parts.join(" · ");
+  }
+
+  function defaultFileKind(note: NoteItem | null, item: PreviewItem | null): string {
+    const url = note?.url || item?.detected_urls?.[0] || "";
+    const fileName = note?.file_name || "";
+    const ext = extractExtension(fileName) || extractExtension(url);
+    if (ext) return ext;
+    const mime = note?.mime || "";
+    if (mime && mime.includes("/")) {
+      return `${mime.split("/", 1)[0]}/*`;
+    }
+    const type = note?.type || "";
+    if (type === "photo") return "image/*";
+    if (type === "audio" || type === "voice") return "audio/*";
+    if (type === "video") return "video/*";
+    if (type === "document") return "application/*";
+    return "";
+  }
+
+  function openCreateRule() {
+    const note = focusNote || noteById.get(focusId) || null;
+    const domain = (focusItem?.primary_domain ?? extractDomain(note?.url ?? "")).trim();
+    const fileKind = defaultFileKind(note, focusItem);
+    const suggestedTag = normalizeTagName(focusItem?.matched_rule?.name ?? note?.suggested_tag ?? "");
+
+    setCreateRuleMode(domain ? "domain" : fileKind ? "type" : "extension");
+    setCreateRuleDomain(domain);
+    setCreateRuleTarget(domain || domains[0] || "unsorted");
+    setCreateRuleTag(suggestedTag);
+    setCreateRuleFileKind(fileKind);
+    setCreateRuleError(null);
+    setCreateRuleSourceId(focusId || null);
+    setCreateRuleOpen(true);
+  }
+
+  function closeCreateRule() {
+    setCreateRuleOpen(false);
+    setCreateRuleBusy(false);
+    setCreateRuleError(null);
+    setCreateRuleSourceId(null);
+  }
+
+  async function applyCreateRule() {
+    if (!props.token || createRuleBusy) return;
+    const sourceId = createRuleSourceId ?? focusId;
+    if (sourceId) {
+      setPendingFocusAction("create-rule", [sourceId]);
+    }
+    setCreateRuleBusy(true);
+    setCreateRuleError(null);
+    try {
+      if (createRuleMode === "domain") {
+        const domain = createRuleDomain.trim();
+        const tag = normalizeTagName(createRuleTag);
+        if (!domain) {
+          setCreateRuleError("Введите домен.");
+          return;
+        }
+        if (!tag) {
+          setCreateRuleError("Введите тег.");
+          return;
+        }
+        await createDomainRule(props.token, {
+          domain,
+          mode: "manual",
+          tag_name: tag,
+          include_subdomains: true,
+          is_pinned: true,
+        });
+      } else {
+        let kind = createRuleFileKind.trim();
+        if (!kind) {
+          setCreateRuleError("Введите тип или расширение.");
+          return;
+        }
+        if (!kind.includes("/") && !kind.startsWith(".")) {
+          kind = `.${kind}`;
+        }
+        const target = createRuleTarget.trim();
+        if (!target) {
+          setCreateRuleError("Выберите целевую папку.");
+          return;
+        }
+        await createFileKindRule(props.token, {
+          file_kind: kind,
+          action: "move_to_domain",
+          target_id: target,
+        });
+      }
+      showToast("Правило создано.");
+      closeCreateRule();
+      void loadDomains();
+    } catch (e: any) {
+      setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
+    } finally {
+      setCreateRuleBusy(false);
+      clearPendingFocusAction();
+    }
   }
 
   function openResolve(item: PreviewItem) {
@@ -619,7 +1034,6 @@ export default function ProcessInbox(props: { token: string }) {
           const nextIndex = Math.min(resume.index, nextIds.length - 1);
           setFocusIds(nextIds);
           setFocusIndex(nextIndex);
-          setFocusView(nextIds.length > 5 ? "list" : "player");
         }
         setResumeFocus(null);
       }
@@ -633,10 +1047,10 @@ export default function ProcessInbox(props: { token: string }) {
     }
   }
 
-  async function onIgnore(item: PreviewItem, ignored: boolean) {
-    if (!props.token || ignoreBusyId) return;
+  async function onIgnore(item: PreviewItem, ignored: boolean): Promise<boolean> {
+    if (!props.token || ignoreBusyId) return false;
     const noteId = item.note_id ?? 0;
-    if (!noteId) return;
+    if (!noteId) return false;
 
     setIgnoreBusyId(noteId);
     try {
@@ -648,24 +1062,30 @@ export default function ProcessInbox(props: { token: string }) {
         return prev.map((entry) => (entry.note_id === noteId ? { ...entry, ignored } : entry));
       });
       await loadPreview();
-      const message = ignored ? "Игнор применён" : "Игнор снят";
+      const message = ignored ? "Игнор включен" : "Игнор снят";
       showToast(message, async () => {
         await ignoreAutoSort(props.token, { note_id: noteId, ignored: !ignored });
         await loadPreview();
-        showToast("Откат выполнен.");
+        showToast("Игнор отменен.");
       });
+      return true;
     } catch (e: any) {
       showToast(formatErrorMessage(e, "Не удалось применить игнор"));
+      return false;
     } finally {
       setIgnoreBusyId(null);
     }
   }
+
 
   const manualItems = useMemo(
     () => previewItems.filter(isManualCandidate).filter((item) => showIgnored || !item.ignored),
     [previewItems, showIgnored]
   );
   const filteredItems = useMemo(() => manualItems.filter((item) => matchQuery(item, search)), [manualItems, search]);
+  const filterKey = `${search}|${showIgnored}|${sortMode}`;
+  const prevFilterKey = useRef(filterKey);
+
 
   const grouped = useMemo(() => {
     const buckets: Record<GroupKey, PreviewItem[]> = {
@@ -684,6 +1104,41 @@ export default function ProcessInbox(props: { token: string }) {
     })).filter((group) => group.items.length);
   }, [filteredItems]);
 
+  const selectedIds = Object.keys(selected)
+    .map((x) => parseInt(x, 10))
+    .filter((n) => Number.isFinite(n));
+  const hasSelection = selectedIds.length > 0;
+  const focusOpen = focusIds.length > 0;
+  const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
+  const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
+  const focusEnabled = selectedIds.length >= 1;
+  const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
+  const rowHeight = mode === "queue" ? 150 : 56;
+
+  useEffect(() => {
+    if (!Object.keys(selected).length) return;
+    const ids = new Set(
+      previewItems
+        .map((item) => item.note_id)
+        .filter((id): id is number => typeof id === "number")
+    );
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = parseInt(key, 10);
+        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [previewItems, selected]);
+
+  useEffect(() => {
+    if (focusOpen) return;
+    if (prevFilterKey.current !== filterKey && selectedIds.length) {
+      clearSelection();
+    }
+    prevFilterKey.current = filterKey;
+  }, [filterKey, focusOpen, selectedIds.length]);
   const viewportStart = Math.max(0, scrollTop - listOffsetTop);
   const viewportEnd = viewportStart + (viewportHeight || 800);
 
@@ -694,13 +1149,13 @@ export default function ProcessInbox(props: { token: string }) {
       const itemsStart = offset + VIRTUAL_HEADER_HEIGHT;
       const viewStart = viewportStart - itemsStart;
       const viewEnd = viewportEnd - itemsStart;
-      const startIndex = Math.max(0, Math.floor(viewStart / VIRTUAL_ROW_HEIGHT) - VIRTUAL_OVERSCAN);
-      const endIndex = Math.min(totalItems, Math.ceil(viewEnd / VIRTUAL_ROW_HEIGHT) + VIRTUAL_OVERSCAN);
-      const topSpacer = Math.max(0, startIndex * VIRTUAL_ROW_HEIGHT);
-      const bottomSpacer = Math.max(0, (totalItems - endIndex) * VIRTUAL_ROW_HEIGHT);
+      const startIndex = Math.max(0, Math.floor(viewStart / rowHeight) - VIRTUAL_OVERSCAN);
+      const endIndex = Math.min(totalItems, Math.ceil(viewEnd / rowHeight) + VIRTUAL_OVERSCAN);
+      const topSpacer = Math.max(0, startIndex * rowHeight);
+      const bottomSpacer = Math.max(0, (totalItems - endIndex) * rowHeight);
       const groupHeight =
         VIRTUAL_HEADER_HEIGHT +
-        totalItems * VIRTUAL_ROW_HEIGHT +
+        totalItems * rowHeight +
         (index < grouped.length - 1 ? VIRTUAL_GROUP_GAP : 0);
       const slice = {
         ...group,
@@ -712,27 +1167,41 @@ export default function ProcessInbox(props: { token: string }) {
       offset += groupHeight;
       return slice;
     });
-  }, [grouped, viewportEnd, viewportStart]);
+  }, [grouped, rowHeight, viewportEnd, viewportStart]);
 
-  const selectedIds = Object.keys(selected)
-    .map((x) => parseInt(x, 10))
-    .filter((n) => Number.isFinite(n));
-  const hasSelection = selectedIds.length > 0;
-  const showManualActions = !hasSelection || selectionBarHidden;
-
-  function openResolveFromToolbar() {
-    if (!selectedIds.length) return;
-    if (selectedIds.length === 1) {
-      const item = previewItems.find((entry) => entry.note_id === selectedIds[0]);
-      if (item) openResolve(item);
-      return;
-    }
-    openResolveBulk(selectedIds);
-  }
 
   useEffect(() => {
     if (!selectedIds.length) setSelectionBarHidden(false);
   }, [selectedIds.length]);
+
+  const syncFocusSelection = useCallback(
+    (nextSelectedIds: number[]) => {
+      if (!focusOpen || !focusSelectionMode) return;
+      const selectedSet = new Set(nextSelectedIds);
+      const currentId = focusIds[focusIndex] ?? 0;
+      const kept = focusIds.filter((id) => selectedSet.has(id));
+      const added = nextSelectedIds.filter((id) => !kept.includes(id));
+      const nextIds = [...kept, ...added];
+      if (!nextIds.length) {
+        closeFocus();
+        return;
+      }
+      let nextIndex = 0;
+      if (currentId && nextIds.includes(currentId)) {
+        nextIndex = nextIds.indexOf(currentId);
+      }
+      if (nextIds.length === 1) nextIndex = 0;
+      const same =
+        nextIds.length === focusIds.length && nextIds.every((id, index) => id === focusIds[index]);
+      if (!same) setFocusIds(nextIds);
+      if (nextIndex !== focusIndex) setFocusIndex(nextIndex);
+    },
+    [closeFocus, focusIds, focusIndex, focusOpen, focusSelectionMode]
+  );
+
+  useEffect(() => {
+    syncFocusSelection(selectedIds);
+  }, [selectedIds, syncFocusSelection]);
 
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
@@ -740,6 +1209,11 @@ export default function ProcessInbox(props: { token: string }) {
     return previewItems.find((item) => item.note_id === focusId) ?? null;
   }, [previewItems, focusId]);
   const focusCount = focusIds.length;
+  const focusSingle = focusCount === 1;
+  const focusMulti = focusCount > 1;
+  const focusActionBusy = actionBusy || !!focusPendingAction;
+  const focusPendingIds = focusPendingAction?.ids ?? [];
+  const focusPendingType = focusPendingAction?.type ?? "";
   const noteById = useMemo(() => {
     const map = new Map<number, NoteItem>();
     for (const item of inboxItems) {
@@ -753,6 +1227,12 @@ export default function ProcessInbox(props: { token: string }) {
     void loadDomains();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolveOpen, props.token]);
+
+  useEffect(() => {
+    if (!createRuleOpen) return;
+    void loadDomains();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createRuleOpen, props.token]);
 
   useEffect(() => {
     const updateMetrics = () => {
@@ -785,6 +1265,113 @@ export default function ProcessInbox(props: { token: string }) {
       setResolveChoice((prev) => ({ ...prev, domain: "", ruleId: "" }));
     }
   }, [domains, domainsStatus, resolveChoice.domain]);
+
+  useEffect(() => {
+    if (!createRuleOpen) return;
+    if (!createRuleTarget && domains.length) {
+      setCreateRuleTarget(domains[0]);
+    }
+  }, [createRuleOpen, createRuleTarget, domains]);
+
+  useEffect(() => {
+    if (!focusOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      const key = event.key;
+      if (key === "Escape") {
+        event.preventDefault();
+        closeFocus();
+        return;
+      }
+      if (focusActionBusy) return;
+      if (key === "Enter") {
+        event.preventDefault();
+        if (focusMulti) {
+          triggerFocusPress("bulk-resolve");
+          focusResolveBulk();
+        } else {
+          triggerFocusPress("resolve");
+          focusResolve();
+        }
+        return;
+      }
+      if (key.toLowerCase() === "a") {
+        event.preventDefault();
+        if (focusMulti) {
+          triggerFocusPress("bulk-archive");
+          applyFocusBulkArchive();
+        } else {
+          triggerFocusPress("archive");
+          focusArchive();
+        }
+        return;
+      }
+      if (key.toLowerCase() === "t") {
+        event.preventDefault();
+        if (focusMulti) {
+          triggerFocusPress("bulk-tag");
+          setTagModal({ open: true, noteIds: focusIds });
+        } else {
+          triggerFocusPress("tag");
+          focusTag();
+        }
+        return;
+      }
+      if (key.toLowerCase() === "i") {
+        event.preventDefault();
+        if (focusMulti) {
+          triggerFocusPress("bulk-ignore");
+          setConfirmIgnore({ open: true, noteIds: focusIds });
+        } else {
+          triggerFocusPress("ignore");
+          void focusIgnore();
+        }
+        return;
+      }
+      if (key.toLowerCase() === "d") {
+        event.preventDefault();
+        if (focusMulti) {
+          triggerFocusPress("bulk-delete");
+          setConfirmDelete({ open: true, noteIds: focusIds });
+        } else {
+          triggerFocusPress("delete");
+          focusDelete();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    applyFocusBulkArchive,
+    applyFocusBulkIgnore,
+    closeFocus,
+    focusActionBusy,
+    focusArchive,
+    focusCount,
+    focusDelete,
+    focusIgnore,
+    focusOpen,
+    focusResolve,
+    focusResolveBulk,
+    focusTag,
+    focusIds,
+    focusMulti,
+  ]);
+
+  useEffect(() => {
+    if (!hasSelection || focusOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        clearSelection();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [clearSelection, focusOpen, hasSelection]);
   const resolveNote = resolveNoteId ? noteById.get(resolveNoteId) ?? null : null;
   const resolvePreviewTitle = resolveNoteId
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
@@ -867,18 +1454,77 @@ export default function ProcessInbox(props: { token: string }) {
       setObservedBusy(false);
     }
   }
-  const focusTitle = useMemo(() => {
-    if (!focusId) return "";
-    const note = focusNote || noteById.get(focusId) || (focusItem ? { ...focusItem, id: focusId } : { id: focusId });
-    return getNoteLabel(note);
+  const focusVisual = useMemo(() => {
+    if (!focusId) return null;
+    const note = focusNote || noteById.get(focusId) || null;
+    return focusItem ? getNoteVisual(focusItem, note) : { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }, [focusId, focusItem, focusNote, noteById]);
-  const showFocusBack = focusIds.length > 1 && focusView === "player" && focusReturnView === "list";
+
+  const focusDisplayNote = focusSingle ? focusNote || noteById.get(focusId) || null : null;
+  const focusDisplayItem = focusSingle ? focusItem : null;
+  const focusRawTitle = focusSingle
+    ? getDisplayTitle(focusDisplayNote) || focusItem?.reason || ""
+    : "";
+  const focusDisplayTitle = focusSingle
+    ? focusDisplayNote?.file_name ||
+      formatFocusItemTitle(focusRawTitle) ||
+      getNoteLabel({ ...(focusItem ?? {}), ...(focusDisplayNote ?? {}), id: focusId })
+    : "";
+  const focusDisplayType = focusSingle ? getFocusTypeLabel(focusDisplayNote, focusDisplayItem) : "";
+  const focusDisplaySource = focusSingle ? getSourceLabel(focusDisplayItem, focusDisplayNote) : "";
+  const focusDisplayPreview = focusSingle ? stripSeedPrefix(focusDisplayNote?.text_preview || "") : "";
+
+  const focusDisplayItems = useMemo(() => {
+    if (!focusMulti) return [];
+    return focusIds
+      .map((id) => {
+        const item = previewItems.find((entry) => entry.note_id === id) ?? null;
+        const note = noteById.get(id) ?? null;
+        const rawTitle = getDisplayTitle(note) || item?.reason || "";
+        const title =
+          note?.file_name ||
+          formatFocusItemTitle(rawTitle) ||
+          getNoteLabel({ ...(item ?? {}), ...(note ?? {}), id });
+        const metaSource = getSourceLabel(item, note);
+        const metaTime = formatShortDate(note?.created_at ?? "");
+        const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
+        const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+        return { id, title, meta, visual };
+      })
+      .filter((entry) => entry.id);
+  }, [focusIds, focusMulti, noteById, previewItems]);
+
+  const focusAggregate = useMemo(() => {
+    if (!focusMulti) return { types: [] as Array<{ label: string; count: number }>, sources: [] as Array<{ label: string; count: number }> };
+    const typeCounts = new Map<string, number>();
+    const sourceCounts = new Map<string, number>();
+    for (const id of focusIds) {
+      const item = previewItems.find((entry) => entry.note_id === id) ?? null;
+      const note = noteById.get(id) ?? null;
+      const typeLabel = getFocusTypeLabel(note, item);
+      const sourceLabel = getSourceLabel(item, note);
+      typeCounts.set(typeLabel, (typeCounts.get(typeLabel) ?? 0) + 1);
+      sourceCounts.set(sourceLabel, (sourceCounts.get(sourceLabel) ?? 0) + 1);
+    }
+    const types = Array.from(typeCounts.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+    const sources = Array.from(sourceCounts.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+    return { types, sources };
+  }, [focusIds, focusMulti, noteById, previewItems]);
 
   function setSelectedFor(noteId: number, checked: boolean) {
     setSelected((prev) => {
       const next = { ...prev };
       if (checked) next[noteId] = true;
       else delete next[noteId];
+      syncFocusSelection(
+        Object.keys(next)
+          .map((x) => parseInt(x, 10))
+          .filter((n) => Number.isFinite(n))
+      );
       return next;
     });
     setSelectionBarHidden(false);
@@ -919,12 +1565,16 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function applyBulkIgnore(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
+    const focusActionType = focusIds.length > 1 ? "bulk-ignore" : "ignore";
+    setPendingFocusAction(focusActionType, noteIds);
     setActionBusy(true);
     try {
       const targets = [...noteIds];
       const result = await runBulkOperation(
         targets,
-        (id) => ignoreAutoSort(props.token, { note_id: id, ignored: true }),
+        async (id) => {
+          await ignoreAutoSort(props.token, { note_id: id, ignored: true });
+        },
         "Не удалось применить игнор"
       );
 
@@ -937,6 +1587,10 @@ export default function ProcessInbox(props: { token: string }) {
           }, {})
         );
         setSelectionBarHidden(false);
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("Не удалось, попробуйте ещё раз.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
@@ -961,11 +1615,14 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
   async function applyBulkArchive(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
+    const focusActionType = focusIds.length > 1 ? "bulk-archive" : "archive";
+    setPendingFocusAction(focusActionType, noteIds);
     setActionBusy(true);
     try {
       const targets = [...noteIds];
@@ -984,6 +1641,10 @@ export default function ProcessInbox(props: { token: string }) {
           }, {})
         );
         setSelectionBarHidden(false);
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("Не удалось, попробуйте ещё раз.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
@@ -1008,6 +1669,7 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
@@ -1015,19 +1677,42 @@ export default function ProcessInbox(props: { token: string }) {
     if (!confirmArchive.noteIds.length) return;
     const ids = [...confirmArchive.noteIds];
     setConfirmArchive({ open: false, noteIds: [] });
+    const focusActionType = focusIds.length > 1 ? "bulk-archive" : "archive";
+    setPendingFocusAction(focusActionType, ids);
     const result = await applyBulkArchive(ids);
+    clearPendingFocusAction();
     if (!result) return;
-    if (focusIds.length) {
-      if (!result.failed.length) {
-        closeFocus();
-      } else if (result.succeeded.length) {
-        dropFocusIds(result.succeeded);
-      }
+    if (result.failed.length && focusIds.length) {
+      triggerFocusShake(result.failed.map((entry) => entry.id));
+      showToast("Не удалось, попробуйте ещё раз.");
     }
+    if (focusIds.length) {
+      clearSelection();
+      closeFocus();
+    }
+  }
+
+  async function confirmIgnoreApply() {
+    if (!confirmIgnore.noteIds.length) return;
+    const ids = [...confirmIgnore.noteIds];
+    setConfirmIgnore({ open: false, noteIds: [] });
+    setPendingFocusAction("bulk-ignore", ids);
+    const result = await applyBulkIgnore(ids);
+    clearPendingFocusAction();
+    if (!result) return;
+    if (result.failed.length) {
+      triggerFocusShake(result.failed.map((entry) => entry.id));
+      showToast("Не удалось, попробуйте ещё раз.");
+    }
+    clearSelection();
+    closeFocus();
   }
 
   async function applyBulkDelete(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
+    const inFocus = focusIds.length > 0;
+    const focusActionType = focusIds.length > 1 ? "bulk-delete" : "delete";
+    setPendingFocusAction(focusActionType, noteIds);
     setActionBusy(true);
     try {
       const targets = [...noteIds];
@@ -1037,35 +1722,29 @@ export default function ProcessInbox(props: { token: string }) {
         "Не удалось удалить"
       );
       setConfirmDelete({ open: false, noteIds: [] });
-      const focusNoteId = focusId;
-      if (result.succeeded.length) {
-        const playerSingle =
-          focusView === "player" &&
-          focusNoteId &&
-          result.succeeded.length === 1 &&
-          result.succeeded[0] === focusNoteId &&
-          focusIds.length > 1;
-        if (playerSingle) {
-          advanceFocusAfterRemoval(focusNoteId);
-        } else if (focusNoteId && result.succeeded.includes(focusNoteId)) {
-          closeFocus();
-        } else if (focusIds.length) {
-          dropFocusIds(result.succeeded);
-        }
-      }
 
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при удалении", failed: result.failed });
-        setSelected(
-          result.failed.reduce<Record<number, true>>((acc, entry) => {
-            acc[entry.id] = true;
-            return acc;
-          }, {})
-        );
-        setSelectionBarHidden(false);
+        if (!inFocus) {
+          setSelected(
+            result.failed.reduce<Record<number, true>>((acc, entry) => {
+              acc[entry.id] = true;
+              return acc;
+            }, {})
+          );
+          setSelectionBarHidden(false);
+        }
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("Не удалось, попробуйте ещё раз.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
+      }
+      if (inFocus) {
+        clearSelection();
+        closeFocus();
       }
       await loadPreview();
       if (result.succeeded.length) {
@@ -1085,12 +1764,14 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
   async function applyBulkTag(noteIds: number[]) {
     const normalized = normalizeTagName(tagValue);
     if (!props.token || actionBusy || !noteIds.length || !normalized) return;
+    const inFocus = focusIds.length > 0;
     if (isSystemTag(normalized)) {
       showToast("Системные типы нельзя назначать вручную.");
       return;
@@ -1100,40 +1781,40 @@ export default function ProcessInbox(props: { token: string }) {
       const targets = [...noteIds];
       const result = await runBulkOperation(
         targets,
-        (id) => addTag(props.token, id, normalized),
+        async (id) => {
+          await addTag(props.token, id, normalized);
+        },
         "Не удалось добавить тег"
       );
       setTagValue("");
       setTagModal({ open: false, noteIds: [] });
-      const focusNoteId = focusId;
-      if (result.succeeded.length) {
-        const playerSingle =
-          focusView === "player" &&
-          focusNoteId &&
-          result.succeeded.length === 1 &&
-          result.succeeded[0] === focusNoteId &&
-          focusIds.length > 1;
-        if (playerSingle) {
-          advanceFocusAfterRemoval(focusNoteId);
-        } else if (focusNoteId && result.succeeded.includes(focusNoteId)) {
-          closeFocus();
-        } else if (focusIds.length) {
-          dropFocusIds(result.succeeded);
-        }
+
+      if (focusIds.length && result.succeeded.length) {
+        triggerFocusPulse(result.succeeded);
       }
 
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при добавлении тега", failed: result.failed });
-        setSelected(
-          result.failed.reduce<Record<number, true>>((acc, entry) => {
-            acc[entry.id] = true;
-            return acc;
-          }, {})
-        );
-        setSelectionBarHidden(false);
+        if (!inFocus) {
+          setSelected(
+            result.failed.reduce<Record<number, true>>((acc, entry) => {
+              acc[entry.id] = true;
+              return acc;
+            }, {})
+          );
+          setSelectionBarHidden(false);
+        }
+        if (focusIds.length) {
+          triggerFocusShake(result.failed.map((entry) => entry.id));
+          showToast("Не удалось, попробуйте ещё раз.");
+        }
       } else {
         setBulkReport(null);
         clearSelection();
+      }
+      if (inFocus) {
+        clearSelection();
+        closeFocus();
       }
 
       await loadPreview();
@@ -1171,115 +1852,40 @@ export default function ProcessInbox(props: { token: string }) {
       return result;
     } finally {
       setActionBusy(false);
+      clearPendingFocusAction();
     }
   }
 
-  function openFocusIds(ids: number[], startId?: number) {
+  function openFocusIds(ids: number[], startId?: number, fromSelection = false) {
     if (!ids.length) return;
     const index = startId ? Math.max(0, ids.indexOf(startId)) : 0;
     setFocusIds(ids);
     setFocusIndex(index >= 0 ? index : 0);
-    setFocusView(ids.length > 5 ? "list" : "player");
-    setFocusReturnView(ids.length > 1 ? "list" : null);
-    setFocusSelectedIds([]);
+    setFocusSelectionMode(fromSelection);
   }
 
   function openFocus(item: PreviewItem) {
     const noteId = item.note_id ?? 0;
     if (!noteId) return;
-    const useSelection = selectedIds.length && selectedIds.includes(noteId);
+    const useSelection = selectedIds.length > 0 && selectedIds.includes(noteId);
     const ids = useSelection ? selectedIds : [noteId];
-    openFocusIds(ids, noteId);
+    openFocusIds(ids, noteId, useSelection);
   }
 
   function closeFocus() {
+    if (focusSelectionMode) {
+      clearSelection();
+    }
     setFocusIds([]);
     setFocusIndex(0);
-    setFocusView("player");
     setFocusNote(null);
     setFocusBusy(false);
-    setFocusReturnView(null);
-    setFocusSelectedIds([]);
-  }
-
-  function clearFocusList() {
-    closeFocus();
-    setSelected({});
-    setSelectionBarHidden(false);
-  }
-
-  function removeFromFocus(noteId: number) {
-    const currentView = focusView;
-    const currentIndex = focusIndex;
-    const currentFocusId = focusId;
-
-    setFocusIds((prev) => {
-      const index = prev.indexOf(noteId);
-      if (index === -1) return prev;
-
-      const nextIds = prev.filter((id) => id !== noteId);
-      if (!nextIds.length) {
-        setFocusIndex(0);
-        setFocusView("player");
-        setFocusNote(null);
-        setFocusBusy(false);
-        setFocusReturnView(null);
-        setFocusSelectedIds([]);
-        return [];
-      }
-
-      if (currentView === "player") {
-        if (noteId === currentFocusId) {
-          const nextIndex = Math.min(currentIndex, nextIds.length - 1);
-          setFocusIndex(nextIndex);
-        } else if (index < currentIndex) {
-          setFocusIndex(Math.max(0, currentIndex - 1));
-        }
-      } else if (currentIndex >= nextIds.length) {
-        setFocusIndex(Math.max(0, nextIds.length - 1));
-      }
-
-      if (nextIds.length <= 1) {
-        setFocusReturnView(null);
-      }
-      setFocusSelectedIds((selectedPrev) => selectedPrev.filter((id) => id !== noteId));
-      return nextIds;
-    });
-  }
-
-  function toggleFocusSelected(noteId: number) {
-    setFocusSelectedIds((prev) =>
-      prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId]
-    );
-  }
-
-  function removeSelectedFromFocus() {
-    if (!focusSelectedIds.length) return;
-    const removeSet = new Set(focusSelectedIds);
-    const currentId = focusIds[focusIndex];
-    const oldIndexOfCurrent = focusIds.indexOf(currentId);
-    const nextIds = focusIds.filter((id) => !removeSet.has(id));
-
-    if (!nextIds.length) {
-      closeFocus();
-      return;
-    }
-
-    if (focusView === "player") {
-      if (removeSet.has(currentId)) {
-        setFocusIndex(Math.min(focusIndex, nextIds.length - 1));
-      } else {
-        const removedBefore = focusIds.slice(0, oldIndexOfCurrent).filter((id) => removeSet.has(id)).length;
-        setFocusIndex(Math.max(0, focusIndex - removedBefore));
-      }
-    }
-
-    if (nextIds.length <= 1) {
-      setFocusReturnView(null);
-    }
-
-    setFocusIds(nextIds);
-    setFocusSelectedIds([]);
+    setFocusPendingAction(null);
+    setFocusPressedAction(null);
+    setFocusPulseIds({});
+    setFocusShakeIds({});
+    setRemovingIds({});
+    setFocusSelectionMode(false);
   }
 
   function dropFocusIds(ids: number[]) {
@@ -1291,11 +1897,8 @@ export default function ProcessInbox(props: { token: string }) {
       const nextIds = prev.filter((id) => !removeSet.has(id));
       if (!nextIds.length) {
         setFocusIndex(0);
-        setFocusView("player");
         setFocusNote(null);
         setFocusBusy(false);
-        setFocusReturnView(null);
-        setFocusSelectedIds([]);
         return [];
       }
       const currentIndex = prev.indexOf(currentId);
@@ -1305,12 +1908,73 @@ export default function ProcessInbox(props: { token: string }) {
         const removedBefore = prev.slice(0, currentIndex).filter((id) => removeSet.has(id)).length;
         setFocusIndex(Math.max(0, currentIndex - removedBefore));
       }
-      if (nextIds.length <= 1) {
-        setFocusReturnView(null);
-      }
-      setFocusSelectedIds((selectedPrev) => selectedPrev.filter((id) => !removeSet.has(id)));
       return nextIds;
     });
+  }
+
+  function animateFocusRemoval(ids: number[], onComplete: () => void) {
+    if (!ids.length) return;
+    setRemovingIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = true;
+      return next;
+    });
+    window.setTimeout(() => {
+      onComplete();
+      setRemovingIds((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+    }, FOCUS_REMOVE_ANIM_MS);
+  }
+
+  function triggerFocusPress(action: string) {
+    setFocusPressedAction(action);
+    window.setTimeout(() => {
+      setFocusPressedAction((prev) => (prev === action ? null : prev));
+    }, FOCUS_PRESS_MS);
+  }
+
+  function triggerFocusPulse(ids: number[]) {
+    if (!ids.length) return;
+    setFocusPulseIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = true;
+      return next;
+    });
+    window.setTimeout(() => {
+      setFocusPulseIds((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+    }, FOCUS_PULSE_MS);
+  }
+
+  function triggerFocusShake(ids: number[]) {
+    if (!ids.length) return;
+    setFocusShakeIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = true;
+      return next;
+    });
+    window.setTimeout(() => {
+      setFocusShakeIds((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+    }, FOCUS_SHAKE_MS);
+  }
+
+  function setPendingFocusAction(type: string, ids: number[]) {
+    if (!focusIds.length) return;
+    setFocusPendingAction({ type, ids });
+  }
+
+  function clearPendingFocusAction() {
+    setFocusPendingAction(null);
   }
 
   function advanceFocusAfterRemoval(removedId: number) {
@@ -1320,7 +1984,6 @@ export default function ProcessInbox(props: { token: string }) {
       const nextIds = prev.filter((id) => id !== removedId);
       if (!nextIds.length) {
         setFocusIndex(0);
-        setFocusView("player");
         return [];
       }
       const nextIndex = Math.min(Math.max(currentIndex, 0), nextIds.length - 1);
@@ -1336,7 +1999,7 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   useEffect(() => {
-    if (!focusId || focusView !== "player") {
+    if (!focusId || !focusSingle) {
       setFocusNote(null);
       setFocusBusy(false);
       return;
@@ -1358,7 +2021,7 @@ export default function ProcessInbox(props: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [focusId, focusView, props.token]);
+  }, [focusId, focusSingle, props.token]);
 
   function focusArchive() {
     if (!focusId) return;
@@ -1367,8 +2030,17 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function focusIgnore() {
     if (!focusItem) return;
-    await onIgnore(focusItem, true);
-    advanceFocusAfterRemoval(focusItem.note_id ?? 0);
+    const removedId = focusItem.note_id ?? 0;
+    if (!removedId) return;
+    setPendingFocusAction("ignore", [removedId]);
+    const ok = await onIgnore(focusItem, true);
+    clearPendingFocusAction();
+    if (!ok) {
+      triggerFocusShake([removedId]);
+      return;
+    }
+    clearSelection();
+    closeFocus();
   }
 
   function focusResolve() {
@@ -1376,6 +2048,12 @@ export default function ProcessInbox(props: { token: string }) {
     setResumeFocus({ ids: focusIds, index: focusIndex });
     closeFocus();
     openResolve(focusItem);
+  }
+
+  function focusResolveBulk() {
+    if (!focusIds.length) return;
+    closeFocus();
+    openResolveBulk(focusIds);
   }
 
   function focusTag() {
@@ -1395,31 +2073,22 @@ export default function ProcessInbox(props: { token: string }) {
 
   async function applyFocusBulkIgnore() {
     if (!focusIds.length) return;
+    setPendingFocusAction("bulk-ignore", focusIds);
     const result = await applyBulkIgnore(focusIds);
+    clearPendingFocusAction();
     if (!result) return;
-    if (!result.failed.length) {
-      closeFocus();
-    } else {
-      dropFocusIds(result.succeeded);
+    if (result.failed.length) {
+      triggerFocusShake(result.failed.map((entry) => entry.id));
+      showToast("Не удалось, попробуйте ещё раз.");
     }
+    clearSelection();
+    closeFocus();
   }
 
 
   return (
     <AppShell
       title="Ручная очередь"
-      right={
-        <Button
-          variant="ghost"
-          onClick={() => nav("/")}
-          aria-label="Close"
-          className="h-9 w-10 justify-center px-0"
-          style={{ border: "none", boxShadow: "none" }}
-          disabled={actionBusy}
-        >
-          X
-        </Button>
-      }
       back
       backFallback="/"
     >
@@ -1463,92 +2132,145 @@ export default function ProcessInbox(props: { token: string }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
-            Показывать игнор
-          </label>
+          <Button variant="secondary" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen}>
+            Фильтры ▾
+          </Button>
           <Button variant="secondary" onClick={() => void loadPreview()} disabled={loading}>
             Обновить
           </Button>
         </div>
 
-        {showManualActions ? (
-          <div className="row" style={{ gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-            <Button
-              data-testid="manual-actions-select-all"
-              onClick={selectAllVisible}
-              disabled={actionBusy || !filteredItems.length}
-            >
-              Выбрать все
-            </Button>
-            <Button
-              data-testid="manual-actions-clear-selection"
-              variant="secondary"
-              onClick={clearSelection}
-              disabled={actionBusy || !hasSelection}
-            >
-              Снять выделение
-            </Button>
-            <Button
-              data-testid="manual-actions-delete"
-              variant="secondary"
-              onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-              disabled={actionBusy || !hasSelection}
-            >
-              Удалить
-            </Button>
-            <Button
-              data-testid="manual-actions-resolve"
-              onClick={openResolveFromToolbar}
-              disabled={actionBusy || !hasSelection}
-            >
-              Разобрать выбранные
-            </Button>
-          </div>
-        ) : null}
+        <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
+          <div className="col" style={{ gap: 16 }}>
+            <div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Показ</div>
+              <label className="mt-2 flex items-center gap-2 text-sm text-white/80">
+                <input
+                  type="checkbox"
+                  checked={draftShowIgnored}
+                  onChange={(e) => setDraftShowIgnored(e.target.checked)}
+                  className="accent-white"
+                />
+                Показывать игнор
+              </label>
+            </div>
 
-        {hasSelection && !selectionBarHidden ? (
+            <div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Сортировка</div>
+              <div className="mt-2 flex flex-col gap-2">
+                {SORT_OPTIONS.map((opt) => (
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
+                    <input
+                      type="radio"
+                      name="process-sort"
+                      value={opt.value}
+                      checked={draftSortMode === opt.value}
+                      onChange={() => setDraftSortMode(opt.value)}
+                      className="accent-white"
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="row" style={{ gap: 10, marginTop: 8 }}>
+              <Button variant="secondary" onClick={resetProcessFilters}>
+                Сбросить всё
+              </Button>
+              <Button onClick={applyProcessFilters}>
+                Применить
+              </Button>
+            </div>
+          </div>
+        </SideSheet>
+
+        {!selectionBarHidden ? (
           <div className="selectionOverlay" data-testid="selection-toolbar">
             <Card className="p-3 selectionCard">
-              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <div data-testid="selection-count">Выбрано: {selectedIds.length}</div>
-                <Button data-testid="selection-select-all" onClick={selectAllVisible} disabled={actionBusy}>
-                  Выбрать все
-                </Button>
-                <Button data-testid="selection-clear" variant="secondary" onClick={clearSelection} disabled={actionBusy}>
-                  Снять
-                </Button>
-                <Button data-testid="selection-resolve" onClick={openResolveFromToolbar} disabled={actionBusy}>
-                  Разобрать
-                </Button>
-                <Button data-testid="selection-ignore" onClick={() => void applyBulkIgnore(selectedIds)} disabled={actionBusy}>
-                  Игнор
-                </Button>
-                <Button data-testid="selection-archive" onClick={() => openArchiveConfirm(selectedIds)} disabled={actionBusy}>
-                  Архив
-                </Button>
-                <Button
-                  data-testid="selection-delete"
-                  variant="secondary"
-                  onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                  disabled={actionBusy}
-                >
-                  Удалить
-                </Button>
-                <Button
-                  data-testid="selection-tag"
-                  variant="secondary"
-                  onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                  disabled={actionBusy}
-                >
-                  Тег
-                </Button>
-                <Button data-testid="selection-focus" onClick={() => openFocusIds(selectedIds)} disabled={actionBusy}>
-                  Фокус
-                </Button>
-                <Button data-testid="selection-hide" variant="ghost" onClick={() => setSelectionBarHidden(true)} disabled={actionBusy}>
-                  Скрыть
-                </Button>
+              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }} data-testid="selection-actionbar">
+                {hasSelection ? (
+                  <>
+                    <div data-testid="selection-count" className="flex items-center gap-2">
+                      Выбрано:
+                      <span className="pillAccent">{selectedIds.length}</span>
+                    </div>
+                    <Button
+                      data-testid="action-selectall"
+                      variant="ghost"
+                      title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                      onClick={allVisibleSelected ? clearSelection : selectAllVisible}
+                      disabled={actionBusy || !filteredItems.length}
+                      aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                    >
+                      <Check size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="action-clear-selection"
+                      variant="ghost"
+                      title="Снять выделение"
+                      onClick={clearSelection}
+                      disabled={actionBusy}
+                      aria-label="Снять выделение"
+                    >
+                      <X size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-tag"
+                      variant="ghost"
+                      title="Тег"
+                      onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                      disabled={actionBusy}
+                      aria-label="Тег"
+                    >
+                      <Tag size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="action-focus"
+                      variant="primary"
+                      title={focusActionLabel}
+                      onClick={() => openFocusIds(selectedIds, undefined, true)}
+                      disabled={actionBusy || !focusEnabled}
+                      aria-label={focusActionLabel}
+                    >
+                      <Eye size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-archive"
+                      variant="ghost"
+                      title="Архив"
+                      onClick={() => openArchiveConfirm(selectedIds)}
+                      disabled={actionBusy}
+                      aria-label="Архив"
+                    >
+                      <Archive size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-ignore"
+                      variant="ghost"
+                      title="Игнор"
+                      onClick={() => void applyBulkIgnore(selectedIds)}
+                      disabled={actionBusy}
+                      aria-label="Игнор"
+                    >
+                      <Ban size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-delete"
+                      variant="ghost"
+                      title="Удалить"
+                      onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+                      disabled={actionBusy}
+                      aria-label="Удалить"
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                  </>
+                ) : (
+                  <div className="small muted" data-testid="selection-hint">
+                    Выберите файлы для действий
+                  </div>
+                )}
               </div>
             </Card>
           </div>
@@ -1622,100 +2344,110 @@ export default function ProcessInbox(props: { token: string }) {
                 {group.topSpacer ? <div style={{ height: group.topSpacer }} /> : null}
                 {group.visibleItems.map((item) => {
                   const noteId = item.note_id ?? 0;
-                  const appliedTags = localTags[noteId] ?? [];
-                  const tagsList = [
-                    ...(item.tags_to_add ?? []).filter(Boolean),
-                    ...appliedTags,
-                  ];
-                  const tags = tagsList.length ? Array.from(new Set(tagsList)).join(" ") : "-";
-                  const url = item.detected_urls?.[0] ?? "";
-                  const confidenceValue = typeof item.confidence === "number" ? item.confidence.toFixed(2) : null;
-                  const conflictReason = item.conflict_reason;
-                  const explanations = item.explanations ?? [];
-                  const showDiagnostics = Boolean(confidenceValue || conflictReason || explanations.length);
+                  const note = noteById.get(noteId) ?? null;
+                  const label = getNoteLabel({ ...item, ...(note ?? {}), id: noteId });
+                  const metaSource = getSourceLabel(item, note);
+                  const metaTime = formatShortDate(note?.created_at ?? "");
+                  const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
+                  const suggestionTag = getSuggestionTag(item, note);
+                  const hasSuggestion = Boolean(suggestionTag) && hasHardSignal(item, note);
+                  const statusLabel = hasSuggestion ? `→ ${suggestionTag}` : "Без правила";
+                  const visual = getNoteVisual(item, note);
+                  const showThumb = mode === "queue" && visual.kind === "image";
                   const isIgnored = !!item.ignored;
                   const ignoreBusy = ignoreBusyId === noteId;
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
                   const isActive = activeId === noteId;
-                  const label = getNoteLabel({ ...item, ...(noteById.get(noteId) ?? {}), id: noteId });
-                  const meta = noteMeta(noteById.get(noteId) ?? null);
-                  const ruleMode = item.matched_rule?.mode ?? null;
-                  const ruleModeLabel =
-                    ruleMode === "suggest" ? "suggest" : ruleMode === "manual" ? "manual" : null;
+                  const isQueueMode = mode === "queue";
+                  const isSelectionMode = mode === "selection";
 
                   return (
                     <div
                       key={noteId}
-                      className="row"
-                      style={{
-                        gap: 10,
-                        alignItems: "flex-start",
-                        padding: "6px 4px",
-                        borderRadius: 8,
-                        background: isActive ? "var(--surface2)" : "transparent",
-                      }}
+                      className="manualItem"
+                      style={{ padding: "4px 0" }}
                       data-testid={`manual-item-${noteId}`}
-                      onClick={() => setActiveId(noteId)}
+                      onClick={() => {
+                        setActiveId(noteId);
+                        if (mode === "selection" && selectedIds.length > 1 && selectedIds.includes(noteId)) {
+                          openFocus(item);
+                        }
+                      }}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        data-testid={`manual-item-checkbox-${noteId}`}
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={(e) => setSelectedFor(noteId, e.target.checked)}
-                      />
+                      <div
+                        className={`${isQueueMode ? "fileCard" : "fileRow"}${isActive ? " fileActive" : ""}`}
+                        data-testid={isQueueMode ? "file-card" : "file-row"}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          data-testid={`manual-item-checkbox-${noteId}`}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={(e) => setSelectedFor(noteId, e.target.checked)}
+                        />
 
-                      <div style={{ flex: 1 }}>
-                        <div>
-                          <b>#{noteId}</b>{" "}
-                          <span className="small" style={{ color: "var(--text)" }} data-testid={`inbox-label-${noteId}`}>
-                            {label}
-                          </span>
-                        </div>
-                        {meta ? <div className="small muted" style={{ marginTop: 4 }}>{meta}</div> : null}
-                        <div className="small" style={{ marginTop: 4, color: "#555" }}>Теги: {tags}</div>
-                        {ruleModeLabel ? (
-                          <div className="small muted" style={{ marginTop: 4 }}>
-                            Режим правила: {ruleModeLabel}
+                        <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
+                          <FileVisual visual={visual} size={isQueueMode ? 56 : 36} showThumb={showThumb} />
+                          <div className="fileMain">
+                            <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
+                              {label}
+                            </div>
+                            {(meta || statusLabel) ? (
+                              <div className="fileMeta">
+                                {meta}
+                                {isSelectionMode ? (
+                                  <>
+                                    {meta ? " · " : null}
+                                    {hasSuggestion ? (
+                                      <span data-testid="file-status-suggestion">{statusLabel}</span>
+                                    ) : (
+                                      <span data-testid="file-status-norule">{statusLabel}</span>
+                                    )}
+                                  </>
+                                ) : null}
+                              </div>
+                            ) : null}
+                            {isQueueMode ? (
+                              <>
+                                {hasSuggestion ? (
+                                  <div className="fileStatus" data-testid="file-status-suggestion">
+                                    Предложение: {statusLabel}
+                                  </div>
+                                ) : (
+                                  <div className="fileStatus" data-testid="file-status-norule">
+                                    Без правила
+                                  </div>
+                                )}
+                                {!hasSuggestion ? (
+                                  <div className="fileHelper" data-testid="file-helper">
+                                    {HELPER_NO_RULE}
+                                  </div>
+                                ) : null}
+                                {item.needs_review ? (
+                                  <div className="fileNotice">Нужна проверка</div>
+                                ) : null}
+                                {isIgnored ? (
+                                  <div className="fileNotice muted">игнор</div>
+                                ) : null}
+                              </>
+                            ) : null}
                           </div>
-                        ) : null}
-                        {url ? <div className="small" style={{ marginTop: 4, wordBreak: "break-all", color: "#555" }}>{url}</div> : null}
-
-                        {item.needs_review ? (
-                          <div className="small" style={{ marginTop: 6, color: "#b85b00" }}>Нужна проверка</div>
-                        ) : null}
-                        {isIgnored ? (
-                          <div className="small muted" style={{ marginTop: 6 }}>игнор</div>
-                        ) : null}
-
-                        <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
-                          <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openResolve(item)} disabled={!noteId}>
-                            Разобрать
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            data-testid={`manual-ignore-${noteId}`}
-                            onClick={() => void onIgnore(item, !isIgnored)}
-                            disabled={!canIgnore || ignoreBusy}
-                          >
-                            {isIgnored ? "Вернуть" : "Игнор"}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            data-testid={`manual-open-focus-${noteId}`}
-                            onClick={() => void openFocus(item)}
-                            disabled={!noteId}
-                          >
-                            Фокус
-                          </Button>
                         </div>
 
-                        {showDiagnostics ? (
-                          <div className="small" style={{ marginTop: 8, color: "#555" }}>
-                            {confidenceValue ? <div>уверенность: {confidenceValue}</div> : null}
-                            {conflictReason ? <div>причина: {conflictReason}</div> : null}
-                            {explanations.length ? <div>пояснения: {explanations.join("; ")}</div> : null}
+                        {isQueueMode ? (
+                          <div className="fileActions">
+                            <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openFocus(item)} disabled={!noteId}>
+                              Разобрать вручную
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              data-testid={`manual-ignore-${noteId}`}
+                              onClick={() => void onIgnore(item, !isIgnored)}
+                              disabled={!canIgnore || ignoreBusy}
+                            >
+                              {isIgnored ? "Вернуть" : "Игнор"}
+                            </Button>
                           </div>
                         ) : null}
                       </div>
@@ -1780,222 +2512,335 @@ export default function ProcessInbox(props: { token: string }) {
         onConfirm={() => void applyRuleSuggestion()}
       />
 
-      {focusIds.length ? (
-        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-focus" onClick={closeFocus} role="dialog" aria-modal="true">
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-              <div className="row" style={{ alignItems: "center", gap: 8 }}>
-                {showFocusBack ? (
-                  <Button
-                    data-testid="focus-back"
-                    variant="ghost"
-                    onClick={() => {
-                      setFocusReturnView("list");
-                      setFocusView("list");
-                    }}
-                  >
-                    Назад
-                  </Button>
-                ) : null}
-                <div data-testid="focus-header">
-                  <div style={{ fontWeight: 800 }} data-testid="focus-title">
-                    {focusId
-                      ? focusView === "player" && focusCount > 1
-                        ? `Фокус #${focusId} (${focusIndex + 1}/${focusCount})`
-                        : `Фокус #${focusId}`
-                      : "Фокус"}
+      <SideSheet
+        isOpen={focusIds.length > 0}
+        onClose={closeFocus}
+        testId="manual-focus"
+        closeTestId="manual-focus-close"
+        closeLabel="Закрыть"
+        ariaBusy={Boolean(focusPendingAction)}
+        title={focusMulti ? "Массовый разбор" : "Ручной разбор"}
+      >
+        {focusMulti ? (
+          <>
+            <div className="small" data-testid="focus-subtitle">
+              Выбрано: {focusCount} файлов
+            </div>
+            <div className="small muted" style={{ marginTop: 4 }}>
+              Действие будет применено ко всем выбранным файлам
+            </div>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                clearSelection();
+                closeFocus();
+              }}
+              style={{ marginTop: 8, alignSelf: "flex-start" }}
+              data-testid="focus-clear-selection"
+            >
+              Снять всё
+            </Button>
+            <Card className="p-2" style={{ marginTop: 10 }}>
+              <div className="col overscroll-contain" style={{ gap: 8, maxHeight: 260, overflowY: "auto" }} data-testid="focus-selected-list">
+                {focusDisplayItems.length ? (
+                  focusDisplayItems.map((entry) => (
+                    <div key={entry.id} className="row" style={{ gap: 10, alignItems: "center" }} data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
+                      <input
+                        type="checkbox"
+                        checked={!!selected[entry.id]}
+                        onClick={(event) => event.stopPropagation()}
+                        onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
+                        aria-label={`Выбрать ${entry.title || "файл"}`}
+                      />
+                      <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                      <div className="col" style={{ gap: 2, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600 }}>{entry.title || "Файл"}</div>
+                        {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="small muted">Нет файлов</div>
+                )}
+              </div>
+            </Card>
+            <div className="small muted" style={{ marginTop: 8 }}>
+              Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
+            </div>
+            <div className="small muted" style={{ marginTop: 4 }}>
+              Источники: {focusAggregate.sources.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="small" data-testid="focus-subtitle">
+              Выберите, что сделать с файлом
+            </div>
+            <Card className="p-3" style={{ marginTop: 10 }}>
+              <div className="row" style={{ gap: 10, alignItems: "center" }}>
+                {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
+                <div className="col" style={{ gap: 4, minWidth: 0 }}>
+                  <div style={{ fontWeight: 700 }} data-testid="focus-file-name">
+                    {focusDisplayTitle || "Файл"}
                   </div>
+                  <div className="small">Тип: {focusDisplayType || "-"}</div>
+                  <div className="small">Источник: {focusDisplaySource || "-"}</div>
                 </div>
               </div>
+              {focusDisplayPreview ? (
+                <div className="small" style={{ marginTop: 10 }}>
+                  {focusDisplayPreview}
+                </div>
+              ) : null}
+            </Card>
+          </>
+        )}
+
+        <div className="flex flex-col gap-2" style={{ marginTop: 14 }} data-testid="focus-actions">
+          {focusMulti ? (
+            <>
               <Button
-                variant="ghost"
-                data-testid="manual-focus-close"
-                onClick={closeFocus}
-                className="h-9 w-10 justify-center px-0"
-                style={{ border: "none", boxShadow: "none" }}
+                data-testid="manual-focus-bulk-resolve"
+                onClick={() => {
+                  triggerFocusPress("bulk-resolve");
+                  focusResolveBulk();
+                }}
+                disabled={focusActionBusy}
+                variant={focusPressedAction === "bulk-resolve" ? "primary" : "secondary"}
+                size="sm"
+                className="w-full"
               >
-                X
+                <Archive size={16} strokeWidth={1.5} className="text-current opacity-85" /> Отправить в библиотеку ({focusCount})
+              </Button>
+              <Button
+                data-testid="focus-create-rule"
+                onClick={() => {
+                  triggerFocusPress("create-rule");
+                  openCreateRule();
+                }}
+                disabled={!focusCount || focusActionBusy}
+                variant="secondary"
+                size="sm"
+                className="w-full"
+              >
+                <SlidersHorizontal size={16} strokeWidth={1.5} className="text-current opacity-85" /> Создать правило для всех
+              </Button>
+              <Button
+                data-testid="manual-focus-bulk-tag"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("bulk-tag");
+                  setTagModal({ open: true, noteIds: focusIds });
+                }}
+                disabled={focusActionBusy}
+                size="sm"
+                className="w-full"
+              >
+                <Tag size={16} strokeWidth={1.5} className="text-current opacity-85" /> Присвоить тег
+              </Button>
+              <Button
+                data-testid="manual-focus-bulk-ignore"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("bulk-ignore");
+                  setConfirmIgnore({ open: true, noteIds: focusIds });
+                }}
+                disabled={focusActionBusy}
+                size="sm"
+                className="w-full"
+              >
+                <Ban size={16} strokeWidth={1.5} className="text-current opacity-85" /> Игнорировать
+              </Button>
+              <Button
+                data-testid="manual-focus-bulk-delete"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("bulk-delete");
+                  setConfirmDelete({ open: true, noteIds: focusIds });
+                }}
+                disabled={focusActionBusy}
+                size="sm"
+                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
+              >
+                <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                data-testid="manual-focus-resolve"
+                onClick={() => {
+                  triggerFocusPress("resolve");
+                  focusResolve();
+                }}
+                disabled={!focusId || focusActionBusy}
+                variant={focusPressedAction === "resolve" ? "primary" : "secondary"}
+                size="sm"
+                className="w-full"
+              >
+                <Archive size={16} strokeWidth={1.5} className="text-current opacity-85" /> Отправить в библиотеку
+              </Button>
+              <Button
+                data-testid="focus-create-rule"
+                onClick={() => {
+                  triggerFocusPress("create-rule");
+                  openCreateRule();
+                }}
+                disabled={!focusId || focusActionBusy}
+                variant="secondary"
+                size="sm"
+                className="w-full"
+              >
+                <SlidersHorizontal size={16} strokeWidth={1.5} className="text-current opacity-85" /> Создать правило
+              </Button>
+              <Button
+                data-testid="manual-focus-tag"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("tag");
+                  focusTag();
+                }}
+                disabled={!focusId || focusActionBusy}
+                size="sm"
+                className="w-full"
+              >
+                <Tag size={16} strokeWidth={1.5} className="text-current opacity-85" /> Присвоить тег
+              </Button>
+              <Button
+                data-testid="manual-focus-ignore"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("ignore");
+                  void focusIgnore();
+                }}
+                disabled={!focusId || focusActionBusy}
+                size="sm"
+                className="w-full"
+              >
+                <Ban size={16} strokeWidth={1.5} className="text-current opacity-85" /> Игнорировать
+              </Button>
+              <Button
+                data-testid="manual-focus-delete"
+                variant="secondary"
+                onClick={() => {
+                  triggerFocusPress("delete");
+                  focusDelete();
+                }}
+                disabled={!focusId || focusActionBusy}
+                size="sm"
+                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
+              >
+                <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
+              </Button>
+            </>
+          )}
+        </div>
+      </SideSheet>
+
+      {createRuleOpen ? (
+        <div
+          className="sheetBackdrop sheetBackdropTop"
+          data-testid="manual-create-rule"
+          onClick={closeCreateRule}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontWeight: 800, marginBottom: 8 }}>Создать правило</div>
+            <div className="col" style={{ gap: 8 }}>
+              <label className="row" style={{ gap: 8 }}>
+                <input
+                  type="radio"
+                  name="create-rule-mode"
+                  checked={createRuleMode === "domain"}
+                  onChange={() => setCreateRuleMode("domain")}
+                />
+                По домену
+              </label>
+              <label className="row" style={{ gap: 8 }}>
+                <input
+                  type="radio"
+                  name="create-rule-mode"
+                  checked={createRuleMode === "type"}
+                  onChange={() => setCreateRuleMode("type")}
+                />
+                По типу файла
+              </label>
+              <label className="row" style={{ gap: 8 }}>
+                <input
+                  type="radio"
+                  name="create-rule-mode"
+                  checked={createRuleMode === "extension"}
+                  onChange={() => setCreateRuleMode("extension")}
+                />
+                По расширению
+              </label>
+            </div>
+
+            {createRuleMode === "domain" ? (
+              <div className="col" style={{ gap: 10, marginTop: 12 }}>
+                <div className="small">Домен</div>
+                <Input
+                  placeholder="example.com"
+                  value={createRuleDomain}
+                  onChange={(e) => setCreateRuleDomain(e.target.value)}
+                />
+                <div className="small">Тег</div>
+                <Input
+                  placeholder="#tag"
+                  value={createRuleTag}
+                  onChange={(e) => setCreateRuleTag(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div className="col" style={{ gap: 10, marginTop: 12 }}>
+                <div className="small">
+                  {createRuleMode === "type" ? "Тип файла" : "Расширение"}
+                </div>
+                <Input
+                  placeholder={createRuleMode === "type" ? "image/* или audio/*" : ".pdf"}
+                  value={createRuleFileKind}
+                  onChange={(e) => setCreateRuleFileKind(e.target.value)}
+                />
+                <div className="small">Папка</div>
+                {domains.length ? (
+                  <select
+                    className="input h-11"
+                    value={createRuleTarget}
+                    onChange={(e) => setCreateRuleTarget(e.target.value)}
+                  >
+                    {domains.map((domain) => (
+                      <option key={domain} value={domain}>
+                        {domain}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    placeholder="domain"
+                    value={createRuleTarget}
+                    onChange={(e) => setCreateRuleTarget(e.target.value)}
+                  />
+                )}
+              </div>
+            )}
+
+            {createRuleError ? (
+              <div className="small" style={{ marginTop: 10, color: "#b85b00" }}>
+                {createRuleError}
+              </div>
+            ) : null}
+
+            <div className="row" style={{ marginTop: 12, gap: 8 }}>
+              <Button variant="secondary" onClick={closeCreateRule} disabled={createRuleBusy}>
+                <X size={16} strokeWidth={1.5} className="text-current opacity-90" />
+                Отмена
+              </Button>
+              <Button onClick={() => void applyCreateRule()} disabled={createRuleBusy}>
+                <Check size={16} strokeWidth={1.5} className="text-current opacity-90" />
+                Сохранить
               </Button>
             </div>
-            <div className="small" style={{ marginTop: 4 }} data-testid="focus-subtitle">
-              {focusTitle}
-            </div>
-
-            {focusView === "list" ? (
-              <>
-                <div className="row" style={{ marginTop: 8, alignItems: "center", gap: 8 }}>
-                  <div className="small" data-testid="manual-focus-list-count">
-                    Выбрано: {focusCount}
-                  </div>
-                  <Button data-testid="focus-clear-list" variant="ghost" onClick={clearFocusList}>
-                    Очистить список
-                  </Button>
-                  <Button
-                    data-testid="focus-remove-selected"
-                    variant="secondary"
-                    onClick={removeSelectedFromFocus}
-                    disabled={!focusSelectedIds.length}
-                  >
-                    Убрать выбранные ({focusSelectedIds.length})
-                  </Button>
-                </div>
-                <div className="focusList" data-testid="focus-list">
-                  {focusIds.map((id, index) => {
-                    const item = previewItems.find((entry) => entry.note_id === id);
-                    const title = getNoteLabel({ ...item, ...(noteById.get(id) ?? {}), id });
-                    const isFocusSelected = focusSelectedIds.includes(id);
-                    return (
-                      <div
-                        key={id}
-                        className="focusListItem"
-                        data-testid={`manual-focus-list-item-${id}`}
-                        onClick={() => {
-                          setFocusIndex(index);
-                          if (focusIds.length > 1) setFocusReturnView("list");
-                          setFocusView("player");
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          data-testid={`focus-select-${id}`}
-                          checked={isFocusSelected}
-                          onClick={(event) => event.stopPropagation()}
-                          onChange={() => toggleFocusSelected(id)}
-                        />
-                        <button
-                          type="button"
-                          className="focusListSelect"
-                          onClick={(event) => event.preventDefault()}
-                        >
-                          <span className="small">#{id}</span>
-                          <span className="focusListTitle" data-testid={`focus-list-label-${id}`}>{title}</span>
-                        </button>
-                        <Button
-                          data-testid={`focus-remove-${id}`}
-                          variant="ghost"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            removeFromFocus(id);
-                          }}
-                        >
-                          Убрать
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
-                  <Button data-testid="manual-focus-bulk-ignore" onClick={applyFocusBulkIgnore} disabled={actionBusy}>
-                    Игнор
-                  </Button>
-                  <Button data-testid="manual-focus-bulk-archive" onClick={applyFocusBulkArchive} disabled={actionBusy}>
-                    Архив
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-bulk-delete"
-                    variant="secondary"
-                    onClick={() => setConfirmDelete({ open: true, noteIds: focusIds })}
-                    disabled={actionBusy}
-                  >
-                    Удалить
-                  </Button>
-                  <Button
-                    data-testid="manual-focus-bulk-tag"
-                    variant="secondary"
-                    onClick={() => setTagModal({ open: true, noteIds: focusIds })}
-                  >
-                    Тег
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                {focusCount > 1 ? (
-                  <div className="row" style={{ alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-                    <div className="small" data-testid="manual-focus-count">
-                      {focusIndex + 1} / {focusCount}
-                    </div>
-                    <div className="row" style={{ gap: 6 }}>
-                      <Button
-                        data-testid="manual-focus-prev"
-                        variant="secondary"
-                        onClick={() => setFocusIndex((prev) => Math.max(0, prev - 1))}
-                        disabled={focusIndex <= 0}
-                      >
-                        Назад
-                      </Button>
-                      <Button
-                        data-testid="manual-focus-next"
-                        variant="secondary"
-                        onClick={() => setFocusIndex((prev) => Math.min(focusCount - 1, prev + 1))}
-                        disabled={focusIndex >= focusCount - 1}
-                      >
-                        Вперёд
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-
-                <div style={{ marginTop: 10 }} data-testid="focus-player">
-                  {focusNote ? (
-                    <>
-                      <div className="small">{focusNote.type.toUpperCase()} - {new Date(focusNote.created_at).toLocaleString()}</div>
-                      {focusNote.file_name ? (
-                        <div className="small" style={{ marginTop: 6 }}>
-                          {focusNote.file_name}{focusNote.mime ? ` (${focusNote.mime})` : ""}
-                        </div>
-                      ) : null}
-                      {getFileKindLabel(focusNote) ? (
-                        <div className="small muted" style={{ marginTop: 4 }}>
-                          {getFileKindLabel(focusNote)}
-                        </div>
-                      ) : null}
-                      <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
-                        {focusNote.text_preview || "(пусто)"}
-                      </div>
-                      {focusNote.url ? (
-                        <a
-                          className="small"
-                          href={focusNote.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ display: "block", marginTop: 10, textDecoration: "underline" }}
-                        >
-                          {focusNote.url}
-                        </a>
-                      ) : null}
-                      <div className="small" style={{ marginTop: 12 }}>
-                        Теги: {Array.from(new Set([...(focusNote.tags ?? []), ...(localTags[focusId] ?? [])])).join(" ") || "-"}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="small">{focusBusy ? "Загрузка..." : "Нет деталей"}</div>
-                  )}
-                </div>
-
-                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: "wrap" }}>
-                  <Button data-testid="manual-focus-resolve" onClick={focusResolve} disabled={!focusId}>
-                    Разобрать
-                  </Button>
-                  <Button data-testid="manual-focus-ignore" variant="secondary" onClick={focusIgnore} disabled={!focusId}>
-                    Игнор
-                  </Button>
-                  <Button data-testid="manual-focus-tag" variant="secondary" onClick={focusTag} disabled={!focusId}>
-                    Тег
-                  </Button>
-                  <Button data-testid="manual-focus-archive" variant="secondary" onClick={focusArchive} disabled={!focusId}>
-                    Архив
-                  </Button>
-                  <Button data-testid="manual-focus-delete" variant="secondary" onClick={focusDelete} disabled={!focusId}>
-                    Удалить
-                  </Button>
-                  <Button data-testid="focus-remove-current" variant="ghost" onClick={() => removeFromFocus(focusId)} disabled={!focusId}>
-                    Убрать
-                  </Button>
-                </div>
-              </>
-            )}
           </div>
         </div>
       ) : null}
@@ -2003,7 +2848,14 @@ export default function ProcessInbox(props: { token: string }) {
       {confirmDelete.open ? (
         <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-confirm-delete" onClick={() => setConfirmDelete({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Удалить выбранные заметки?</div>
+            <div style={{ fontWeight: 800, marginBottom: 8 }}>
+              {confirmDelete.noteIds.length > 1 ? "Удалить выбранные файлы?" : "Удалить файл?"}
+            </div>
+            {confirmDelete.noteIds.length > 1 ? (
+              <div className="small" style={{ marginBottom: 8 }}>
+                Действие будет применено ко всем выбранным файлам
+              </div>
+            ) : null}
             <div className="row" style={{ marginTop: 12 }}>
               <Button
                 data-testid="manual-confirm-delete-no"
@@ -2026,6 +2878,16 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </div>
       ) : null}
+
+      <ConfirmSheet
+        open={confirmIgnore.open}
+        title="Игнорировать выбранные файлы?"
+        description="Действие будет применено ко всем выбранным файлам"
+        confirmText="Игнорировать"
+        testId="manual-confirm-ignore"
+        onCancel={() => setConfirmIgnore({ open: false, noteIds: [] })}
+        onConfirm={() => void confirmIgnoreApply()}
+      />
 
       <ConfirmSheet
         open={confirmArchive.open}
@@ -2084,3 +2946,6 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
+
+

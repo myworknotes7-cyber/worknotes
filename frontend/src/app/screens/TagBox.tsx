@@ -9,6 +9,7 @@ import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { Button, Card } from "../../ui/primitives";
+import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
 type NotesPage = { items: Note[]; total: number; offset: number; limit: number };
 
@@ -21,6 +22,7 @@ export default function TagBox(props: { token: string }) {
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -44,7 +46,9 @@ export default function TagBox(props: { token: string }) {
   }
 
   async function load(reset = false) {
+    if (busy) return;
     setBusy(true);
+    setError(null);
     try {
       const off = reset ? 0 : offset;
       const res = await http<NotesPage>(
@@ -58,8 +62,14 @@ export default function TagBox(props: { token: string }) {
         setOffset(res.items.length);
       } else {
         setItems((prev) => [...prev, ...res.items]);
-        setOffset(offset + res.items.length);
+        setOffset((prev) => prev + res.items.length);
       }
+    } catch (e: any) {
+      if (e instanceof HttpError && e.status === 402) {
+        nav(`/pro?reason=${encodeURIComponent(e.detail || e.message)}`);
+        return;
+      }
+      setError(e?.message || "Не удалось загрузить список.");
     } finally {
       setBusy(false);
     }
@@ -73,6 +83,19 @@ export default function TagBox(props: { token: string }) {
     load(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tagName, props.token]);
+
+  useEffect(() => {
+    if (!selectMode || !items.length) return;
+    const ids = new Set(items.map((item) => item.id));
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = parseInt(key, 10);
+        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [items, selectMode]);
 
   async function actDelete(n: Note) {
     setBusy(true);
@@ -112,6 +135,7 @@ export default function TagBox(props: { token: string }) {
   }
 
   async function onPickBulkTag(tagNamePick: string) {
+    if (!selectedIds.length) return;
     setBusy(true);
     try {
       const res = await bulkAddTag(props.token, selectedIds, tagNamePick);
@@ -134,6 +158,7 @@ export default function TagBox(props: { token: string }) {
   }
 
   async function onBulkArchive() {
+    if (!selectedIds.length) return;
     setBusy(true);
     try {
       const res = await bulkArchive(props.token, selectedIds);
@@ -167,23 +192,26 @@ export default function TagBox(props: { token: string }) {
       >
         {selectMode ? "Готово" : "Выбрать"}
       </Button>
-
-      <Button
-        variant="ghost"
-        onClick={() => nav("/")}
-        aria-label="Close"
-        className="h-9 w-10 justify-center px-0"
-        style={{ border: "none", boxShadow: "none" }}
-        disabled={busy}
-      >
-        ✕
-      </Button>
     </div>
   );
 
   return (
     <AppShell title={tagName} right={right} back backFallback="/">
       <div className="col">
+        {busy && items.length === 0 ? <LoadingCard message="Загрузка списка..." /> : null}
+        {error ? (
+          <ErrorState
+            title="Ошибка загрузки"
+            message={error}
+            actionLabel="Повторить"
+            onAction={() => void load(items.length === 0)}
+            disabled={busy}
+          />
+        ) : null}
+        {!busy && !error && items.length === 0 ? (
+          <EmptyState title="Ничего не найдено" hint="В этом теге пока нет заметок." />
+        ) : null}
+
         {selectMode && selectedCount > 0 ? (
           <Card style={{ padding: 12 }}>
             <div className="row" style={{ alignItems: "center" }}>

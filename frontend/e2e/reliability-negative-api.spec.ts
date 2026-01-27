@@ -66,7 +66,7 @@ test("slow autosort apply keeps UI busy until completion", async ({ page, reques
   const autosortButton = page.getByTestId("autosort-run");
   await autosortButton.click();
   await expect(autosortButton).toBeDisabled();
-  await expect(page.getByTestId("toast")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/Авторазбор завершён/)).toBeVisible({ timeout: 15000 });
 });
 
 test("offline network shows error state and retry restores list", async ({ page, request }) => {

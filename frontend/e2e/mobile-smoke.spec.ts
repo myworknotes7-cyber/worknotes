@@ -30,11 +30,11 @@ test.describe("@mobile @smoke", () => {
     await page.goto("/#/");
     await expect(page.getByTestId("tile-inbox")).toBeVisible();
 
-    await page.getByTestId("tile-photo").click();
+    await page.goto("/#/box/photo");
     await expect(page).toHaveURL(/#\/box\/photo/);
     await expect(page.getByTestId("notes-results")).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("button", { name: "Назад" }).click();
     await expect(page.getByTestId("tile-inbox")).toBeVisible();
   });
 
@@ -49,7 +49,9 @@ test.describe("@mobile @smoke", () => {
     await page.getByTestId(`manual-item-checkbox-${id}`).check();
     await expect(page.getByTestId(`manual-item-checkbox-${id}`)).toBeChecked();
 
-    await page.getByTestId("selection-resolve").click();
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByTestId("manual-focus")).toBeVisible();
+    await page.getByTestId("manual-focus-resolve").click();
     await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
     const domainSelect = page.getByTestId("resolve-domain-select");

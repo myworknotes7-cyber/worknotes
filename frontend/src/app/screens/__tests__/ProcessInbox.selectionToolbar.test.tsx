@@ -88,13 +88,23 @@ test("selection toolbar stays non-modal while selecting", async () => {
 
   await user.click(checkbox1);
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
+  expect(screen.queryByTestId("selection-hint")).toBeNull();
 
   await user.click(checkbox2);
   expect(screen.getByTestId("manual-item-checkbox-101")).toBeChecked();
   expect(screen.getByTestId("manual-item-checkbox-102")).toBeChecked();
 });
 
-test("hide keeps selection and toggling brings toolbar back", async () => {
+test("selection toolbar shows hint when empty", async () => {
+  mockPreview([111, 112]);
+  renderProcess();
+
+  expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
+  expect(screen.getByTestId("selection-hint")).toBeInTheDocument();
+  expect(screen.queryByTestId("action-focus")).toBeNull();
+});
+
+test("focus action stays enabled when multiple selected", async () => {
   mockPreview([201, 202, 203]);
   renderProcess();
 
@@ -102,11 +112,6 @@ test("hide keeps selection and toggling brings toolbar back", async () => {
   await user.click(await screen.findByTestId("manual-item-checkbox-201"));
   await user.click(await screen.findByTestId("manual-item-checkbox-202"));
 
-  await user.click(screen.getByTestId("selection-hide"));
-  expect(screen.queryByTestId("selection-toolbar")).toBeNull();
-  expect(screen.getByTestId("manual-item-checkbox-201")).toBeChecked();
-  expect(screen.getByTestId("manual-item-checkbox-202")).toBeChecked();
-
-  await user.click(screen.getByTestId("manual-item-checkbox-201"));
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
+  expect(screen.getByTestId("action-focus")).toBeEnabled();
 });

@@ -18,7 +18,7 @@ from worknotes.schemas import (
     AutoSortUndoBody, AutoSortUndoResponse, AutoSortQuickApplyResponse,
     AutoSortIgnoreBulkResponse,
     BoxesSummary, NotesPage, NotesListResponse, NotePatchBody,
-    DomainRuleIn, DomainRuleOut,
+    DomainRuleIn, DomainRuleOut, FileKindRuleIn, FileKindRuleOut,
     ObservedPatternTarget,
     ObservedPatternSuggestion,
     PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats,
@@ -35,6 +35,7 @@ from worknotes.services.domain_service import (
     SYSTEM_UNSORTED_SLUG,
 )
 from worknotes.services.domain_service import match_rule
+from worknotes.services.file_kind_rule_service import create_rule as create_file_kind_rule
 from worknotes.services.billing_service import (
     get_subscription_out, is_pro,
     verify_tribute_signature, process_tribute_webhook
@@ -341,6 +342,20 @@ async def api_update_domain_rule(rule_id: int, body: DomainRuleIn, user_id: int 
 async def api_delete_domain_rule(rule_id: int, user_id: int = Depends(current_user_id)):
     await delete_domain_rule(user_id, rule_id)
     return OkResponse(ok=True)
+
+@app.post("/api/me/file_kind_rules", response_model=FileKindRuleOut)
+async def api_create_file_kind_rule(body: FileKindRuleIn, user_id: int = Depends(current_user_id)):
+    try:
+        rule = await create_file_kind_rule(user_id, body.file_kind, body.action, body.target_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return FileKindRuleOut(
+        id=rule.id,
+        file_kind=rule.file_kind,
+        action=rule.action,
+        target_id=rule.target_id,
+        created_at=rule.created_at.isoformat(),
+    )
 
 @app.get("/api/domain_rules", response_model=list[DomainRuleOut])
 async def api_list_domain_rules_alias(user_id: int = Depends(current_user_id)):

@@ -79,7 +79,7 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("focus from selection uses player for 5 or fewer", async () => {
+test("focus from selection uses multi focus UI", async () => {
   mockPreview([1, 2, 3]);
   renderProcess();
 
@@ -88,13 +88,13 @@ test("focus from selection uses player for 5 or fewer", async () => {
   await user.click(await screen.findByTestId("manual-item-checkbox-2"));
   await user.click(await screen.findByTestId("manual-item-checkbox-3"));
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-1"));
 
-  expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-title")).toHaveTextContent("Фокус #1 (1/3)");
+  expect(await screen.findByText("Массовый разбор")).toBeInTheDocument();
+  expect(screen.queryByTestId("focus-file-name")).not.toBeInTheDocument();
 });
 
-test("focus from selection uses list for more than 5", async () => {
+test("focus from selection stays in multi focus UI for larger sets", async () => {
   mockPreview([10, 11, 12, 13, 14, 15]);
   renderProcess();
 
@@ -103,7 +103,7 @@ test("focus from selection uses list for more than 5", async () => {
     await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
   }
 
-  await user.click(screen.getByTestId("selection-focus"));
+  await user.click(screen.getByTestId("manual-item-10"));
 
-  expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
+  expect(await screen.findByText("Массовый разбор")).toBeInTheDocument();
 });

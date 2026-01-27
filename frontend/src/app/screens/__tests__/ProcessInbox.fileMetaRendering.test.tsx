@@ -81,21 +81,15 @@ beforeEach(() => {
   listNotesMock.mockReset();
 });
 
-test("file meta renders in inbox and focus views", async () => {
+test("file meta renders in inbox and single focus", async () => {
   mockPreview([701, 702, 703, 704, 705, 706]);
   renderProcess();
 
   const user = userEvent.setup();
   expect(await screen.findByTestId("inbox-label-701")).toHaveTextContent("report.pdf (application/pdf)");
 
-  for (const id of [701, 702, 703, 704, 705, 706]) {
-    await user.click(await screen.findByTestId(`manual-item-checkbox-${id}`));
-  }
-
-  await user.click(screen.getByTestId("selection-focus"));
-  expect(await screen.findByTestId("focus-list")).toBeInTheDocument();
-
-  await user.click(screen.getByTestId("manual-focus-list-item-701"));
-  expect(await screen.findByTestId("focus-player")).toBeInTheDocument();
-  expect(screen.getByTestId("focus-subtitle")).toHaveTextContent("report.pdf (application/pdf)");
+  await user.click(screen.getByTestId("manual-resolve-701"));
+  expect(await screen.findByText("Ручной разбор")).toBeInTheDocument();
+  expect(screen.getByTestId("focus-file-name")).toHaveTextContent("report.pdf");
+  expect(screen.getByText("Тип: Документ")).toBeInTheDocument();
 });

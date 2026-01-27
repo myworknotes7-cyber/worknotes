@@ -27,7 +27,7 @@ export default function NotesSearchBar(props: {
           data-testid={inputTestId}
           value={v}
           onChange={(e) => props.onChange(e.target.value)}
-          aria-label={props.placeholder ?? "Search"}
+          aria-label={props.placeholder ?? "Поиск"}
           placeholder={props.placeholder ?? "Поиск..."}
           disabled={disabled}
           style={{ flex: 1, height: 42 }}

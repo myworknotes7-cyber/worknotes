@@ -81,11 +81,16 @@ export default function ResolveModal(props: Props) {
     ? props.applyDisabledReason
     : null;
 
-  const backdropClass = props.topAligned ? "sheetBackdrop sheetBackdropTop" : "sheetBackdrop";
+  const backdropClass = props.topAligned
+    ? "fixed inset-0 z-[60] flex items-start justify-center bg-black/25 backdrop-blur-[10px] pt-[calc(env(safe-area-inset-top,0px)+12px)]"
+    : "fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px]";
 
   return (
     <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true" data-testid="resolve-modal">
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={{ fontWeight: 800, marginBottom: 10 }} data-testid="resolve-target-title">
           {isBulk ? `Разрулить выбранные (${targetCount})` : `Разрулить${props.noteId ? ` #${props.noteId}` : ""}`}
         </div>
@@ -95,20 +100,20 @@ export default function ResolveModal(props: Props) {
             {bulkList}
           </div>
         ) : (
-          <div className="col" style={{ gap: 4, marginBottom: 10 }} data-testid="resolve-preview">
-            <div className="small muted">Что это</div>
-            <div style={{ fontWeight: 600 }}>{props.previewTitle || (props.noteId ? `#${props.noteId}` : "")}</div>
-            {props.previewSubtitle ? <div className="small muted">{props.previewSubtitle}</div> : null}
+          <div className="flex flex-col gap-1.5 pb-2.5" data-testid="resolve-preview">
+            <div className="text-xs text-[var(--muted)]">Что это</div>
+            <div className="font-semibold">{props.previewTitle || (props.noteId ? `#${props.noteId}` : "")}</div>
+            {props.previewSubtitle ? <div className="text-xs text-[var(--muted)]">{props.previewSubtitle}</div> : null}
           </div>
         )}
 
-        <div className="col" style={{ gap: 10 }}>
-          <label htmlFor="resolve-domain" className="small">
+        <div className="flex flex-col gap-2.5">
+          <label htmlFor="resolve-domain" className="text-xs text-[var(--muted)]">
             Основной домен
           </label>
           <select
             id="resolve-domain"
-            className="input"
+            className="h-11 w-full rounded-xl border border-[var(--control-border)] bg-[var(--control-bg)] px-3 text-sm text-[var(--control-text)] shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--control-border-focus)] disabled:cursor-not-allowed disabled:bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]"
             data-testid="resolve-domain-select"
             value={props.choice.domain}
             onChange={(e) => props.onChange({ domain: e.target.value })}
@@ -130,12 +135,12 @@ export default function ResolveModal(props: Props) {
             )}
           </select>
 
-          <label htmlFor="resolve-rule" className="small" style={{ marginTop: 2 }}>
+          <label htmlFor="resolve-rule" className="mt-0.5 text-xs text-[var(--muted)]">
             Правило
           </label>
           <select
             id="resolve-rule"
-            className="input"
+            className="h-11 w-full rounded-xl border border-[var(--control-border)] bg-[var(--control-bg)] px-3 text-sm text-[var(--control-text)] shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--control-border-focus)] disabled:cursor-not-allowed disabled:bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]"
             data-testid="resolve-rule-select"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
@@ -152,7 +157,7 @@ export default function ResolveModal(props: Props) {
             })}
           </select>
 
-          <label className="row small" style={{ gap: 8, alignItems: "center" }}>
+          <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
             <input
               type="checkbox"
               data-testid="resolve-apply-system-tags"
@@ -165,18 +170,18 @@ export default function ResolveModal(props: Props) {
         </div>
 
         {props.error ? (
-          <div className="small" style={{ color: "#b00", marginTop: 10 }}>
+          <div className="mt-2.5 text-xs text-[#b00]">
             {props.error}
           </div>
         ) : null}
         {props.domainsStatus === "loading" ? (
-          <div className="small muted" style={{ marginTop: 10 }}>
+          <div className="mt-2.5 text-xs text-[var(--muted)]">
             Загрузка доменов...
           </div>
         ) : null}
         {props.domainsStatus === "error" ? (
-          <div className="row" style={{ marginTop: 10, gap: 10, alignItems: "center" }}>
-            <div className="small" style={{ color: "#b00" }}>
+          <div className="mt-2.5 flex items-center gap-2.5">
+            <div className="text-xs text-[#b00]">
               {props.domainsError ?? "Не удалось загрузить домены. Повторить?"}
             </div>
             {props.onRetryDomains ? (
@@ -187,17 +192,17 @@ export default function ResolveModal(props: Props) {
           </div>
         ) : null}
         {domainsMessage ? (
-          <div className="small" style={{ color: "#b85b00", marginTop: 10 }} data-testid="resolve-domains-empty">
+          <div className="mt-2.5 text-xs text-[#b85b00]" data-testid="resolve-domains-empty">
             {domainsMessage}
           </div>
         ) : null}
         {disabledMessage ? (
-          <div className="small" style={{ color: "#b00", marginTop: 10 }}>
+          <div className="mt-2.5 text-xs text-[#b00]">
             {disabledMessage}
           </div>
         ) : null}
 
-        <div className="row" style={{ marginTop: 14 }}>
+        <div className="mt-3.5 flex gap-2.5">
           <Button style={{ flex: 1 }} data-testid="resolve-cancel-button" onClick={props.onClose} disabled={props.busy}>
             Отмена
           </Button>
