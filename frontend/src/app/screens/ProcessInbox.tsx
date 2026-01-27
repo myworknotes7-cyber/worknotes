@@ -2604,7 +2604,7 @@ export default function ProcessInbox(props: { token: string }) {
                   focusResolveBulk();
                 }}
                 disabled={focusActionBusy}
-                variant="primary"
+                variant={focusPressedAction === "bulk-resolve" ? "primary" : "secondary"}
               >
                 <CheckCircle2 size={18} strokeWidth={1.5} className="text-current" /> Отправить в библиотеку ({focusCount})
               </Button>
@@ -2615,7 +2615,7 @@ export default function ProcessInbox(props: { token: string }) {
                   openCreateRule();
                 }}
                 disabled={!focusCount || focusActionBusy}
-                variant="primary"
+                variant={focusPressedAction === "create-rule" ? "primary" : "secondary"}
               >
                 <Sparkles size={18} strokeWidth={1.5} className="text-current" /> Создать правило для всех
               </Button>
@@ -2662,7 +2662,7 @@ export default function ProcessInbox(props: { token: string }) {
                   focusResolve();
                 }}
                 disabled={!focusId || focusActionBusy}
-                variant="primary"
+                variant={focusPressedAction === "resolve" ? "primary" : "secondary"}
               >
                 <CheckCircle2 size={18} strokeWidth={1.5} className="text-current" /> Отправить в библиотеку
               </Button>
@@ -2673,7 +2673,7 @@ export default function ProcessInbox(props: { token: string }) {
                   openCreateRule();
                 }}
                 disabled={!focusId || focusActionBusy}
-                variant="primary"
+                variant={focusPressedAction === "create-rule" ? "primary" : "secondary"}
               >
                 <Sparkles size={18} strokeWidth={1.5} className="text-current" /> Создать правило
               </Button>

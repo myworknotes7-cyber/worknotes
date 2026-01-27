@@ -58,11 +58,11 @@ export default defineConfig({
     "wn-muted": "t-mute text-sm",
 
     // Controls
-    "btn": "inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface2)] active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)] focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
-    "btnPrimary": "btn border-transparent bg-[var(--accent)] text-white hover:brightness-110",
-    "btnSecondary": "btn bg-[var(--surface2)]",
-    "btnGhost": "btn border-transparent bg-transparent hover:bg-white/10",
-    "btnDanger": "btn border-transparent bg-[var(--danger)] text-white hover:brightness-110",
+    "btn": "inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] cursor-pointer hover:bg-[var(--surface2)] hover:brightness-105 active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)] focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "btnPrimary": "btn border-transparent bg-[var(--accent)] text-white hover:brightness-115 hover:shadow-[var(--shadow-sm)]",
+    "btnSecondary": "btn bg-[var(--surface2)] hover:bg-[var(--surface)] hover:brightness-108",
+    "btnGhost": "btn border-transparent bg-transparent hover:bg-white/12 hover:brightness-108 hover:shadow-[var(--shadow-xs)]",
+    "btnDanger": "btn border-transparent bg-[var(--danger)] text-white hover:brightness-115 hover:shadow-[var(--shadow-sm)]",
     "btn-ghost": "btnGhost",
     "wn-btn": "btnSecondary",
     "wn-btn-primary": "btnPrimary",

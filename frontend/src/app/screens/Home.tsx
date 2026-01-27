@@ -183,7 +183,7 @@ export default function Home(props: { token: string }) {
             }}
             className="md:w-[320px]"
           />
-          <button className="btnGhost w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
+          <button className="btnSecondary w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
             Найти
           </button>
         </div>
@@ -210,7 +210,7 @@ export default function Home(props: { token: string }) {
                 Разобрать вручную
               </button>
               <button
-                className="btnPrimary w-full"
+                className="btnSecondary w-full"
                 data-testid="autosort-run"
                 onClick={runAuto}
                 disabled={busy}
@@ -317,7 +317,7 @@ export default function Home(props: { token: string }) {
           Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
         </div>
 
-        <button className="btnGhost w-full" onClick={() => nav("/library")}>
+        <button className="btnSecondary w-full" onClick={() => nav("/library")}>
           Библиотека (Все заметки)
         </button>
       </div>

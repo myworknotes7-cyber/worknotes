@@ -82,6 +82,7 @@ _artifacts/
 archive/
 _zip_repo/
 *.zip
+.tmp_big_sur_ui_pack/
 
 # --- local / cache ---
 node_modules/
