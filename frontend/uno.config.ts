@@ -59,11 +59,11 @@ export default defineConfig({
     "wn-muted": "t-mute text-sm",
 
     // Controls
-    "btn": "relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium border border-[var(--glass-border)] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] text-[var(--text)] cursor-pointer hover:bg-[var(--surface2)] hover:brightness-110 active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)] focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)] md:hover:-translate-y-[1px]",
-    "btnPrimary": "btn border-transparent bg-[var(--accent)] text-white hover:brightness-120 hover:shadow-[0_8px_24px_rgba(90,167,255,0.35)]",
-    "btnSecondary": "btn bg-[var(--surface2)] hover:bg-[var(--surface)] hover:brightness-112",
-    "btnGhost": "btn border-transparent bg-transparent hover:bg-white/12 hover:brightness-112 hover:shadow-[var(--shadow-xs)]",
-    "btnDanger": "btn border-transparent bg-[var(--danger)] text-white hover:brightness-120 hover:shadow-[0_8px_24px_rgba(255,107,107,0.35)]",
+    "btn": "relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium border border-[var(--glass-border)] bg-[var(--surface2)] text-[var(--text)] cursor-pointer hover:(bg-[rgba(90,167,255,0.30)] border-[rgba(90,167,255,0.80)] shadow-[0_10px_26px_rgba(90,167,255,0.28)] -translate-y-[1px]) active:(bg-[rgba(90,167,255,0.36)] border-[rgba(90,167,255,0.90)]) focus-visible:(outline-none shadow-[var(--ring)]) shadow-none disabled:(opacity-100 cursor-pointer) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "btnPrimary": "btn",
+    "btnSecondary": "btn",
+    "btnGhost": "btn",
+    "btnDanger": "btn",
     "btn-ghost": "btnGhost",
     "wn-btn": "btnSecondary",
     "wn-btn-primary": "btnPrimary",
@@ -78,7 +78,7 @@ export default defineConfig({
 
     // Lists
     "list": "flex flex-col gap-1 rounded-[14px] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] p-2 divide-y divide-[var(--divider)]",
-    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-3 min-h-[44px] cursor-pointer md:hover:bg-white/6 md:hover:shadow-[var(--shadow-xs)] active:translate-y-[1px] active:bg-white/10 focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-3 min-h-[44px] cursor-pointer md:hover:bg-[rgba(90,167,255,0.18)] md:hover:border-[rgba(90,167,255,0.55)] md:hover:shadow-[0_8px_22px_rgba(90,167,255,0.18)] active:translate-y-[1px] active:bg-[rgba(90,167,255,0.22)] focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "row-actions": "flex items-center gap-2 text-[var(--muted2)] opacity-80",
 
     // Overlays / Sheets

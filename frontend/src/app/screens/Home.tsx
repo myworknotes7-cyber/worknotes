@@ -203,14 +203,14 @@ export default function Home(props: { token: string }) {
             <div className="divider my-4" />
             <div className="flex flex-col gap-3">
               <button
-                className="btnSecondary w-full"
+                className="btnSecondary w-full h-11"
                 onClick={() => nav("/process")}
                 disabled={inboxCount === 0 || busy}
               >
                 Разобрать вручную
               </button>
               <button
-                className="btnPrimary w-full"
+                className="btnPrimary w-full h-11"
                 data-testid="autosort-run"
                 onClick={runAuto}
                 disabled={busy}
@@ -263,15 +263,17 @@ export default function Home(props: { token: string }) {
                 <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
               </button>
             </div>
+            <div className="h-[18px]" aria-hidden="true" />
 
+            <div className="divider my-4" />
             {domainRules.length ? (
               <>
-                <div className="mt-3 list">
+                <div className="flex flex-col gap-3">
                   {visibleDomains.map((d) => (
                     <button
                       key={d.id}
                       type="button"
-                      className="list-row px-3 py-2 text-left"
+                      className="btnSecondary w-full h-11 justify-between px-3 text-left"
                       onClick={() => nav("/settings#domains")}
                       aria-label={`Открыть правило ${d.domain}`}
                     >
