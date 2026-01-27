@@ -38,10 +38,11 @@ export default defineConfig({
     "col": "flex flex-col gap-2.5",
 
     // Surfaces
-    "card": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-sm)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "card": "relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] text-[var(--text)] shadow-[var(--shadow-sm)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)] before:content-[''] before:absolute before:inset-0 before:pointer-events-none before:bg-[radial-gradient(120%_80%_at_10%_0%,rgba(255,255,255,0.12),transparent_55%)] after:content-[''] after:absolute after:inset-0 after:pointer-events-none after:rounded-[var(--radius-lg)] after:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
     "card-pad": "p-4 md:p-5",
-    "card-glass": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--glass)] text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
-    "panel": "rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[var(--surface)] shadow-[var(--shadow-md)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "card-glass": "relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0))] text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)] before:content-[''] before:absolute before:inset-0 before:pointer-events-none before:bg-[radial-gradient(120%_80%_at_15%_0%,rgba(255,255,255,0.16),transparent_55%)] after:content-[''] after:absolute after:inset-0 after:pointer-events-none after:rounded-[var(--radius-lg)] after:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    "card-hero": "shadow-[var(--shadow-lg)] md:hover:-translate-y-[2px] md:hover:shadow-[var(--shadow-lg)]",
+    "panel": "relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--glass-border)] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] shadow-[var(--shadow-md)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "divider": "h-px w-full bg-[var(--divider)]",
 
     // Text
@@ -58,23 +59,23 @@ export default defineConfig({
     "wn-muted": "t-mute text-sm",
 
     // Controls
-    "btn": "inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium border border-[var(--glass-border)] bg-[var(--surface)] text-[var(--text)] cursor-pointer hover:bg-[var(--surface2)] hover:brightness-105 active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)] focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
-    "btnPrimary": "btn border-transparent bg-[var(--accent)] text-white hover:brightness-115 hover:shadow-[var(--shadow-sm)]",
-    "btnSecondary": "btn bg-[var(--surface2)] hover:bg-[var(--surface)] hover:brightness-108",
-    "btnGhost": "btn border-transparent bg-transparent hover:bg-white/12 hover:brightness-108 hover:shadow-[var(--shadow-xs)]",
-    "btnDanger": "btn border-transparent bg-[var(--danger)] text-white hover:brightness-115 hover:shadow-[var(--shadow-sm)]",
+    "btn": "relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-[14px] py-3 text-sm font-medium border border-[var(--glass-border)] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] text-[var(--text)] cursor-pointer hover:bg-[var(--surface2)] hover:brightness-110 active:translate-y-[1px] disabled:opacity-60 disabled:cursor-not-allowed shadow-none hover:shadow-[var(--shadow-xs)] focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)] md:hover:-translate-y-[1px]",
+    "btnPrimary": "btn border-transparent bg-[var(--accent)] text-white hover:brightness-120 hover:shadow-[0_8px_24px_rgba(90,167,255,0.35)]",
+    "btnSecondary": "btn bg-[var(--surface2)] hover:bg-[var(--surface)] hover:brightness-112",
+    "btnGhost": "btn border-transparent bg-transparent hover:bg-white/12 hover:brightness-112 hover:shadow-[var(--shadow-xs)]",
+    "btnDanger": "btn border-transparent bg-[var(--danger)] text-white hover:brightness-120 hover:shadow-[0_8px_24px_rgba(255,107,107,0.35)]",
     "btn-ghost": "btnGhost",
     "wn-btn": "btnSecondary",
     "wn-btn-primary": "btnPrimary",
     "wn-chip": "pill",
 
     "input":
-      "w-full rounded-[var(--radius-md)] border border-[var(--control-border)] bg-[var(--control-bg)] px-[14px] py-3 text-sm text-[var(--control-text)] outline-none placeholder:text-[var(--control-muted)] hover:bg-[var(--control-bg-hover)] focus:(border-[var(--control-border-focus)] shadow-[var(--ring-strong)]) disabled:(cursor-not-allowed bg-[var(--control-disabled-bg)] text-[var(--control-disabled-text)] border-[var(--control-disabled-border)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+      "w-full rounded-[var(--radius-md)] border border-[var(--control-border)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0))] px-[14px] py-3 text-sm text-[var(--control-text)] outline-none placeholder:text-[var(--control-muted)] hover:bg-[var(--control-bg-hover)] focus:(border-[var(--control-border-focus)] shadow-[var(--ring-strong)]) disabled:(cursor-not-allowed bg-[var(--control-disabled-bg)] text-[var(--control-disabled-text)] border-[var(--control-disabled-border)]) shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "pill": "inline-flex items-center gap-2 rounded-full px-3 py-2 text-[13px] border border-[var(--glass-border)] bg-[var(--surface2)] text-[var(--muted)] disabled:(opacity-60 cursor-not-allowed)",
 
     // Lists
-    "list": "flex flex-col gap-1 rounded-[14px] bg-[var(--surface2)] p-2 divide-y divide-[var(--divider)]",
-    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-3 min-h-[44px] cursor-pointer md:hover:bg-white/5 active:translate-y-[1px] active:bg-white/10 focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "list": "flex flex-col gap-1 rounded-[14px] bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0))] p-2 divide-y divide-[var(--divider)]",
+    "list-row": "flex items-center justify-between gap-3 rounded-[12px] px-3 py-3 min-h-[44px] cursor-pointer md:hover:bg-white/6 md:hover:shadow-[var(--shadow-xs)] active:translate-y-[1px] active:bg-white/10 focus-visible:(outline-none shadow-[var(--ring)]) transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
     "row-actions": "flex items-center gap-2 text-[var(--muted2)] opacity-80",
 
     // Overlays / Sheets

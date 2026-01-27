@@ -190,7 +190,7 @@ export default function Home(props: { token: string }) {
 
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
           {/* Входящие */}
-          <div className="card card-pad" data-testid="tile-inbox">
+          <div className="card card-pad card-hero" data-testid="tile-inbox">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
                 <div className="t-h2">Инбокс</div>
@@ -210,7 +210,7 @@ export default function Home(props: { token: string }) {
                 Разобрать вручную
               </button>
               <button
-                className="btnSecondary w-full"
+                className="btnPrimary w-full"
                 data-testid="autosort-run"
                 onClick={runAuto}
                 disabled={busy}
