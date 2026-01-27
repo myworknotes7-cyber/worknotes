@@ -2830,9 +2830,11 @@ export default function ProcessInbox(props: { token: string }) {
 
             <div className="row" style={{ marginTop: 12, gap: 8 }}>
               <Button variant="secondary" onClick={closeCreateRule} disabled={createRuleBusy}>
+                <X size={16} strokeWidth={1.5} className="text-current opacity-90" />
                 Отмена
               </Button>
               <Button onClick={() => void applyCreateRule()} disabled={createRuleBusy}>
+                <Check size={16} strokeWidth={1.5} className="text-current opacity-90" />
                 Сохранить
               </Button>
             </div>
