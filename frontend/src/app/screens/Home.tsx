@@ -281,7 +281,7 @@ export default function Home(props: { token: string }) {
                         <span className="font-semibold">{d.domain}</span>
                         <span className="t-mute opacity-70">→ {d.tag_name}</span>
                       </div>
-                      <span className="pillNeutral">({d.count})</span>
+                      <span className="pillAccent">({d.count})</span>
                     </button>
                   ))}
                 </div>
