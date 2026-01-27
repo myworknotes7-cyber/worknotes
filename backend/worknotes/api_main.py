@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException, Request, Query, Response
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from datetime import date
@@ -22,7 +23,8 @@ from worknotes.schemas import (
     ObservedPatternTarget,
     ObservedPatternSuggestion,
     PinnedDomainFolder, SubscriptionOut, CheckoutLinksOut, BulkActionBody, BulkActionResult, SeedStats,
-    SeedE2EResponse
+    SeedE2EResponse,
+    DocMetaOut, DocContentResponse, DocContentUpdateBody, DocContentUpdateResponse
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
 from worknotes.services.domain_service import (
@@ -59,6 +61,14 @@ from worknotes.services.note_service import (
 )
 
 from worknotes.db.models import Note, Tag
+from worknotes.services.file_source import build_file_source, FileSourceError
+from worknotes.services.pdf_cache import PdfCache, PdfCacheTooLarge
+from worknotes.services.docs_service import (
+    get_doc as get_doc_record,
+    ensure_doc_size,
+    get_doc_content as get_doc_content_service,
+    update_doc_content as update_doc_content_service,
+)
 
 from worknotes.services.note_service import replace_note_tags
 from worknotes.services.autosort_service import (
@@ -87,6 +97,10 @@ app = FastAPI(title="WorkNotes API", version="0.4.0")
 async def _startup():
     # For MVP we rely on create_all (SQLite-friendly). If you switch to Postgres, you can re-enable Alembic.
     await init_db()
+    try:
+        app.state.file_source = build_file_source()
+    except Exception as e:
+        app.state.file_source_error = str(e)
 
 
 origins = [o.strip() for o in (settings.cors_allow_origins or "").split(",") if o.strip()]
@@ -110,6 +124,14 @@ async def current_user_id(creds: HTTPAuthorizationCredentials = Depends(bearer))
         return decode_jwt(creds.credentials)
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+
+def _get_file_source():
+    fs = getattr(app.state, "file_source", None)
+    if fs is None:
+        fs = build_file_source()
+        app.state.file_source = fs
+    return fs
 
 @app.get("/api/health")
 async def health():
@@ -168,6 +190,97 @@ async def dev_seed_e2e(
     if not settings.dev_mode:
         raise HTTPException(status_code=404, detail="Not found")
     return await seed_e2e(user_id, reset=True)
+
+
+@app.get("/api/docs/{doc_id}", response_model=DocMetaOut)
+async def api_doc_meta(doc_id: int, user_id: int = Depends(current_user_id)):
+    doc = await get_doc_record(user_id, doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        doc = await ensure_doc_size(doc, _get_file_source())
+    except FileSourceError:
+        pass
+    return DocMetaOut(
+        id=doc.id,
+        title=doc.title,
+        kind=doc.kind,  # type: ignore
+        mime=doc.mime,
+        updated_at=doc.updated_at.isoformat(),
+        tg_file_id=doc.tg_file_id,
+        has_local_content=doc.content is not None,
+        size_bytes=doc.size_bytes,
+    )
+
+
+@app.get("/api/docs/{doc_id}/pdf")
+async def api_doc_pdf(doc_id: int, user_id: int = Depends(current_user_id)):
+    doc = await get_doc_record(user_id, doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="not found")
+    if doc.mime != "application/pdf":
+        raise HTTPException(status_code=400, detail="NOT_PDF")
+    if not doc.tg_file_id:
+        raise HTTPException(status_code=404, detail="FILE_NOT_FOUND")
+
+    file_source = _get_file_source()
+    cache = PdfCache()
+    cached = await cache.get(doc.tg_file_id)
+    if cached:
+        return FileResponse(str(cached), media_type="application/pdf")
+
+    try:
+        meta = file_source.get_meta(doc.tg_file_id)
+        stream = file_source.open_stream(doc.tg_file_id)
+    except FileSourceError:
+        raise HTTPException(status_code=404, detail="FILE_NOT_FOUND")
+
+    try:
+        path = await cache.put(doc.tg_file_id, stream, meta.get("size_bytes"))
+    except PdfCacheTooLarge:
+        raise HTTPException(status_code=413, detail="PDF_TOO_LARGE")
+    finally:
+        try:
+            stream.close()
+        except Exception:
+            pass
+
+    return FileResponse(str(path), media_type="application/pdf")
+
+
+@app.get("/api/docs/{doc_id}/content", response_model=DocContentResponse)
+async def api_doc_content(doc_id: int, user_id: int = Depends(current_user_id)):
+    try:
+        payload = await get_doc_content_service(user_id, doc_id, _get_file_source())
+    except FileSourceError:
+        raise HTTPException(status_code=404, detail="FILE_NOT_FOUND")
+    except ValueError as e:
+        if str(e) == "DOC_NOT_FOUND":
+            raise HTTPException(status_code=404, detail="not found")
+        raise
+    return DocContentResponse(**payload)
+
+
+@app.put("/api/docs/{doc_id}/content", response_model=DocContentUpdateResponse)
+async def api_doc_content_put(
+    doc_id: int,
+    body: DocContentUpdateBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        payload = await update_doc_content_service(user_id, doc_id, body.content, body.version)
+    except ValueError as e:
+        detail = str(e)
+        if detail == "DOC_NOT_FOUND":
+            raise HTTPException(status_code=404, detail="not found")
+        if detail == "DOC_NOT_TEXT":
+            raise HTTPException(status_code=400, detail="NOT_TEXT")
+        if detail == "VERSION_MISMATCH":
+            raise HTTPException(status_code=409, detail="VERSION_MISMATCH")
+        if detail == "CONTENT_TOO_LARGE":
+            raise HTTPException(status_code=413, detail="CONTENT_TOO_LARGE")
+        raise
+    return DocContentUpdateResponse(**payload)
 
 
 

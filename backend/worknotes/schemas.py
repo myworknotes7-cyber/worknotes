@@ -32,6 +32,35 @@ class FileKindRuleOut(FileKindRuleIn):
     id: int
     created_at: str
 
+
+class DocMetaOut(BaseModel):
+    id: int
+    title: str
+    kind: Literal["pdf", "text", "other"]
+    mime: str
+    updated_at: str
+    tg_file_id: Optional[str] = None
+    has_local_content: bool = False
+    size_bytes: Optional[int] = None
+
+
+class DocContentResponse(BaseModel):
+    mode: Literal["editable", "readonly"]
+    content: Optional[str] = None
+    size_bytes: Optional[int] = None
+    version: Optional[int] = None
+
+
+class DocContentUpdateBody(BaseModel):
+    content: str
+    version: Optional[int] = None
+
+
+class DocContentUpdateResponse(BaseModel):
+    ok: bool = True
+    version: int
+    updated_at: str
+
 class ObservedPatternTarget(BaseModel):
     id: str
     title: str
@@ -315,6 +344,12 @@ class SeedE2EObservedPdf(BaseModel):
     ids: list[int]
 
 
+class SeedE2EDocs(BaseModel):
+    pdf_id: int
+    text_id: int
+    big_text_id: int
+
+
 class SeedE2EMeta(BaseModel):
     seed_version: str
     created_at: str
@@ -323,4 +358,5 @@ class SeedE2EMeta(BaseModel):
 class SeedE2EResponse(BaseModel):
     manual_queue: SeedE2EManualQueue
     observed_pdf: SeedE2EObservedPdf
+    docs: SeedE2EDocs
     meta: SeedE2EMeta

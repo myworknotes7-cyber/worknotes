@@ -33,6 +33,7 @@ class User(Base):
     file_kind_rules: Mapped[list["FileKindRule"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     observed_patterns: Mapped[list["ObservedPattern"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    docs: Mapped[list["Doc"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class Note(Base):
@@ -51,6 +52,37 @@ class Note(Base):
 
     user: Mapped["User"] = relationship(back_populates="notes")
     tags: Mapped[list["Tag"]] = relationship(secondary=note_tags, back_populates="notes")
+
+
+class Doc(Base):
+    __tablename__ = "docs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(16))  # pdf|text|other
+    mime: Mapped[str] = mapped_column(String(255))
+    tg_file_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_version: Mapped[int] = mapped_column(Integer, default=1, server_default=sql_text("1"))
+    content_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user: Mapped["User"] = relationship(back_populates="docs")
+
+
+class PdfCacheEntry(Base):
+    __tablename__ = "pdf_cache_entries"
+
+    tg_file_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    file_path: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    last_access_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class Tag(Base):

@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from datetime import datetime
 
 from worknotes.core.settings import settings
-from worknotes.db.models import DomainRule, Note, Tag, User, ObservedPattern, FileKindRule
+from worknotes.db.models import DomainRule, Note, Tag, User, ObservedPattern, FileKindRule, Doc
 from worknotes.db.session import SessionLocal
 
 SEED_MARKER = "[seed]"
@@ -654,6 +654,12 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
                     FileKindRule.file_kind == ".pdf",
                 )
             )
+            await s.execute(
+                delete(Doc).where(
+                    Doc.user_id == user_id,
+                    Doc.title.ilike(f"%{E2E_MARKER}%"),
+                )
+            )
             await s.commit()
 
         for domain, tag_name in E2E_DOMAINS:
@@ -704,6 +710,32 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
             )
             observed_pdf_ids.append(int(note.id))
 
+        doc_pdf = Doc(
+            user_id=user_id,
+            title=f"{E2E_MARKER} Sample PDF",
+            kind="pdf",
+            mime="application/pdf",
+            tg_file_id="tg_pdf_1",
+            file_name="sample.pdf",
+        )
+        doc_text = Doc(
+            user_id=user_id,
+            title=f"{E2E_MARKER} Small Markdown",
+            kind="text",
+            mime="text/markdown",
+            tg_file_id="tg_txt_1",
+            file_name="small.md",
+        )
+        doc_big = Doc(
+            user_id=user_id,
+            title=f"{E2E_MARKER} Big Text",
+            kind="text",
+            mime="text/plain",
+            tg_file_id="tg_txt_big",
+            file_name="big.txt",
+        )
+        s.add_all([doc_pdf, doc_text, doc_big])
+
         await s.commit()
 
         return {
@@ -713,6 +745,11 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
                 "primary_id": int(mq_primary.id),
             },
             "observed_pdf": {"ids": observed_pdf_ids},
+            "docs": {
+                "pdf_id": int(doc_pdf.id),
+                "text_id": int(doc_text.id),
+                "big_text_id": int(doc_big.id),
+            },
             "meta": {
                 "seed_version": E2E_SEED_VERSION,
                 "created_at": datetime.utcnow().isoformat(),
