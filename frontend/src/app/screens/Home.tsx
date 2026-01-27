@@ -8,7 +8,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import ToastUndo from "../components/ToastUndo";
 import SettingsMenu from "../components/SettingsMenu";
 import { useAutoProcessToast } from "../state/autoProcessToastContext";
-import { FileText, Headphones, Image as ImageIcon, Info, Link2, RefreshCcw, Settings } from "lucide-react";
+import { Archive, FileText, Hand, Headphones, Image as ImageIcon, Info, Link2, RefreshCcw, Settings, Sparkles } from "lucide-react";
 
 import { Input } from "../../ui/primitives";
 
@@ -207,6 +207,7 @@ export default function Home(props: { token: string }) {
                 onClick={() => nav("/process")}
                 disabled={inboxCount === 0 || busy}
               >
+                <Hand size={16} strokeWidth={1.5} className="text-current opacity-85" />
                 Разобрать вручную
               </button>
               <button
@@ -216,6 +217,7 @@ export default function Home(props: { token: string }) {
                 disabled={busy}
                 title="Авторазбор отметит теги и уберёт заметки из Входящих"
               >
+                <Sparkles size={18} strokeWidth={1.5} className="text-current opacity-90" />
                 {busy ? "Разбираю…" : "Авторазобрать сейчас"}
               </button>
               <p className="text-xs text-[var(--muted2)]">
@@ -320,6 +322,7 @@ export default function Home(props: { token: string }) {
         </div>
 
         <button className="btnSecondary w-full h-12 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0))] hover:-translate-y-[1px] hover:shadow-[var(--shadow-sm)]" onClick={() => nav("/library")}>
+          <Archive size={18} strokeWidth={1.5} className="text-current opacity-80" />
           Библиотека (Все заметки)
         </button>
       </div>
