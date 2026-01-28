@@ -81,6 +81,8 @@ export default function UserNotes(props: { token: string }) {
   const [moveNoteId, setMoveNoteId] = useState<number | null>(null);
   const [renameNoteId, setRenameNoteId] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [noteMenuId, setNoteMenuId] = useState<number | null>(null);
+  const [folderMenuId, setFolderMenuId] = useState<number | null>(null);
 
   const [noteTitle, setNoteTitle] = useState("");
   const [noteFormat, setNoteFormat] = useState<"md" | "txt">("md");
@@ -193,6 +195,109 @@ export default function UserNotes(props: { token: string }) {
     await refreshDocs();
   }
 
+  function renderNoteMenu(noteId: number) {
+    if (noteMenuId !== noteId) return null;
+    return (
+      <div
+        className="col"
+        style={{
+          position: "absolute",
+          right: 0,
+          top: "calc(100% + 6px)",
+          minWidth: 200,
+          background: "var(--surface)",
+          border: "1px solid var(--glass-border)",
+          borderRadius: 12,
+          padding: 8,
+          boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
+          zIndex: 20,
+        }}
+      >
+        <button
+          className="btnGhost h-9 justify-start px-3"
+          onClick={() => {
+            setNoteMenuId(null);
+            nav(`/docs/${noteId}`);
+          }}
+        >
+          Открыть
+        </button>
+        <button
+          className="btnGhost h-9 justify-start px-3"
+          onClick={() => {
+            setMoveNoteId(noteId);
+            setNoteMenuId(null);
+          }}
+        >
+          Переместить
+        </button>
+        <button
+          className="btnGhost h-9 justify-start px-3"
+          onClick={() => {
+            setRenameNoteId(noteId);
+            const doc = docs.find((d) => d.id === noteId);
+            setRenameValue(doc?.title ?? "");
+            setNoteMenuId(null);
+          }}
+        >
+          Переименовать
+        </button>
+        <button
+          className="btnDanger h-9 justify-start px-3"
+          onClick={() => {
+            setNoteMenuId(null);
+            handleDeleteNote(noteId);
+          }}
+        >
+          Удалить
+        </button>
+      </div>
+    );
+  }
+
+  function renderFolderMenu(folderId: number, folderName: string) {
+    if (folderMenuId !== folderId) return null;
+    return (
+      <div
+        className="col"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: "calc(100% + 6px)",
+          minWidth: 180,
+          background: "var(--surface)",
+          border: "1px solid var(--glass-border)",
+          borderRadius: 12,
+          padding: 8,
+          boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
+          zIndex: 20,
+        }}
+      >
+        <button
+          className="btnGhost h-9 justify-start px-3"
+          onClick={() => {
+            const nextName = window.prompt("Новое имя папки", folderName);
+            if (nextName && nextName.trim()) {
+              renameUserFolder(props.token, folderId, nextName.trim()).then(refreshFolders);
+            }
+            setFolderMenuId(null);
+          }}
+        >
+          Переименовать
+        </button>
+        <button
+          className="btnDanger h-9 justify-start px-3"
+          onClick={() => {
+            setFolderMenuId(null);
+            handleDeleteFolder(folderId);
+          }}
+        >
+          Удалить
+        </button>
+      </div>
+    );
+  }
+
   return (
     <AppShell title="Мои заметки" back backFallback="/">
       <div className="flex flex-col gap-5" data-testid="user-notes-screen">
@@ -203,9 +308,6 @@ export default function UserNotes(props: { token: string }) {
             onChange={(e) => setQuery(e.target.value)}
           />
           <div className="row" style={{ gap: 8 }}>
-            <Button variant="secondary" onClick={() => setCreateFolderOpen(true)} data-testid="create-folder">
-              Новая папка
-            </Button>
             <Button variant="primary" onClick={() => setCreateNoteOpen(true)} data-testid="create-user-note">
               Новая заметка
             </Button>
@@ -218,6 +320,7 @@ export default function UserNotes(props: { token: string }) {
             className={`pill ${filter === "all" ? "pillAccent" : ""}`}
             data-testid="folder-chip-all"
             onClick={() => setFilter("all")}
+            style={{ padding: "4px 10px", fontSize: 12 }}
           >
             Все
           </button>
@@ -226,20 +329,43 @@ export default function UserNotes(props: { token: string }) {
             className={`pill ${filter === "none" ? "pillAccent" : ""}`}
             data-testid="folder-chip-none"
             onClick={() => setFilter("none")}
+            style={{ padding: "4px 10px", fontSize: 12 }}
           >
             Без папки
           </button>
           {folders.map((folder) => (
-            <button
-              key={folder.id}
-              type="button"
-              className={`pill ${filter === folder.id ? "pillAccent" : ""}`}
-              data-testid={`folder-chip-${folder.id}`}
-              onClick={() => setFilter(folder.id)}
-            >
-              {folder.name}
-            </button>
+            <div key={folder.id} className="relative">
+              <div className="row" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className={`pill ${filter === folder.id ? "pillAccent" : ""}`}
+                  data-testid={`folder-chip-${folder.id}`}
+                  onClick={() => setFilter(folder.id)}
+                  style={{ padding: "4px 10px", fontSize: 12 }}
+                >
+                  {folder.name}
+                </button>
+                <button
+                  type="button"
+                  className="btnGhost h-7 w-8 justify-center px-0"
+                  data-testid={`folder-menu-${folder.id}`}
+                  onClick={() => setFolderMenuId(folderMenuId === folder.id ? null : folder.id)}
+                >
+                  ⋯
+                </button>
+              </div>
+              {renderFolderMenu(folder.id, folder.name)}
+            </div>
           ))}
+          <button
+            type="button"
+            className="pill"
+            data-testid="folder-chip-create"
+            onClick={() => setCreateFolderOpen(true)}
+            style={{ padding: "4px 10px", fontSize: 12 }}
+          >
+            +
+          </button>
         </div>
 
         <Card className="p-3">
@@ -255,96 +381,53 @@ export default function UserNotes(props: { token: string }) {
               docs.map((doc) => (
                 <div
                   key={doc.id}
-                  className="wn-row px-3 py-2"
+                  className="wn-row px-3 py-2 transition-colors hover:bg-white/5 rounded-xl border border-white/10 bg-white/3"
                   data-testid={`note-row-${doc.id}`}
+                  onClick={() => nav(`/docs/${doc.id}`)}
+                  style={{ cursor: "pointer" }}
                 >
-                  <button
-                    className="flex-1 text-left"
-                    onClick={() => nav(`/docs/${doc.id}`)}
-                    style={{ background: "transparent", border: "none", padding: 0 }}
-                  >
-                    <div className="row" style={{ gap: 10, alignItems: "center" }}>
-                      <div className="fileIcon" style={{ width: 28, height: 28 }}>
-                        {doc.mime === "text/markdown" ? (
-                          <FileText size={16} strokeWidth={1.6} className="text-[var(--muted)]" />
-                        ) : (
-                          <File size={16} strokeWidth={1.6} className="text-[var(--muted)]" />
-                        )}
-                      </div>
-                      <div className="col" style={{ gap: 2 }}>
-                        <div className="text-sm font-medium">{doc.title}</div>
-                        <div className="text-xs text-[var(--muted2)]">
-                          {doc.mime === "text/markdown" ? "Markdown" : "Text"} · {formatUpdatedAt(doc.updated_at)}
-                        </div>
+                  <div className="row" style={{ gap: 10, alignItems: "center" }}>
+                    <div className="fileIcon" style={{ width: 28, height: 28 }}>
+                      {doc.mime === "text/markdown" ? (
+                        <FileText size={16} strokeWidth={1.6} className="text-[var(--muted)]" />
+                      ) : (
+                        <File size={16} strokeWidth={1.6} className="text-[var(--muted)]" />
+                      )}
+                    </div>
+                    <div className="col" style={{ gap: 2 }}>
+                      <div className="text-sm font-medium">{doc.title}</div>
+                      <div className="text-xs text-[var(--muted2)]">
+                        {doc.mime === "text/markdown" ? "Markdown" : "Text"} · {formatUpdatedAt(doc.updated_at)}
                       </div>
                     </div>
-                  </button>
-                  <div className="row" style={{ gap: 6 }}>
+                  </div>
+                  <div className="relative">
                     <button
-                      className="btnGhost h-9 px-3"
-                      data-testid={`move-note-${doc.id}`}
-                      onClick={() => setMoveNoteId(doc.id)}
-                    >
-                      Переместить
-                    </button>
-                    <button
-                      className="btnGhost h-9 px-3"
-                      onClick={() => {
-                        setRenameNoteId(doc.id);
-                        setRenameValue(doc.title);
+                      className="btnGhost h-8 w-9 justify-center px-0"
+                      data-testid={`note-menu-${doc.id}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setNoteMenuId(noteMenuId === doc.id ? null : doc.id);
                       }}
                     >
-                      Переименовать
+                      ⋯
                     </button>
-                    <button
-                      className="btnDanger h-9 px-3"
-                      data-testid={`delete-note-${doc.id}`}
-                      onClick={() => handleDeleteNote(doc.id)}
-                    >
-                      Удалить
-                    </button>
+                    {renderNoteMenu(doc.id)}
                   </div>
                 </div>
               ))
             ) : (
-              <div className="rounded-lg border border-white/10 p-4 text-sm text-white/50">
-                Пока нет заметок.
+              <div className="rounded-lg border border-white/10 p-4">
+                <div className="text-sm text-white/60">Пока нет заметок.</div>
+                <div className="mt-3">
+                  <Button variant="primary" onClick={() => setCreateNoteOpen(true)}>
+                    + Создать первую заметку
+                  </Button>
+                </div>
               </div>
             )}
           </div>
         </Card>
-
-        {folders.length ? (
-          <Card className="p-3">
-            <div className="wn-title">Папки</div>
-            <div className="mt-3 flex flex-col gap-2">
-              {folders.map((folder) => (
-                <div key={folder.id} className="wn-row px-3 py-2">
-                  <div className="text-sm font-medium">{folder.name}</div>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button
-                      className="btnGhost h-9 px-3"
-                      onClick={() => {
-                        const nextName = window.prompt("Новое имя папки", folder.name);
-                        if (nextName && nextName.trim()) {
-                          renameUserFolder(props.token, folder.id, nextName.trim()).then(refreshFolders);
-                        }
-                      }}
-                    >
-                      Переименовать
-                    </button>
-                    <button
-                      className="btnDanger h-9 px-3"
-                      onClick={() => handleDeleteFolder(folder.id)}
-                    >
-                      Удалить
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        ) : null}
       </div>
 
       <Modal open={createFolderOpen} title="Новая папка" onClose={() => setCreateFolderOpen(false)}>
