@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Card, Input } from "../../ui/primitives";
+import { Button, Card, Input, Select } from "../../ui/primitives";
 
 export type NotesFiltersDraft = {
   q: string;
@@ -87,8 +87,8 @@ export default function NotesFiltersBar(props: {
           />
 
           {props.onStatusChange ? (
-            <select
-              className="input flex-none basis-[160px]"
+            <Select
+              className="flex-none basis-[160px]"
               value={props.status ?? "inbox"}
               onChange={(e) => props.onStatusChange?.(e.target.value as any)}
               disabled={disabled}
@@ -98,11 +98,11 @@ export default function NotesFiltersBar(props: {
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : null}
 
-          <select
-            className="input flex-none basis-[160px]"
+          <Select
+            className="flex-none basis-[160px]"
             value={props.value.pinned}
             onChange={(e) => setValue({ pinned: e.target.value as any })}
             disabled={disabled}
@@ -110,7 +110,7 @@ export default function NotesFiltersBar(props: {
             <option value="">Закреплено: любое</option>
             <option value="true">Закреплено: да</option>
             <option value="false">Закреплено: нет</option>
-          </select>
+          </Select>
         </div>
 
         {/* Row 2: tags/domains */}

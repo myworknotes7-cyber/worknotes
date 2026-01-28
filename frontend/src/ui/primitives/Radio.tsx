@@ -8,7 +8,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(function Rad
   ref
 ) {
   const base =
-    "h-4 w-4 rounded-full border border-[var(--control-border)] bg-[var(--control-bg)] text-[var(--accent)] shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--control-border-focus)] disabled:cursor-not-allowed disabled:opacity-60";
+    "h-4 w-4 rounded-full border border-[var(--control-border)] bg-[var(--control-bg)] text-[var(--accent)] shadow-sm transition focus-visible:(outline-none border-[var(--control-border-focus)] shadow-[var(--ring-strong)]) disabled:cursor-not-allowed disabled:opacity-60";
 
   return <input ref={ref} type="radio" className={cn(base, className)} {...props} />;
 });

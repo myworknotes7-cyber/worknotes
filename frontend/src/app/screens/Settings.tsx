@@ -78,7 +78,7 @@ import { devSeed } from "../api/dev";
 
 
 
-import { Button, Card, Input } from "../../ui/primitives";
+import { Button, Card, Input, Select } from "../../ui/primitives";
 
 
 
@@ -1061,13 +1061,13 @@ export default function Settings(props: { token: string }) {
 
 
 
-              <select
-
-                className="input flex-1"
-
+              <Select
+                className="flex-1"
                 value={newMode}
-
                 onChange={(e) => setNewMode(e.target.value as any)}
+                aria-label="?????"
+                disabled={busy}
+              > setNewMode(e.target.value as any)}
 
                 aria-label="Режим"
 
@@ -1087,7 +1087,7 @@ export default function Settings(props: { token: string }) {
 
 
 
-              </select>
+              </Select>
 
 
 

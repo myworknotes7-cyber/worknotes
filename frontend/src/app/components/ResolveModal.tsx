@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Button, Checkbox } from "../../ui/primitives";
+import { Button, Checkbox, Select } from "../../ui/primitives";
 import SheetModal from "./SheetModal";
 
 export type ResolveRule = {
@@ -109,9 +109,8 @@ export default function ResolveModal(props: Props) {
           <label htmlFor="resolve-domain" className="text-xs text-[var(--muted)]">
             Основной домен
           </label>
-          <select
+          <Select
             id="resolve-domain"
-            className="h-11 w-full rounded-xl border border-[var(--control-border)] bg-[var(--control-bg)] px-3 text-sm text-[var(--control-text)] shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--control-border-focus)] disabled:cursor-not-allowed disabled:bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]"
             data-testid="resolve-domain-select"
             value={props.choice.domain}
             onChange={(e) => props.onChange({ domain: e.target.value })}
@@ -131,14 +130,13 @@ export default function ResolveModal(props: Props) {
             ) : (
               <option value="" data-testid="resolve-option-none">—</option>
             )}
-          </select>
+          </Select>
 
           <label htmlFor="resolve-rule" className="mt-0.5 text-xs text-[var(--muted)]">
             Правило
           </label>
-          <select
+          <Select
             id="resolve-rule"
-            className="h-11 w-full rounded-xl border border-[var(--control-border)] bg-[var(--control-bg)] px-3 text-sm text-[var(--control-text)] shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--control-border-focus)] disabled:cursor-not-allowed disabled:bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]"
             data-testid="resolve-rule-select"
             value={props.choice.ruleId}
             onChange={(e) => props.onChange({ ruleId: e.target.value })}
@@ -153,7 +151,7 @@ export default function ResolveModal(props: Props) {
                 </option>
               );
             })}
-          </select>
+          </Select>
 
           <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
             <Checkbox

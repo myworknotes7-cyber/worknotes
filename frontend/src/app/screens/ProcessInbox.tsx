@@ -36,7 +36,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { Button, Card, Checkbox, Input, Radio, Spacer } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input, Radio, Select, Spacer } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 
@@ -2843,8 +2843,7 @@ export default function ProcessInbox(props: { token: string }) {
               />
               <div className="small">??????????</div>
               {domains.length ? (
-                <select
-                  className="h-11 w-full rounded-xl border border-[var(--control-border)] bg-[var(--control-bg)] px-3 text-sm text-[var(--control-text)] shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--control-border-focus)] disabled:cursor-not-allowed disabled:bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]"
+                <Select
                   value={createRuleDomain}
                   onChange={(e) => setCreateRuleDomain(e.target.value)}
                 >
@@ -2853,7 +2852,7 @@ export default function ProcessInbox(props: { token: string }) {
                       {opt === "unsorted" ? "????????????????" : opt}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <div className="small">?????? ?????????????????? ??????????????</div>
               )}
