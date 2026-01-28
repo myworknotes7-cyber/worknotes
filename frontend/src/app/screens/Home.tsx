@@ -141,6 +141,14 @@ export default function Home(props: { token: string }) {
     nav(`/box/all?${qs.toString()}`);
   }
 
+  function goCreateNote() {
+    nav("/my-notes?create=1");
+  }
+
+  function goMyNotes() {
+    nav("/my-notes");
+  }
+
   const DOMAINS_PREVIEW_COUNT = 4;
   const domainRules = domains.filter((rule) => (rule.count ?? 0) > 0);
   const visibleDomains = domainRules.slice(0, DOMAINS_PREVIEW_COUNT);
@@ -185,6 +193,23 @@ export default function Home(props: { token: string }) {
           />
           <button className="btnSecondary w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
             Найти
+          </button>
+        </div>
+
+        <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
+          <button
+            className="btnPrimary w-full h-11"
+            data-testid="home-create-note"
+            onClick={goCreateNote}
+          >
+            Новая заметка
+          </button>
+          <button
+            className="btnSecondary w-full h-11"
+            data-testid="home-my-notes"
+            onClick={goMyNotes}
+          >
+            Мои заметки
           </button>
         </div>
 

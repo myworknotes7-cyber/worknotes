@@ -122,6 +122,10 @@ def app(test_db_url, isolate_db):
     importlib.reload(note_service_module)
     import worknotes.services.billing_service as billing_service_module
     importlib.reload(billing_service_module)
+    import worknotes.services.file_source as file_source_module
+    importlib.reload(file_source_module)
+    import worknotes.services.pdf_cache as pdf_cache_module
+    importlib.reload(pdf_cache_module)
     import worknotes.api_main as api_main_module
     importlib.reload(api_main_module)
 

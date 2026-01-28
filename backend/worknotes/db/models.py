@@ -1,4 +1,5 @@
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from typing import Optional
 from datetime import datetime
 
 from sqlalchemy import (
@@ -34,6 +35,7 @@ class User(Base):
     observed_patterns: Mapped[list["ObservedPattern"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     docs: Mapped[list["Doc"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    doc_folders: Mapped[list["DocFolder"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class Note(Base):
@@ -62,6 +64,11 @@ class Doc(Base):
     title: Mapped[str] = mapped_column(String(255))
     kind: Mapped[str] = mapped_column(String(16))  # pdf|text|other
     mime: Mapped[str] = mapped_column(String(255))
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("doc_folders.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     tg_file_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     file_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
@@ -72,6 +79,21 @@ class Doc(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     user: Mapped["User"] = relationship(back_populates="docs")
+    folder: Mapped[Optional["DocFolder"]] = relationship(back_populates="docs")
+
+
+class DocFolder(Base):
+    __tablename__ = "doc_folders"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_doc_folders_user_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default=sql_text("0"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped["User"] = relationship(back_populates="doc_folders")
+    docs: Mapped[list["Doc"]] = relationship(back_populates="folder")
 
 
 class PdfCacheEntry(Base):

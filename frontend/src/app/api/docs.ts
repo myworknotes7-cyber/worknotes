@@ -9,6 +9,7 @@ export type DocMeta = {
   tg_file_id?: string | null;
   has_local_content: boolean;
   size_bytes?: number | null;
+  folder_id?: number | null;
 };
 
 export type DocContentResponse = {

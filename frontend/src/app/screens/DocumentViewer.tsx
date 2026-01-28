@@ -1,8 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
-import CodeMirror from "@uiw/react-codemirror";
-import { markdown } from "@codemirror/lang-markdown";
+import ObsidianEditor from "../components/editor/ObsidianEditor";
 import { Button, Card } from "../../ui/primitives";
 import AppShell from "../components/AppShell";
 import { API_BASE } from "../api/http";
@@ -247,10 +246,9 @@ export default function DocumentViewer(props: { token: string }) {
                 </div>
               </div>
               <Card className="p-2">
-                <CodeMirror
+                <ObsidianEditor
+                  mode={doc?.mime === "text/markdown" ? "md" : "txt"}
                   value={contentValue}
-                  height="420px"
-                  extensions={[markdown()]}
                   onChange={(value) => setContentValue(value)}
                 />
               </Card>

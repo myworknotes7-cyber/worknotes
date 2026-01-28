@@ -35,6 +35,7 @@ test.describe("Docs Viewer", () => {
     const { seed } = await authAndSeed(page, request);
     await page.goto(`/#/docs/${seed.docs.text_id}`);
 
+    await expect(page.getByTestId("doc-editor")).toBeVisible();
     const editor = page.locator(".cm-editor");
     await expect(editor).toBeVisible();
     await editor.click();

@@ -42,6 +42,7 @@ class DocMetaOut(BaseModel):
     tg_file_id: Optional[str] = None
     has_local_content: bool = False
     size_bytes: Optional[int] = None
+    folder_id: Optional[int] = None
 
 
 class DocContentResponse(BaseModel):
@@ -60,6 +61,61 @@ class DocContentUpdateResponse(BaseModel):
     ok: bool = True
     version: int
     updated_at: str
+
+
+class UserFolderOut(BaseModel):
+    id: int
+    name: str
+    sort_order: int = 0
+
+
+class UserFoldersResponse(BaseModel):
+    items: list[UserFolderOut]
+
+
+class CreateFolderBody(BaseModel):
+    name: str
+
+
+class RenameFolderBody(BaseModel):
+    name: str
+
+
+class DeleteFolderResponse(BaseModel):
+    ok: bool = True
+    unassigned_docs: int = 0
+
+
+class UserDocListItem(BaseModel):
+    id: int
+    title: str
+    mime: str
+    updated_at: str
+    folder_id: Optional[int] = None
+
+
+class UserDocsResponse(BaseModel):
+    items: list[UserDocListItem]
+    total: int
+
+
+class CreateUserDocBody(BaseModel):
+    title: Optional[str] = None
+    format: Literal["md", "txt"]
+    folder_id: Optional[int] = None
+
+
+class CreateUserDocResponse(BaseModel):
+    id: int
+
+
+class PatchUserDocBody(BaseModel):
+    title: Optional[str] = None
+    folder_id: Optional[int] = None
+
+
+class PatchUserDocResponse(BaseModel):
+    ok: bool = True
 
 class ObservedPatternTarget(BaseModel):
     id: str
@@ -350,6 +406,16 @@ class SeedE2EDocs(BaseModel):
     big_text_id: int
 
 
+class SeedE2EUserFolders(BaseModel):
+    work_id: int
+    personal_id: int
+
+
+class SeedE2EUserDocs(BaseModel):
+    md_id: int
+    txt_id: int
+
+
 class SeedE2EMeta(BaseModel):
     seed_version: str
     created_at: str
@@ -359,4 +425,6 @@ class SeedE2EResponse(BaseModel):
     manual_queue: SeedE2EManualQueue
     observed_pdf: SeedE2EObservedPdf
     docs: SeedE2EDocs
+    user_folders: SeedE2EUserFolders
+    user_docs: SeedE2EUserDocs
     meta: SeedE2EMeta
