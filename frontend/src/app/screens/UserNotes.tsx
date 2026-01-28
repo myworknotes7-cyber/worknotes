@@ -212,10 +212,12 @@ export default function UserNotes(props: { token: string }) {
           boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
           zIndex: 20,
         }}
+        onClick={(e) => e.stopPropagation()}
       >
         <button
           className="btnGhost h-9 justify-start px-3"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             setNoteMenuId(null);
             nav(`/docs/${noteId}`);
           }}
@@ -224,7 +226,8 @@ export default function UserNotes(props: { token: string }) {
         </button>
         <button
           className="btnGhost h-9 justify-start px-3"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             setMoveNoteId(noteId);
             setNoteMenuId(null);
           }}
@@ -233,7 +236,8 @@ export default function UserNotes(props: { token: string }) {
         </button>
         <button
           className="btnGhost h-9 justify-start px-3"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             setRenameNoteId(noteId);
             const doc = docs.find((d) => d.id === noteId);
             setRenameValue(doc?.title ?? "");
@@ -244,7 +248,8 @@ export default function UserNotes(props: { token: string }) {
         </button>
         <button
           className="btnDanger h-9 justify-start px-3"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             setNoteMenuId(null);
             handleDeleteNote(noteId);
           }}
