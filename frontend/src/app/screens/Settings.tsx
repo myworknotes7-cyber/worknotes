@@ -1065,28 +1065,12 @@ export default function Settings(props: { token: string }) {
                 className="flex-1"
                 value={newMode}
                 onChange={(e) => setNewMode(e.target.value as any)}
-                aria-label="?????"
-                disabled={busy}
-              > setNewMode(e.target.value as any)}
-
                 aria-label="Режим"
-
                 disabled={busy}
-
               >
-
                 <option value="auto">авто</option>
-
-
-
                 <option value="suggest">предлагать</option>
-
-
-
                 <option value="manual">вручную</option>
-
-
-
               </Select>
 
 
