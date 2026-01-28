@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Button, Checkbox } from "../../ui/primitives";
+import SheetModal from "./SheetModal";
 
 export type ResolveRule = {
   rule_id?: string | number | null;
@@ -81,16 +82,13 @@ export default function ResolveModal(props: Props) {
     ? props.applyDisabledReason
     : null;
 
-  const backdropClass = props.topAligned
-    ? "fixed inset-0 z-[60] flex items-start justify-center bg-black/25 backdrop-blur-[10px] pt-[calc(env(safe-area-inset-top,0px)+12px)]"
-    : "fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px]";
-
   return (
-    <div className={backdropClass} onClick={props.onClose} role="dialog" aria-modal="true" data-testid="resolve-modal">
-      <div
-        className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <SheetModal
+      open={props.open}
+      onClose={props.onClose}
+      align={props.topAligned ? "top" : "bottom"}
+      testId="resolve-modal"
+    >
         <div className="font-bold mb-2.5" data-testid="resolve-target-title">
           {isBulk ? `Разрулить выбранные (${targetCount})` : `Разрулить${props.noteId ? ` #${props.noteId}` : ""}`}
         </div>
@@ -209,8 +207,7 @@ export default function ResolveModal(props: Props) {
             {props.busy ? "Применяю..." : "Применить выбор"}
           </Button>
         </div>
-      </div>
-    </div>
+    </SheetModal>
   );
 }
 

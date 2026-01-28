@@ -4,6 +4,7 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
+import SheetModal from "../components/SheetModal";
 import SideSheet from "../components/SideSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
@@ -35,7 +36,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { Button, Card, Checkbox, Input, Spacer } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input, Radio, Spacer } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 
@@ -2209,13 +2210,11 @@ export default function ProcessInbox(props: { token: string }) {
               <div className="mt-2 flex flex-col gap-2">
                 {SORT_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
-                    <input
-                      type="radio"
+                    <Radio
                       name="process-sort"
                       value={opt.value}
                       checked={draftSortMode === opt.value}
                       onChange={() => setDraftSortMode(opt.value)}
-                      className="accent-white"
                     />
                     {opt.label}
                   </label>
@@ -2782,144 +2781,129 @@ export default function ProcessInbox(props: { token: string }) {
       </SideSheet>
 
       {createRuleOpen ? (
-        <div
-          className="sheetBackdrop sheetBackdropTop"
-          data-testid="manual-create-rule"
-          onClick={closeCreateRule}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="font-bold mb-2">Создать правило</div>
-            <div className="col gap-2">
-              <label className="row gap-2">
-                <input
-                  type="radio"
-                  name="create-rule-mode"
-                  checked={createRuleMode === "domain"}
-                  onChange={() => setCreateRuleMode("domain")}
-                />
-                По домену
-              </label>
-              <label className="row gap-2">
-                <input
-                  type="radio"
-                  name="create-rule-mode"
-                  checked={createRuleMode === "type"}
-                  onChange={() => setCreateRuleMode("type")}
-                />
-                По типу файла
-              </label>
-              <label className="row gap-2">
-                <input
-                  type="radio"
-                  name="create-rule-mode"
-                  checked={createRuleMode === "extension"}
-                  onChange={() => setCreateRuleMode("extension")}
-                />
-                По расширению
-              </label>
+        <SheetModal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
+          <div className="font-bold mb-2">?????????????? ??????????????</div>
+          <div className="col gap-2">
+            <label className="row gap-2">
+              <Radio
+                name="create-rule-mode"
+                checked={createRuleMode === "domain"}
+                onChange={() => setCreateRuleMode("domain")}
+              />
+              ???? ????????????
+            </label>
+            <label className="row gap-2">
+              <Radio
+                name="create-rule-mode"
+                checked={createRuleMode === "type"}
+                onChange={() => setCreateRuleMode("type")}
+              />
+              ???? ???????? ??????????
+            </label>
+            <label className="row gap-2">
+              <Radio
+                name="create-rule-mode"
+                checked={createRuleMode === "extension"}
+                onChange={() => setCreateRuleMode("extension")}
+              />
+              ???? ????????????????????
+            </label>
+          </div>
+          {createRuleMode === "domain" ? (
+            <div className="col gap-2.5 mt-3">
+              <div className="small">??????????</div>
+              <Input
+                placeholder="example.com"
+                value={createRuleDomain}
+                onChange={(e) => setCreateRuleDomain(e.target.value)}
+              />
+              <div className="small">??????</div>
+              <Input
+                placeholder="#tag"
+                value={createRuleTag}
+                onChange={(e) => setCreateRuleTag(e.target.value)}
+              />
             </div>
-            {createRuleMode === "domain" ? (
-              <div className="col gap-2.5 mt-3">
-                <div className="small">Домен</div>
-                <Input
-                  placeholder="example.com"
+          ) : (
+            <div className="col gap-2.5 mt-3">
+              <div className="small">
+                {createRuleMode === "type" ? "?????? ??????????" : "????????????????????"}
+              </div>
+              <Input
+                placeholder={createRuleMode === "type" ? "image/* ?????? audio/*" : ".pdf"}
+                value={createRuleFileKind}
+                onChange={(e) => setCreateRuleFileKind(e.target.value)}
+              />
+              <div className="small">??????????</div>
+              {domains.length ? (
+                <select
+                  className="h-11 w-full rounded-xl border border-[var(--control-border)] bg-[var(--control-bg)] px-3 text-sm text-[var(--control-text)] shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--control-border-focus)] disabled:cursor-not-allowed disabled:bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]"
                   value={createRuleDomain}
                   onChange={(e) => setCreateRuleDomain(e.target.value)}
-                />
-                <div className="small">Тег</div>
-                <Input
-                  placeholder="#tag"
-                  value={createRuleTag}
-                  onChange={(e) => setCreateRuleTag(e.target.value)}
-                />
-              </div>
-            ) : (
-              <div className="col gap-2.5 mt-3">
-                <div className="small">
-                  {createRuleMode === "type" ? "Тип файла" : "Расширение"}
-                </div>
-                <Input
-                  placeholder={createRuleMode === "type" ? "image/* или audio/*" : ".pdf"}
-                  value={createRuleFileKind}
-                  onChange={(e) => setCreateRuleFileKind(e.target.value)}
-                />
-                <div className="small">Папка</div>
-                {domains.length ? (
-                  <select
-                    className="input h-11"
-                    value={createRuleTarget}
-                    onChange={(e) => setCreateRuleTarget(e.target.value)}
-                  >
-                    {domains.map((domain) => (
-                      <option key={domain} value={domain}>
-                        {domain}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <Input
-                    placeholder="domain"
-                    value={createRuleTarget}
-                    onChange={(e) => setCreateRuleTarget(e.target.value)}
-                  />
-                )}
-              </div>
-            )}
-
-            {createRuleError ? (
-              <div className="small mt-2.5 text-[#b85b00]">
-                {createRuleError}
-              </div>
-            ) : null}
-
-            <div className="row mt-3 gap-2">
-              <Button variant="secondary" onClick={closeCreateRule} disabled={createRuleBusy}>
-                <X size={16} strokeWidth={1.5} className="text-current opacity-90" />
-                Отмена
-              </Button>
-              <Button onClick={() => void applyCreateRule()} disabled={createRuleBusy}>
-                <Check size={16} strokeWidth={1.5} className="text-current opacity-90" />
-                Сохранить
-              </Button>
+                >
+                  {domains.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt === "unsorted" ? "????????????????" : opt}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="small">?????? ?????????????????? ??????????????</div>
+              )}
+              <div className="small">??????</div>
+              <Input
+                placeholder="#tag"
+                value={createRuleTag}
+                onChange={(e) => setCreateRuleTag(e.target.value)}
+              />
             </div>
+          )}
+          <div className="row gap-2.5 mt-3">
+            <Button variant="secondary" onClick={closeCreateRule}>
+              ????????????
+            </Button>
+            <Button onClick={() => void submitCreateRule()} disabled={createRuleBusy}>
+              {createRuleBusy ? "????????????????????..." : "??????????????"}
+            </Button>
           </div>
-        </div>
+        </SheetModal>
       ) : null}
 
       {confirmDelete.open ? (
-        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-confirm-delete" onClick={() => setConfirmDelete({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="font-bold mb-2">
-              {confirmDelete.noteIds.length > 1 ? "Удалить выбранные файлы?" : "Удалить файл?"}
-            </div>
-            {confirmDelete.noteIds.length > 1 ? (
-              <div className="small mb-2">
-                Действие будет применено ко всем выбранным файлам
-              </div>
-            ) : null}
-            <div className="row mt-3">
-              <Button
-                data-testid="manual-confirm-delete-no"
-                className="flex-1"
-                onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
-                disabled={actionBusy}
-              >
-                Отмена
-              </Button>
-              <Button
-                data-testid="manual-confirm-delete-yes"
-                variant="primary"
-                className="flex-1"
-                onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
-                disabled={actionBusy}
-              >
-                Удалить
-              </Button>
-            </div>
+        <SheetModal
+          open={confirmDelete.open}
+          onClose={() => setConfirmDelete({ open: false, noteIds: [] })}
+          align="top"
+          testId="manual-confirm-delete"
+        >
+          <div className="font-bold mb-2">
+            {confirmDelete.noteIds.length > 1 ? "?????????????? ?????????????????? ???????????" : "?????????????? ?????????"}
           </div>
-        </div>
+          {confirmDelete.noteIds.length > 1 ? (
+            <div className="small mb-2">
+              ???????????????? ?????????? ?????????????????? ???? ???????? ?????????????????? ????????????
+            </div>
+          ) : null}
+          <div className="row mt-3">
+            <Button
+              data-testid="manual-confirm-delete-no"
+              className="flex-1"
+              onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
+              disabled={actionBusy}
+            >
+              ????????????
+            </Button>
+            <Button
+              data-testid="manual-confirm-delete-yes"
+              variant="primary"
+              className="flex-1"
+              onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
+              disabled={actionBusy}
+            >
+              ??????????????
+            </Button>
+          </div>
+        </SheetModal>
       ) : null}
 
       <ConfirmSheet
@@ -2946,36 +2930,39 @@ export default function ProcessInbox(props: { token: string }) {
       />
 
       {tagModal.open ? (
-        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-tag-modal" onClick={() => setTagModal({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="font-bold mb-2">Добавить тег</div>
-            <Input
-              data-testid="manual-tag-input"
-              placeholder="#tag"
-              value={tagValue}
-              onChange={(e) => setTagValue(e.target.value)}
-            />
-            <div className="row mt-3">
-              <Button
-                data-testid="manual-tag-cancel"
-                className="flex-1"
-                onClick={() => setTagModal({ open: false, noteIds: [] })}
-                disabled={actionBusy}
-              >
-                Отмена
-              </Button>
-              <Button
-                data-testid="manual-tag-apply"
-                variant="primary"
-                className="flex-1"
-                onClick={() => void applyBulkTag(tagModal.noteIds)}
-                disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
-              >
-                Применить
-              </Button>
-            </div>
+        <SheetModal
+          open={tagModal.open}
+          onClose={() => setTagModal({ open: false, noteIds: [] })}
+          align="top"
+          testId="manual-tag-modal"
+        >
+          <div className="font-bold mb-2">???????????????? ??????</div>
+          <Input
+            data-testid="manual-tag-input"
+            placeholder="#tag"
+            value={tagValue}
+            onChange={(e) => setTagValue(e.target.value)}
+          />
+          <div className="row mt-3">
+            <Button
+              data-testid="manual-tag-cancel"
+              className="flex-1"
+              onClick={() => setTagModal({ open: false, noteIds: [] })}
+              disabled={actionBusy}
+            >
+              ????????????
+            </Button>
+            <Button
+              data-testid="manual-tag-apply"
+              variant="primary"
+              className="flex-1"
+              onClick={() => void applyBulkTag(tagModal.noteIds)}
+              disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
+            >
+              ??????????????????
+            </Button>
           </div>
-        </div>
+        </SheetModal>
       ) : null}
 
       <ToastUndo

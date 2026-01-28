@@ -1,7 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
-import { Button, Card, Input } from "../../ui/primitives";
+import SheetModal from "../components/SheetModal";
+import { Button, Card, Input, Radio } from "../../ui/primitives";
 import { File, FileText } from "lucide-react";
 import {
   createUserFolder,
@@ -32,22 +33,16 @@ type ModalProps = {
 function Modal({ open, title, onClose, children }: ModalProps) {
   if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/55"
-      onClick={onClose}
+    <SheetModal
+      open={open}
+      onClose={onClose}
+      align="center"
+      title={title}
+      showClose
+      contentClassName="w-[min(92vw,520px)]"
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-[min(92vw,520px)]">
-        <Card className="p-4 bg-[var(--surface)]">
-          <div className="row items-center justify-between">
-            <div className="wn-title">{title}</div>
-            <button className="btnGhost h-9 w-10 justify-center px-0" onClick={onClose}>
-              ×
-            </button>
-          </div>
-          <div className="mt-3">{children}</div>
-        </Card>
-      </div>
-    </div>
+      <div className="mt-3">{children}</div>
+    </SheetModal>
   );
 }
 
@@ -433,8 +428,7 @@ export default function UserNotes(props: { token: string }) {
           />
           <div className="row gap-2">
             <label className="row text-sm gap-1.5 items-center">
-              <input
-                type="radio"
+              <Radio
                 name="note-format"
                 checked={noteFormat === "md"}
                 onChange={() => setNoteFormat("md")}
@@ -442,8 +436,7 @@ export default function UserNotes(props: { token: string }) {
               Markdown
             </label>
             <label className="row text-sm gap-1.5 items-center">
-              <input
-                type="radio"
+              <Radio
                 name="note-format"
                 checked={noteFormat === "txt"}
                 onChange={() => setNoteFormat("txt")}
