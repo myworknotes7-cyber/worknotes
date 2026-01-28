@@ -590,8 +590,8 @@ async def api_create_domain_rule(body: DomainRuleIn, user_id: int = Depends(curr
         )
     except Exception as e:
         detail = str(e)
-        if detail == "RULE_EXISTS":
-            raise HTTPException(status_code=409, detail="RULE_EXISTS")
+        if detail == "RULE_EXISTS" or detail.startswith("RULE_CONFLICT"):
+            raise HTTPException(status_code=409, detail=detail)
         raise HTTPException(status_code=400, detail=detail)
     return DomainRuleOut(
         id=r.id,
@@ -624,7 +624,10 @@ async def api_update_domain_rule(rule_id: int, body: DomainRuleIn, user_id: int 
     try:
         r = await update_domain_rule(user_id, rule_id, body.model_dump())
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = str(e)
+        if detail == "RULE_EXISTS" or detail.startswith("RULE_CONFLICT"):
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
     return DomainRuleOut(
         id=r.id,
         domain=r.domain,

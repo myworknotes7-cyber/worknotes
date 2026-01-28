@@ -386,22 +386,25 @@ export default function Settings(props: { token: string }) {
 
 
 
-      if (e instanceof HttpError && e.status === 409 && (e.detail === "RULE_EXISTS" || e.detail === "RULE_DUPLICATE")) {
+      if (e instanceof HttpError && e.status === 409) {
 
-
-
-        setSaved("Такое правило уже существует");
-
-
-
+        if (e.detail === "RULE_EXISTS" || e.detail === "RULE_DUPLICATE") {
+          setSaved("????? ??????? ??? ??????????");
+          setTimeout(() => setSaved(""), 1600);
+          return;
+        }
+        if (e.detail?.startsWith("RULE_CONFLICT")) {
+          const conflictDomain = e.detail.split(":", 2)[1] || "";
+          setSaved(
+            conflictDomain
+              ? `??????? ??????????? ? ??????? ${conflictDomain}`
+              : "??????? ??????????? ? ????????????",
+          );
+          setTimeout(() => setSaved(""), 1800);
+          return;
+        }
         setTimeout(() => setSaved(""), 1600);
-
-
-
         return;
-
-
-
       }
 
 

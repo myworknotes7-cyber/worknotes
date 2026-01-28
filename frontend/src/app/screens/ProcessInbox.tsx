@@ -862,9 +862,21 @@ export default function ProcessInbox(props: { token: string }) {
       closeCreateRule();
       void loadDomains();
     } catch (e: any) {
-      if (e instanceof HttpError && e.status === 409 && (e.detail === "RULE_EXISTS" || e.detail === "RULE_DUPLICATE")) {
-        showToast("Такое правило уже существует.");
-        setCreateRuleError("Такое правило уже существует.");
+      if (e instanceof HttpError && e.status === 409) {
+        if (e.detail === "RULE_EXISTS" || e.detail === "RULE_DUPLICATE") {
+          showToast("????? ??????? ??? ??????????.");
+          setCreateRuleError("????? ??????? ??? ??????????.");
+          return;
+        }
+        if (e.detail?.startsWith("RULE_CONFLICT")) {
+          const conflictDomain = e.detail.split(":", 2)[1] || "";
+          const msg = conflictDomain
+            ? `??????? ??????????? ? ??????? ${conflictDomain}.`
+            : "??????? ??????????? ? ????????????.";
+          showToast(msg);
+          setCreateRuleError(msg);
+          return;
+        }
         return;
       }
       setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
