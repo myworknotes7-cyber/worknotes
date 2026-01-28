@@ -335,25 +335,34 @@ export default function UserNotes(props: { token: string }) {
           </button>
           {folders.map((folder) => (
             <div key={folder.id} className="relative">
-              <div className="row" style={{ gap: 6 }}>
-                <button
-                  type="button"
-                  className={`pill ${filter === folder.id ? "pillAccent" : ""}`}
-                  data-testid={`folder-chip-${folder.id}`}
-                  onClick={() => setFilter(folder.id)}
-                  style={{ padding: "4px 10px", fontSize: 12 }}
-                >
-                  {folder.name}
-                </button>
-                <button
-                  type="button"
-                  className="btnGhost h-7 w-8 justify-center px-0"
+              <button
+                type="button"
+                className={`pill group relative ${filter === folder.id ? "pillAccent" : ""}`}
+                data-testid={`folder-chip-${folder.id}`}
+                onClick={() => setFilter(folder.id)}
+                style={{ padding: "4px 26px 4px 10px", fontSize: 12 }}
+              >
+                {folder.name}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-white/40 opacity-0 transition-opacity group-hover:opacity-100"
                   data-testid={`folder-menu-${folder.id}`}
-                  onClick={() => setFolderMenuId(folderMenuId === folder.id ? null : folder.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFolderMenuId(folderMenuId === folder.id ? null : folder.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setFolderMenuId(folderMenuId === folder.id ? null : folder.id);
+                    }
+                  }}
                 >
                   ⋯
-                </button>
-              </div>
+                </span>
+              </button>
               {renderFolderMenu(folder.id, folder.name)}
             </div>
           ))}
@@ -381,12 +390,12 @@ export default function UserNotes(props: { token: string }) {
               docs.map((doc) => (
                 <div
                   key={doc.id}
-                  className="wn-row px-3 py-2 transition-colors hover:bg-white/5 rounded-xl border border-white/10 bg-white/3"
+                  className="wn-row group px-3 py-2 transition-colors hover:bg-white/5 rounded-xl border border-white/10 bg-white/3"
                   data-testid={`note-row-${doc.id}`}
                   onClick={() => nav(`/docs/${doc.id}`)}
-                  style={{ cursor: "pointer" }}
+                  style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 12 }}
                 >
-                  <div className="row" style={{ gap: 10, alignItems: "center" }}>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", flex: 1, minWidth: 0 }}>
                     <div className="fileIcon" style={{ width: 28, height: 28 }}>
                       {doc.mime === "text/markdown" ? (
                         <FileText size={16} strokeWidth={1.6} className="text-[var(--muted)]" />
@@ -401,14 +410,15 @@ export default function UserNotes(props: { token: string }) {
                       </div>
                     </div>
                   </div>
-                  <div className="relative">
+                  <div className="relative" style={{ marginLeft: "auto" }}>
                     <button
-                      className="btnGhost h-8 w-9 justify-center px-0"
+                      className="h-7 w-7 rounded-md text-white/40 opacity-30 transition-opacity hover:text-white/80 hover:opacity-100 group-hover:opacity-100"
                       data-testid={`note-menu-${doc.id}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setNoteMenuId(noteMenuId === doc.id ? null : doc.id);
                       }}
+                      style={{ background: "transparent", border: "none" }}
                     >
                       ⋯
                     </button>
