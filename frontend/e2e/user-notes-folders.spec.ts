@@ -32,7 +32,7 @@ test.describe("User notes + folders", () => {
     await page.getByTestId("user-notes-screen").waitFor();
     await page.getByRole("button", { name: "×" }).click();
 
-    await page.getByTestId("create-folder").click();
+    await page.getByTestId("folder-chip-create").click();
     await page.getByPlaceholder("Название папки").fill("Work");
     await page.getByRole("button", { name: "Создать" }).click();
 
@@ -73,7 +73,8 @@ test.describe("User notes + folders", () => {
 
     await expect(page.getByTestId(`note-row-${seed.user_docs.md_id}`)).toBeVisible();
 
-    await page.getByTestId(`move-note-${seed.user_docs.md_id}`).click();
+    await page.getByTestId(`note-menu-${seed.user_docs.md_id}`).click();
+    await page.getByRole("button", { name: "Переместить" }).click();
     await page.getByTestId("move-option-none").click();
 
     await expect(page.getByTestId(`note-row-${seed.user_docs.md_id}`)).toHaveCount(0);
