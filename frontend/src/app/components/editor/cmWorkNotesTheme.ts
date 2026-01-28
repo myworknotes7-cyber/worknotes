@@ -9,35 +9,45 @@ export const workNotesTheme = EditorView.theme(
       backgroundColor: "transparent",
       fontFamily:
         "SF Pro Text, SF Pro Display, Helvetica Neue, Segoe UI Variable, Segoe UI, sans-serif",
-      fontSize: "15px",
-      lineHeight: "1.6",
+      fontSize: "16px",
+      lineHeight: "1.75",
+      letterSpacing: "0.2px",
     },
     ".cm-editor": {
-      backgroundColor: "var(--surface2)",
-      borderRadius: "12px",
-      border: "1px solid var(--glass-border)",
-      boxShadow: "var(--shadow-xs)",
+      backgroundColor: "rgba(20,26,34,0.95)",
+      backgroundImage:
+        "linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 100%)," +
+        "radial-gradient(circle at 15% 10%, rgba(255,255,255,0.04), transparent 40%)," +
+        "radial-gradient(circle at 85% 0%, rgba(255,255,255,0.03), transparent 45%)",
+      borderRadius: "14px",
+      border: "1px solid rgba(255,255,255,0.08)",
+      boxShadow: "0 10px 26px rgba(0,0,0,0.35)",
     },
     ".cm-scroller": {
       fontFamily:
         "SF Pro Text, SF Pro Display, Helvetica Neue, Segoe UI Variable, Segoe UI, sans-serif",
-      backgroundColor: "var(--surface2)",
+      backgroundColor: "transparent",
     },
     ".cm-content": {
-      padding: "18px 16px 20px",
+      padding: "28px 28px 40px",
       caretColor: "var(--accent)",
-      backgroundColor: "var(--surface2)",
+      backgroundColor: "transparent",
+      maxWidth: "780px",
+      margin: "0 auto",
+    },
+    ".cm-content::before": {
+      content: '""',
+      display: "block",
+      height: "8px",
     },
     ".cm-line": {
-      padding: "0 2px",
+      padding: "0 6px",
     },
     ".cm-gutters": {
-      backgroundColor: "var(--surface2)",
-      border: "none",
-      color: "var(--muted2)",
+      display: "none",
     },
     ".cm-activeLine": {
-      backgroundColor: "rgba(255,255,255,0.04)",
+      backgroundColor: "rgba(255,255,255,0.02)",
     },
     ".cm-activeLineGutter": {
       backgroundColor: "transparent",

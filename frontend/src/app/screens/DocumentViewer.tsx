@@ -41,6 +41,10 @@ export default function DocumentViewer(props: { token: string }) {
   const [pdfPage, setPdfPage] = useState(1);
   const [pdfScale, setPdfScale] = useState(1);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const editorMode = useMemo(() => {
+    const name = (doc?.title || "").toLowerCase();
+    return doc?.mime === "text/markdown" || name.endsWith(".md") ? "md" : "txt";
+  }, [doc?.mime, doc?.title]);
 
   const pdfUrl = useMemo(() => {
     if (!docId) return "";
@@ -247,7 +251,7 @@ export default function DocumentViewer(props: { token: string }) {
               </div>
               <Card className="p-2">
                 <ObsidianEditor
-                  mode={doc?.mime === "text/markdown" ? "md" : "txt"}
+                  mode={editorMode}
                   value={contentValue}
                   onChange={(value) => setContentValue(value)}
                 />

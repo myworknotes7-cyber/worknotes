@@ -68,7 +68,7 @@ function formatUpdatedAt(value: string) {
 
 export default function UserNotes(props: { token: string }) {
   const nav = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [folders, setFolders] = useState<UserFolder[]>([]);
   const [docs, setDocs] = useState<UserDocListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -135,8 +135,13 @@ export default function UserNotes(props: { token: string }) {
   useEffect(() => {
     if (params.get("create") === "1") {
       setCreateNoteOpen(true);
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("create");
+        return next;
+      }, { replace: true });
     }
-  }, [params]);
+  }, [params, setParams]);
 
   async function handleCreateFolder() {
     if (!folderName.trim()) return;
