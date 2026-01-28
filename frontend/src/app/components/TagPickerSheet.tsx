@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Tag, listTags } from "../api/tags";
+import SheetModal from "./SheetModal";
 import { Button, Input } from "../../ui/primitives";
 
 type Tab = "recent" | "all";
@@ -74,27 +75,7 @@ export default function TagPickerSheet(props: {
   const loadMoreMuted = allOffset >= allTotal;
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px]"
-      onClick={props.onClose}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="row justify-between items-center">
-          <div className="font-bold">Тег</div>
-          <Button
-            variant="ghost"
-            onClick={props.onClose}
-            aria-label="Закрыть"
-            className="h-9 w-10 justify-center px-0 border-0 shadow-none"
-          >
-            ✕
-          </Button>
-        </div>
+    <SheetModal open={props.open} onClose={props.onClose} title="\u0422\u0435\u0433" showClose>
 
         <div className="row mt-2.5">
           <Button
@@ -172,7 +153,6 @@ export default function TagPickerSheet(props: {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </SheetModal>
   );
 }

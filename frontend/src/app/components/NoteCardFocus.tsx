@@ -5,7 +5,7 @@ export default function NoteCardFocus(props: { note: Note }) {
   const n = props.note;
 
   return (
-    <Card className="p-[14px]">
+    <Card className="p-4">
       <div className="small">
         {n.type.toUpperCase()} · {new Date(n.created_at).toLocaleString()}
       </div>

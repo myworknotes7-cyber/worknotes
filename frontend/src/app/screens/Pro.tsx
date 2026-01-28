@@ -53,7 +53,7 @@ export default function ProScreen(props: { token: string }) {
       backFallback="/"
     >
       <div className="col">
-        <Card className="p-[14px]">
+        <Card className="p-4">
           <div className="text-[18px] font-black">Pro</div>
           <div className="small mt-2">
             {reasonText(reason)}
@@ -101,7 +101,7 @@ export default function ProScreen(props: { token: string }) {
           ) : null}
         </Card>
 
-        <Card className="p-[14px]">
+        <Card className="p-4">
           <div className="font-bold">Что даёт Pro</div>
           <ul className="small mt-2.5 pl-[18px]">
             <li>

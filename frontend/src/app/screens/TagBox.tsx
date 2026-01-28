@@ -245,7 +245,7 @@ export default function TagBox(props: { token: string }) {
         {items.map((n) => {
           const checked = !!selected[n.id];
           return (
-            <Card key={n.id} className="p-[14px]">
+            <Card key={n.id} className="p-4">
               <div className="row items-center">
                 {selectMode ? (
                   <Checkbox
