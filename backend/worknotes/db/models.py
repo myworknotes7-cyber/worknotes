@@ -3,7 +3,7 @@ from typing import Optional
 from datetime import datetime
 
 from sqlalchemy import (
-    Table, Column,
+    Table, Column, Index,
     String, Text, BigInteger, DateTime, Boolean, ForeignKey, func, Integer, JSON, UniqueConstraint, text as sql_text
 )
 
@@ -18,6 +18,7 @@ note_tags = Table(
     Column("note_id", ForeignKey("notes.id", ondelete="CASCADE"), primary_key=True),
     Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
 )
+Index("ix_note_tags_tag_id", note_tags.c.tag_id)
 
 
 class User(Base):
@@ -45,7 +46,7 @@ class Note(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     type: Mapped[str] = mapped_column(String(16))
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    domain: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     file_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     file_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     mime: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -112,7 +113,7 @@ class Tag(Base):
     __tablename__ = "tags"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(64), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="tags")
