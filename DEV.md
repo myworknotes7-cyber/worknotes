@@ -24,6 +24,7 @@ What lives where
 
 Notes
 - Local backend expects a venv at `backend/.venv` with deps from `backend/requirements-dev.txt`.
+- Backend startup applies Alembic migrations automatically; for manual runs use `alembic upgrade head`.
 - Frontend script runs `npm ci` if `frontend/node_modules` is missing.
 - `run-dev.ps1 test-e2e` uses `--workers=1` to avoid SQLite lock errors; use `npm run test:e2e -- --workers=N` to override.
 - `run-dev.ps1 test-e2e` auto-starts backend and frontend on free ports (backend: 8001-8099, frontend: 5174-5199) for isolation.

@@ -17,6 +17,6 @@ async def init_db() -> None:
         if _is_sqlite(settings.database_url):
             res = await conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='notes'"))
             if res.scalar_one_or_none() is None:
-                return
+                raise RuntimeError("DB schema missing. Run `alembic upgrade head` before starting the API.")
             # Create FTS table + triggers and rebuild once if created now
             await ensure_notes_fts5_async(conn, rebuild_if_created=True)

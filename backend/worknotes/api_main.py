@@ -107,7 +107,7 @@ app = FastAPI(title="WorkNotes API", version="0.4.0")
 
 @app.on_event("startup")
 async def _startup():
-    # For MVP we rely on create_all (SQLite-friendly). If you switch to Postgres, you can re-enable Alembic.
+    # Schema is expected to be migrated via Alembic before startup.
     await init_db()
     try:
         app.state.file_source = build_file_source()

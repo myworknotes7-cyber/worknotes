@@ -143,7 +143,7 @@ function Run-E2ETests {
       throw "Backend venv not found: $backendPath\.venv"
     }
 
-    $backendCmd = ". `"$activate`"; uvicorn worknotes.api_main:app --host 127.0.0.1 --port $backendPort"
+    $backendCmd = ". `"$activate`"; alembic upgrade head; uvicorn worknotes.api_main:app --host 127.0.0.1 --port $backendPort"
     $backendProc = Start-Process powershell -WorkingDirectory $backendPath -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-Command",$backendCmd -PassThru
 
     $env:VITE_API_TARGET = "http://127.0.0.1:$backendPort"
