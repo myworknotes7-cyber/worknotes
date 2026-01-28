@@ -772,7 +772,13 @@ async def api_inbox_auto_sort_preview(
 ):
     payload = body or AutoSortPreviewBody()
     use_include_ignored = include_ignored if include_ignored is not None else payload.include_ignored
-    return await create_autosort_plan(user_id, payload.include_tagged, payload.limit, use_include_ignored)
+    return await create_autosort_plan(
+        user_id,
+        payload.include_tagged,
+        payload.limit,
+        use_include_ignored,
+        payload.offset,
+    )
 
 
 @app.post("/api/inbox/auto_sort/apply", response_model=AutoSortApplyResponse)

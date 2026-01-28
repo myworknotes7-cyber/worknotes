@@ -465,7 +465,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [draftShowIgnored, setDraftShowIgnored] = useState(false);
   const [draftSortMode, setDraftSortMode] = useState<SortMode>("newest");
   const [search, setSearch] = useState("");
-  const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
+  const [hasMorePreview, setHasMorePreview] = useState(true);
   const [selected, setSelected] = useState<Record<number, true>>({});
   const [activeId, setActiveId] = useState<number | null>(null);
   const [selectionBarHidden, setSelectionBarHidden] = useState(false);
@@ -639,18 +639,45 @@ export default function ProcessInbox(props: { token: string }) {
     saveRuleSuggestionCounts(counts);
   }
 
-  async function loadPreview(limitOverride?: number) {
-    if (!props.token) return;
+  function mergePreviewItems(prev: PreviewItem[], next: PreviewItem[]): PreviewItem[] {
+    if (!prev.length) return next.slice();
+    if (!next.length) return prev.slice();
+    const merged = prev.slice();
+    const indexById = new Map<number, number>();
+    prev.forEach((item, idx) => {
+      if (item.note_id != null) indexById.set(item.note_id, idx);
+    });
+    for (const item of next) {
+      const id = item.note_id;
+      if (id != null && indexById.has(id)) {
+        merged[indexById.get(id)!] = item;
+      } else {
+        merged.push(item);
+        if (id != null) indexById.set(id, merged.length - 1);
+      }
+    }
+    return merged;
+  }
+
+  async function loadPreview(options?: { limit?: number; offset?: number; append?: boolean }) {
+    if (!props.token) return [] as PreviewItem[];
     setLoading(true);
     setError(null);
     try {
-      const limit = limitOverride ?? previewLimit;
+      const limit = options?.limit ?? Math.max(previewItems.length, PREVIEW_PAGE_SIZE);
+      const offset = options?.offset ?? 0;
+      const append = options?.append ?? false;
       const [res, suggestion] = await Promise.all([
-        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored, limit }),
+        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored, limit, offset }),
         getObservedPatternSuggestion(props.token).catch(() => null),
       ]);
       const items = (res?.items ?? []) as PreviewItem[];
-      setPreviewItems(items);
+      let mergedItems = items;
+      setPreviewItems((prev) => {
+        mergedItems = append ? mergePreviewItems(prev, items) : items;
+        return mergedItems;
+      });
+      setHasMorePreview(items.length >= limit && mergedItems.length < PREVIEW_MAX_LIMIT);
       setObservedSuggestion(suggestion);
 
       try {
@@ -661,7 +688,7 @@ export default function ProcessInbox(props: { token: string }) {
       }
 
       const allowed = new Set(
-        items.filter(isManualCandidate).map((item) => item.note_id).filter((id): id is number => Boolean(id))
+        mergedItems.filter(isManualCandidate).map((item) => item.note_id).filter((id): id is number => Boolean(id))
       );
       setSelected((prev) => {
         const next: Record<number, true> = {};
@@ -683,16 +710,18 @@ export default function ProcessInbox(props: { token: string }) {
         return next;
       });
       setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
+      return mergedItems;
     } catch (e: any) {
-      setError(e?.message ?? "Не удалось загрузить ручную очередь");
+      setError(e?.message ?? "???? ?????????????? ?????????????????? ???????????? ??????????????");
+      return [] as PreviewItem[];
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    setPreviewLimit(PREVIEW_PAGE_SIZE);
-    void loadPreview(PREVIEW_PAGE_SIZE);
+    setHasMorePreview(true);
+    void loadPreview({ limit: PREVIEW_PAGE_SIZE, offset: 0, append: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.token, showIgnored]);
 
@@ -1558,13 +1587,11 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   async function loadMorePreview() {
-    if (loadMoreBusy) return;
-    const next = Math.min(previewLimit + PREVIEW_PAGE_STEP, PREVIEW_MAX_LIMIT);
-    if (next <= previewLimit) return;
+    if (loadMoreBusy || !hasMorePreview) return;
+    if (previewItems.length >= PREVIEW_MAX_LIMIT) return;
     setLoadMoreBusy(true);
     try {
-      setPreviewLimit(next);
-      await loadPreview(next);
+      await loadPreview({ limit: PREVIEW_PAGE_STEP, offset: previewItems.length, append: true });
     } finally {
       setLoadMoreBusy(false);
     }
@@ -2469,7 +2496,7 @@ export default function ProcessInbox(props: { token: string }) {
           ))}
         </div>
 
-        {!loading && !error && previewItems.length >= previewLimit && previewLimit < PREVIEW_MAX_LIMIT ? (
+        {!loading && !error && hasMorePreview ? (
           <div className="mt-2">
             <Button
               data-testid="manual-load-more"

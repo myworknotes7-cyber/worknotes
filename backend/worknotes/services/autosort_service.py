@@ -61,6 +61,7 @@ async def create_autosort_plan(
     include_tagged: bool,
     limit: int | None,
     include_ignored: bool = False,
+    offset: int | None = None,
 ) -> dict:
     async with SessionLocal() as s:
         q = (
@@ -78,6 +79,8 @@ async def create_autosort_plan(
                 q = q.where((~Note.tags.any()) | (Note.tags.any(Tag.name == AUTOSORT_IGNORED_TAG)))
             else:
                 q = q.where(~Note.tags.any())
+        if offset:
+            q = q.offset(int(offset))
         if limit:
             q = q.limit(int(limit))
         res = await s.execute(q)
@@ -507,7 +510,13 @@ async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:
 
 
 async def quick_apply_autosort(user_id: int) -> dict:
-    preview = await create_autosort_plan(user_id, include_tagged=False, limit=None, include_ignored=False)
+    preview = await create_autosort_plan(
+        user_id,
+        include_tagged=False,
+        limit=None,
+        include_ignored=False,
+        offset=None,
+    )
     apply_result = await apply_autosort_plan(
         user_id=user_id,
         plan_id=preview["plan_id"],

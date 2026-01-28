@@ -249,6 +249,7 @@ class AutoSortPreviewBody(BaseModel):
     include_tagged: bool = False
     include_ignored: bool = False
     limit: Optional[int] = None
+    offset: Optional[int] = None
 
 
 class AutoSortPreviewResponse(BaseModel):

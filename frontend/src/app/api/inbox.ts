@@ -24,6 +24,7 @@ export type AutoSortPreviewBody = {
   include_tagged?: boolean;
   include_ignored?: boolean;
   limit?: number;
+  offset?: number;
 };
 export type AutoSortPreviewResponse = {
   plan_id: string;
