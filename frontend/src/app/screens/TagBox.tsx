@@ -179,7 +179,7 @@ export default function TagBox(props: { token: string }) {
   }
 
   const right = (
-    <div className="row" style={{ gap: 8 }}>
+    <div className="row gap-2">
       <Button
         variant={selectMode ? "primary" : "secondary"}
         onClick={async () => {
@@ -213,17 +213,17 @@ export default function TagBox(props: { token: string }) {
         ) : null}
 
         {selectMode && selectedCount > 0 ? (
-          <Card style={{ padding: 12 }}>
-            <div className="row" style={{ alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }}>Выбрано: {selectedCount}</div>
-              <Button variant="ghost" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>
+          <Card className="p-3">
+            <div className="row items-center">
+              <div className="font-bold">Выбрано: {selectedCount}</div>
+              <Button variant="ghost" className="ml-auto" onClick={() => setSelected({})} disabled={busy}>
                 Снять
               </Button>
             </div>
 
-            <div className="row" style={{ marginTop: 10 }}>
+            <div className="row mt-2.5">
               <Button
-                style={{ flex: 1 }}
+                className="flex-1"
                 onClick={async () => {
                   await ensureRecentTags();
                   setTagOpen(true);
@@ -232,11 +232,11 @@ export default function TagBox(props: { token: string }) {
               >
                 Тег
               </Button>
-              <Button variant="secondary" style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>
+              <Button variant="secondary" className="flex-1" onClick={onBulkArchive} disabled={busy}>
                 Архив
               </Button>
             </div>
-            <div className="small muted" style={{ marginTop: 8 }}>
+            <div className="small muted mt-2">
               Bulk-действия доступны в Pro.
             </div>
           </Card>
@@ -245,8 +245,8 @@ export default function TagBox(props: { token: string }) {
         {items.map((n) => {
           const checked = !!selected[n.id];
           return (
-            <Card key={n.id} style={{ padding: 14 }}>
-              <div className="row" style={{ alignItems: "center" }}>
+            <Card key={n.id} className="p-[14px]">
+              <div className="row items-center">
                 {selectMode ? (
                   <input
                     type="checkbox"
@@ -261,24 +261,24 @@ export default function TagBox(props: { token: string }) {
                     }
                   />
                 ) : null}
-                <div className="small" style={{ marginLeft: selectMode ? 10 : 0 }}>
+                <div className={`small ${selectMode ? "ml-2.5" : ""}`.trim()}>
                   {n.type.toUpperCase()} · {new Date(n.created_at).toLocaleString()}
                 </div>
               </div>
 
-              <div style={{ marginTop: 8, fontWeight: 800 }}>{n.text_preview || "(без текста)"}</div>
+              <div className="mt-2 font-bold">{n.text_preview || "(без текста)"}</div>
               {n.tags?.length ? (
-                <div className="small" style={{ marginTop: 8 }}>
+                <div className="small mt-2">
                   Теги: {n.tags.join(" ")}
                 </div>
               ) : null}
 
               {!selectMode ? (
-                <div className="row" style={{ marginTop: 10 }}>
-                  <Button variant="secondary" style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>
+                <div className="row mt-2.5">
+                  <Button variant="secondary" className="flex-1" onClick={() => actArchive(n)} disabled={busy}>
                     Архив
                   </Button>
-                  <Button style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>
+                  <Button className="flex-1" onClick={() => actDelete(n)} disabled={busy}>
                     Удалить
                   </Button>
                 </div>
@@ -290,7 +290,7 @@ export default function TagBox(props: { token: string }) {
         <Button
           onClick={() => load(false)}
           disabled={busy || offset >= total}
-          style={{ opacity: offset < total ? 1 : 0.5 }}
+          className={`w-full ${offset < total ? "" : "opacity-50"}`.trim()}
         >
           Загрузить ещё ({offset}/{total})
         </Button>
@@ -317,3 +317,4 @@ export default function TagBox(props: { token: string }) {
     </AppShell>
   );
 }
+

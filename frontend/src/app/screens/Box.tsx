@@ -173,7 +173,7 @@ export default function Box(props: { token: string }) {
   }, [items, selectMode]);
 
   const right = (
-    <div className="row" style={{ gap: 8 }}>
+    <div className="row gap-2">
       {bulkAvailable ? (
         <Button
           variant={selectMode ? "primary" : "secondary"}
@@ -424,7 +424,7 @@ export default function Box(props: { token: string }) {
       <div className="col">
       <NotesSearchBar value={qInput} onChange={setQInput} busy={busy} placeholder="Поиск (FTS)…" />
 
-        <div className="small muted" style={{ minHeight: 18 }}>
+        <div className="small muted min-h-[18px]">
           {listBusy ? (listMode === "more" ? TEXT_LOADING : items.length ? TEXT_REFRESH : TEXT_LOADING) : null}
         {listBusy && !error && items.length === 0 ? <LoadingCard message="Загрузка списка..." /> : null}
         </div>
@@ -445,16 +445,15 @@ export default function Box(props: { token: string }) {
         ) : null}
 
         {selectMode && selectedCount > 0 ? (
-          <Card style={{ padding: 12 }}>
-            <div className="row" style={{ alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }}>Выбрано: {selectedCount}</div>
-              <Button variant="ghost" style={{ marginLeft: "auto" }} onClick={() => setSelected({})} disabled={busy}>
+          <Card className="p-3">
+            <div className="row items-center">
+              <div className="font-bold">Выбрано: {selectedCount}</div>
+              <Button variant="ghost" className="ml-auto" onClick={() => setSelected({})} disabled={busy}>
                 Снять
               </Button>
             </div>
-            <div className="row" style={{ marginTop: 10 }}>
+            <div className="row mt-2.5">
               <Button
-                style={{ flex: 1 }}
                 onClick={async () => {
                   await ensureRecentTags();
                   setTagOpen(true);
@@ -463,11 +462,11 @@ export default function Box(props: { token: string }) {
               >
                 Тег
               </Button>
-              <Button style={{ flex: 1 }} onClick={onBulkArchive} disabled={busy}>
+              <Button className="flex-1" onClick={onBulkArchive} disabled={busy}>
                 Архив
               </Button>
             </div>
-            <div className="small muted" style={{ marginTop: 8 }}>
+            <div className="small muted mt-2">
               Массовые действия доступны в Pro.
             </div>
           </Card>
@@ -476,10 +475,9 @@ export default function Box(props: { token: string }) {
         <div data-testid="notes-results">
           {viewItems.map((n) => {
             const checked = !!selected[n.id];
-            const rowStyle: any = { alignItems: "center" };
             return (
-              <Card key={n.id} style={{ padding: 14 }}>
-                <div className="row" style={rowStyle}>
+              <Card key={n.id} className="p-[14px]">
+                <div className="row items-center">
                   {selectMode ? (
                     <input
                       type="checkbox"
@@ -494,29 +492,28 @@ export default function Box(props: { token: string }) {
                       }
                     />
                   ) : null}
-                  <div className="small" style={{ marginLeft: selectMode ? 10 : 0 }}>
+                  <div className={`small ${selectMode ? "ml-2.5" : ""}`.trim()}>
                     {new Date(n.created_at).toLocaleString()}
                   </div>
-                  <div style={{ marginLeft: "auto" }} className="small muted">
+                  <div className="small muted ml-auto">
                     {n.status}
                   </div>
                 </div>
 
-                <div style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{n.text_preview}</div>
+                <div className="mt-2 whitespace-pre-wrap">{n.text_preview}</div>
 
                 {n.url ? (
                   <a
                     href={n.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="small muted"
-                    style={{ display: "block", marginTop: 8 }}
+                    className="small muted block mt-2"
                   >
                     {n.url}
                   </a>
                 ) : null}
 
-                <div className="chips" style={{ marginTop: 10 }}>
+                <div className="chips mt-2.5">
                   {n.tags?.map((t) => (
                     <span key={t} className="chip">
                       {t}
@@ -525,11 +522,10 @@ export default function Box(props: { token: string }) {
                 </div>
 
                 {!selectMode ? (
-                  <div className="row" style={{ marginTop: 10 }}>
+                  <div className="row mt-2.5">
                     {boxId !== "archived" && boxId !== "deleted" ? (
                       <Button
                         variant="ghost"
-                        style={{ width: 44 }}
                         title={n.is_pinned ? "Открепить" : "Закрепить"}
                         onClick={() => actTogglePin(n)}
                         disabled={busy}
@@ -540,20 +536,20 @@ export default function Box(props: { token: string }) {
                     ) : null}
 
                     {boxId === "archived" ? (
-                      <Button style={{ flex: 1 }} onClick={() => actUnarchive(n)} disabled={busy}>
+                      <Button className="flex-1" onClick={() => actUnarchive(n)} disabled={busy}>
                         Вернуть
                       </Button>
                     ) : boxId === "deleted" ? (
-                      <Button style={{ flex: 1 }} onClick={() => actRestore(n)} disabled={busy}>
+                      <Button className="flex-1" onClick={() => actRestore(n)} disabled={busy}>
                         Восстановить
                       </Button>
                     ) : (
-                      <Button style={{ flex: 1 }} onClick={() => actArchive(n)} disabled={busy}>
+                      <Button className="flex-1" onClick={() => actArchive(n)} disabled={busy}>
                         Архив
                       </Button>
                     )}
 
-                    <Button style={{ flex: 1 }} onClick={() => actDelete(n)} disabled={busy}>
+                    <Button className="flex-1" onClick={() => actDelete(n)} disabled={busy}>
                       Удалить
                     </Button>
                   </div>
@@ -574,11 +570,11 @@ export default function Box(props: { token: string }) {
                 await load(next, false);
               }}
               disabled={busy || !canLoadMore}
-              style={{ opacity: canLoadMore ? 1 : 0.5, width: "100%" }}
+              className={`w-full ${canLoadMore ? "" : "opacity-50"}`.trim()}
             >
               {TEXT_LOAD_MORE}
             </Button>
-            <div className="small muted" style={{ minHeight: 18, marginTop: 6 }}>
+            <div className="small muted min-h-[18px] mt-1.5">
               {listBusy && listMode === "more" ? TEXT_LOADING : null}
             </div>
           </div>
@@ -607,3 +603,4 @@ export default function Box(props: { token: string }) {
     </AppShell>
   );
 }
+
