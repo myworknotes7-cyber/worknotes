@@ -1,4 +1,4 @@
-п»їimport { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import { inboxAutoSort, undoAutoSort } from "../api/inbox";
 import { getSummary, BoxesSummary } from "../api/boxes";
@@ -13,6 +13,29 @@ import { Archive, FileText, Hand, Headphones, Image as ImageIcon, Info, Link2, R
 import { Input } from "../../ui/primitives";
 
 const LAST_AUTOSORT_RUN_KEY = "lastAutoSortRunId";
+const PROGRESS_WIDTHS = [
+  "w-[0%]",
+  "w-[5%]",
+  "w-[10%]",
+  "w-[15%]",
+  "w-[20%]",
+  "w-[25%]",
+  "w-[30%]",
+  "w-[35%]",
+  "w-[40%]",
+  "w-[45%]",
+  "w-[50%]",
+  "w-[55%]",
+  "w-[60%]",
+  "w-[65%]",
+  "w-[70%]",
+  "w-[75%]",
+  "w-[80%]",
+  "w-[85%]",
+  "w-[90%]",
+  "w-[95%]",
+  "w-[100%]",
+];
 
 export default function Home(props: { token: string }) {
   const nav = useNavigate();
@@ -84,7 +107,7 @@ export default function Home(props: { token: string }) {
     try {
       const res = await inboxAutoSort(props.token);
       if (!res) {
-        throw new Error("РќРµ СѓРґР°Р»РѕСЃСЊ РІС‹РїРѕР»РЅРёС‚СЊ Р°РІС‚РѕСЂР°Р·Р±РѕСЂ");
+        throw new Error("Не удалось выполнить авторазбор");
       }
       const processedCount = Number(res.applied_count ?? res.total ?? 0);
       const failedCount = Number(res.skipped_count ?? 0);
@@ -102,7 +125,7 @@ export default function Home(props: { token: string }) {
 
       await refresh();
     } catch (e: any) {
-      setToastMsg(e?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ РІС‹РїРѕР»РЅРёС‚СЊ Р°РІС‚РѕСЂР°Р·Р±РѕСЂ");
+      setToastMsg(e?.message ?? "Не удалось выполнить авторазбор");
       setToastOpen(true);
     } finally {
       stopProgress();
@@ -125,7 +148,7 @@ export default function Home(props: { token: string }) {
       setLastRunId(null);
       clearToast();
       setManualCount(0);
-      setToastMsg("РђРІС‚РѕСЂР°Р·Р±РѕСЂ РѕС‚РјРµРЅС‘РЅ.");
+      setToastMsg("Авторазбор отменён.");
       setToastOpen(true);
       await refresh();
     } finally {
@@ -155,24 +178,29 @@ export default function Home(props: { token: string }) {
   const hiddenCount = Math.max(0, domainRules.length - DOMAINS_PREVIEW_COUNT);
   const inboxCount = sum?.inbox ?? 0;
   const leftoverLabel =
-    manualCount === 1 ? "Р·Р°РјРµС‚РєР°" : manualCount > 1 && manualCount < 5 ? "Р·Р°РјРµС‚РєРё" : "Р·Р°РјРµС‚РѕРє";
+    manualCount === 1 ? "заметка" : manualCount > 1 && manualCount < 5 ? "заметки" : "заметок";
   const timelineSections = [
     {
-      title: "РЎРµРіРѕРґРЅСЏ",
+      title: "Сегодня",
       items: [
-        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Р Р°Р±РѕС‡РёРµ Р·Р°РјРµС‚РєРё.pdf", time: "12:40" },
-        { icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "РќРѕРІР°СЏ Р·Р°РїРёСЃСЊ РІСЃС‚СЂРµС‡Рё", time: "09:10" },
-        { icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Р¤РѕС‚Рѕ СЃ СЌРєСЂР°РЅР°", time: "08:25" },
+        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Рабочие заметки.pdf", time: "12:40" },
+        { icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Новая запись встречи", time: "09:10" },
+        { icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Фото с экрана", time: "08:25" },
       ],
     },
     {
-      title: "Р’С‡РµСЂР°",
+      title: "Вчера",
       items: [
-        { icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "РЎСЃС‹Р»РєР° РЅР° РґРѕРєР»Р°Рґ", time: "19:18" },
-        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "РљРѕРЅСЃРїРµРєС‚ РіР»Р°РІС‹ 3", time: "16:02" },
+        { icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Ссылка на доклад", time: "19:18" },
+        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Конспект главы 3", time: "16:02" },
       ],
     },
   ];
+
+  const autoProgressIndex = autoProgress === null
+    ? 0
+    : Math.min(PROGRESS_WIDTHS.length - 1, Math.max(0, Math.round(autoProgress / 5)));
+  const autoProgressWidth = PROGRESS_WIDTHS[autoProgressIndex];
 
   return (
     <AppShell title="WorkNotes" right={<SettingsMenu />}>
@@ -182,7 +210,7 @@ export default function Home(props: { token: string }) {
           <Input
             id="global-search-input"
             name="global-search"
-            placeholder="Р‘С‹СЃС‚СЂРѕ РЅР°Р№С‚РёвЂ¦"
+            placeholder="Быстро найти…"
             value={globalQ}
             onChange={(e) => setGlobalQ(e.target.value)}
             aria-label="Global search"
@@ -192,7 +220,7 @@ export default function Home(props: { token: string }) {
             className="md:w-[320px]"
           />
           <button className="btnSecondary w-full md:w-auto" onClick={goSearch} disabled={!globalQ.trim()}>
-            РќР°Р№С‚Рё
+            Найти
           </button>
         </div>
 
@@ -202,28 +230,28 @@ export default function Home(props: { token: string }) {
             data-testid="home-create-note"
             onClick={goCreateNote}
           >
-            РќРѕРІР°СЏ Р·Р°РјРµС‚РєР°
+            Новая заметка
           </button>
           <button
             className="btnSecondary w-full h-11"
             data-testid="home-my-notes"
             onClick={goMyNotes}
           >
-            РњРѕРё Р·Р°РјРµС‚РєРё
+            Мои заметки
           </button>
         </div>
 
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
-          {/* Р’С…РѕРґСЏС‰РёРµ */}
+          {/* Входящие */}
           <div className="card card-pad card-hero" data-testid="tile-inbox">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
-                <div className="t-h2">РРЅР±РѕРєСЃ</div>
+                <div className="t-h2">Инбокс</div>
                 <span className="pillAccent tileCount" data-testid="inbox-count">
                   {inboxCount}
                 </span>
               </div>
-              <div className="t-mute text-sm">Р±РµР· С‚РµРіРѕРІ В· С‚СЂРµР±СѓСЋС‚ СЂР°Р·Р±РѕСЂР°</div>
+              <div className="t-mute text-sm">без тегов · требуют разбора</div>
             </div>
             <div className="divider my-4" />
             <div className="flex flex-col gap-3">
@@ -233,20 +261,20 @@ export default function Home(props: { token: string }) {
                 disabled={inboxCount === 0 || busy}
               >
                 <Hand size={16} strokeWidth={1.5} className="text-current opacity-85" />
-                Р Р°Р·РѕР±СЂР°С‚СЊ РІСЂСѓС‡РЅСѓСЋ
+                Разобрать вручную
               </button>
               <button
                 className="btnPrimary w-full h-11"
                 data-testid="autosort-run"
                 onClick={runAuto}
                 disabled={busy}
-                title="РђРІС‚РѕСЂР°Р·Р±РѕСЂ РѕС‚РјРµС‚РёС‚ С‚РµРіРё Рё СѓР±РµСЂС‘С‚ Р·Р°РјРµС‚РєРё РёР· Р’С…РѕРґСЏС‰РёС…"
+                title="Авторазбор отметит теги и уберёт заметки из Входящих"
               >
                 <Sparkles size={18} strokeWidth={1.5} className="text-current opacity-90" />
-                {busy ? "Р Р°Р·Р±РёСЂР°СЋвЂ¦" : "РђРІС‚РѕСЂР°Р·РѕР±СЂР°С‚СЊ СЃРµР№С‡Р°СЃ"}
+                {busy ? "Разбираю…" : "Авторазобрать сейчас"}
               </button>
               <p className="text-xs text-[var(--muted2)]">
-                Р—Р°РјРµС‚РєРё РїРѕРєРёРґР°СЋС‚ Р’С…РѕРґСЏС‰РёРµ, РµСЃР»Рё РїРѕР»СѓС‡РёР»Рё С…РѕС‚СЏ Р±С‹ РѕРґРёРЅ С‚РµРі{" "}
+                Заметки покидают Входящие, если получили хотя бы один тег{" "}
                 <Tooltip.Provider>
                     <Tooltip.Root>
                       <Tooltip.Trigger asChild>
@@ -259,9 +287,9 @@ export default function Home(props: { token: string }) {
                       align="center"
                       className="z-50 max-w-[260px] rounded-lg border border-[var(--glass-border)] bg-[var(--glass)] px-3 py-2 text-xs text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)]"
                     >
-                      Р’С…РѕРґСЏС‰РёРµ СЃРѕРґРµСЂР¶Р°С‚ С‚РѕР»СЊРєРѕ Р·Р°РјРµС‚РєРё Р±РµР· С‚РµРіРѕРІ.
+                      Входящие содержат только заметки без тегов.
                       <br />
-                      Р•СЃР»Рё С‚РµРіРё РґРѕР±Р°РІР»РµРЅС‹ вЂ” Р·Р°РјРµС‚РєР° РїРµСЂРµРјРµС‰Р°РµС‚СЃСЏ РІ Р‘РёР±Р»РёРѕС‚РµРєСѓ.
+                      Если теги добавлены — заметка перемещается в Библиотеку.
                       <Tooltip.Arrow className="fill-[var(--glass)]" />
                     </Tooltip.Content>
                   </Tooltip.Root>
@@ -269,9 +297,9 @@ export default function Home(props: { token: string }) {
               </p>
               {manualCount > 0 ? (
                 <p className="text-sm text-[var(--warn)]">
-                  {manualCount} {leftoverLabel} РЅРµ СѓРґР°Р»РѕСЃСЊ РѕР±СЂР°Р±РѕС‚Р°С‚СЊ вЂ”{" "}
+                  {manualCount} {leftoverLabel} не удалось обработать —{" "}
                   <a href="#/process" className="underline">
-                    Р СѓС‡РЅРѕР№ СЂР°Р·Р±РѕСЂ
+                    Ручной разбор
                   </a>
                 </p>
               ) : null}
@@ -281,10 +309,10 @@ export default function Home(props: { token: string }) {
           {/* Domain rules */}
           <div className="card card-pad">
             <div className="flex items-center justify-between gap-4">
-              <div className="t-h2">Р”РѕРјРµРЅРЅС‹Рµ РїСЂР°РІРёР»Р°</div>
+              <div className="t-h2">Доменные правила</div>
               <button
                 className="btnGhost h-9 w-10 justify-center px-0"
-                aria-label="РќР°СЃС‚СЂРѕР№РєРё РґРѕРјРµРЅРЅС‹С… РїСЂР°РІРёР»"
+                aria-label="Настройки доменных правил"
                 onClick={() => nav("/settings#domains")}
               >
                 <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
@@ -302,21 +330,21 @@ export default function Home(props: { token: string }) {
                       type="button"
                       className="btnSecondary w-full h-11 justify-between px-3 text-left"
                       onClick={() => nav("/settings#domains")}
-                      aria-label={`РћС‚РєСЂС‹С‚СЊ РїСЂР°РІРёР»Рѕ ${d.domain}`}
+                      aria-label={`Открыть правило ${d.domain}`}
                     >
                       <div className="flex flex-col">
                         <span className="font-semibold">{d.domain}</span>
-                        <span className="t-mute opacity-70">в†’ {d.tag_name}</span>
+                        <span className="t-mute opacity-70">&rarr; {d.tag_name}</span>
                       </div>
                       <span className="pillAccent">({d.count})</span>
                     </button>
                   ))}
                 </div>
 
-                {hiddenCount > 0 ? <div className="mt-3 text-xs text-[var(--muted2)]">+ РµС‰С‘ {hiddenCount}</div> : null}
+                {hiddenCount > 0 ? <div className="mt-3 text-xs text-[var(--muted2)]">+ ещё {hiddenCount}</div> : null}
               </>
             ) : (
-              <div className="mt-4 text-sm text-[var(--muted2)]">РџРѕРєР° РЅРµС‚ РґРѕРјРµРЅРЅС‹С… РїСЂР°РІРёР».</div>
+              <div className="mt-4 text-sm text-[var(--muted2)]">Пока нет доменных правил.</div>
             )}
           </div>
         </div>
@@ -343,19 +371,20 @@ export default function Home(props: { token: string }) {
         </div>
 
         <div className="t-mute">
-          РРЅР±РѕРєСЃ = Р·Р°РјРµС‚РєРё Р±РµР· С‚РµРіРѕРІ. РђРІС‚РѕСЂР°Р·Р±РѕСЂ СЃС‚Р°РІРёС‚ СЃРёСЃС‚РµРјРЅС‹Рµ С‚РµРіРё Рё СѓР±РёСЂР°РµС‚ Р·Р°РјРµС‚РєРё РёР· РёРЅР±РѕРєСЃР°.
+          Инбокс = заметки без тегов. Авторазбор ставит системные теги и убирает заметки из инбокса.
         </div>
 
-        <button className="btnSecondary w-full h-12 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0))] hover:-translate-y-[1px] hover:shadow-[var(--shadow-sm)]" onClick={() => nav("/library")}>
+        <button className="btnSecondary w-full h-12 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0))] hover:-translate-y-[1px] hover:shadow-[var(--shadow-sm)]" onClick={() => nav("/library")}
+        >
           <Archive size={18} strokeWidth={1.5} className="text-current opacity-80" />
-          Р‘РёР±Р»РёРѕС‚РµРєР° (Р’СЃРµ Р·Р°РјРµС‚РєРё)
+          Библиотека (Все заметки)
         </button>
       </div>
 
       {/* Off-screen counters for e2e selectors that still rely on tile-* ids. */}
       <div
         aria-hidden="true"
-        style={{ position: "absolute", left: "-10000px", top: 0, width: 1, height: 1, overflow: "hidden" }}
+        className="absolute left-[-10000px] top-0 w-px h-px overflow-hidden"
       >
         <div data-testid="tile-video">
           <span className="tileCount">{sum?.video ?? 0}</span>
@@ -381,12 +410,11 @@ export default function Home(props: { token: string }) {
           <div className="pointer-events-auto w-[360px] max-w-[92vw] rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <RefreshCcw size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
-              РђРІС‚РѕСЂР°Р·Р±РѕСЂ Р·Р°РїСѓС‰РµРЅвЂ¦
+              Авторазбор запущен…
             </div>
             <div className="mt-3 h-2 w-full rounded-full bg-white/10">
               <div
-                className="h-full rounded-full bg-white/70 transition-all"
-                style={{ width: `${autoProgress}%` }}
+                className={`h-full rounded-full bg-white/70 transition-all ${autoProgressWidth}`}
               />
             </div>
             <div className="mt-2 text-xs text-white/60">{autoProgress}%</div>
@@ -398,5 +426,7 @@ export default function Home(props: { token: string }) {
     </AppShell>
   );
 }
+
+
 
 

@@ -53,26 +53,26 @@ export default function ProScreen(props: { token: string }) {
       backFallback="/"
     >
       <div className="col">
-        <Card style={{ padding: 14 }}>
-          <div style={{ fontWeight: 900, fontSize: 18 }}>Pro</div>
-          <div className="small" style={{ marginTop: 8 }}>
+        <Card className="p-[14px]">
+          <div className="text-[18px] font-black">Pro</div>
+          <div className="small mt-2">
             {reasonText(reason)}
           </div>
 
           {sub ? (
-            <div className="row" style={{ marginTop: 12, alignItems: "center" }}>
-              <div style={{ fontWeight: 800 }}>{isPro ? "Pro активен" : "Бесплатный"}</div>
-              <div className="muted small" style={{ marginLeft: "auto" }}>
+            <div className="row mt-3 items-center">
+              <div className="font-bold">{isPro ? "Pro активен" : "Бесплатный"}</div>
+              <div className="muted small ml-auto">
                 {sub.current_period_end ? `до ${new Date(sub.current_period_end).toLocaleDateString()}` : ""}
               </div>
             </div>
           ) : (
-            <div className="small" style={{ marginTop: 12 }}>
+            <div className="small mt-3">
               Загрузка статуса…
             </div>
           )}
 
-          <div className="row" style={{ marginTop: 12 }}>
+          <div className="row mt-3">
             <Button variant="primary" onClick={openPay} disabled={!links?.telegram_url && !links?.web_url}>
               Получить Pro
             </Button>
@@ -90,20 +90,20 @@ export default function ProScreen(props: { token: string }) {
           </div>
 
           {msg ? (
-            <div className="small" style={{ marginTop: 8 }}>
+            <div className="small mt-2">
               {msg}
             </div>
           ) : null}
           {!links?.telegram_url && !links?.web_url ? (
-            <div className="small" style={{ marginTop: 8 }}>
+            <div className="small mt-2">
               Ссылка оплаты не настроена (нужны TRIBUTE_* переменные на backend).
             </div>
           ) : null}
         </Card>
 
-        <Card style={{ padding: 14 }}>
-          <div style={{ fontWeight: 800 }}>Что даёт Pro</div>
-          <ul className="small" style={{ marginTop: 10, paddingLeft: 18 }}>
+        <Card className="p-[14px]">
+          <div className="font-bold">Что даёт Pro</div>
+          <ul className="small mt-2.5 pl-[18px]">
             <li>
               <b>Массовые действия</b>: выбрать несколько заметок → тег/архив.
             </li>
@@ -115,7 +115,7 @@ export default function ProScreen(props: { token: string }) {
             </li>
             <li>Дальше по плану: поиск по заметкам.</li>
           </ul>
-          <Button variant="secondary" style={{ marginTop: 10 }} onClick={() => nav("/settings")}>
+          <Button variant="secondary" className="mt-2.5" onClick={() => nav("/settings")}>
             Открыть настройки
           </Button>
         </Card>
