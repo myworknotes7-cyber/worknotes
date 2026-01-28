@@ -39,7 +39,7 @@ from worknotes.services.domain_service import (
     normalize_domain,
     SYSTEM_UNSORTED_SLUG,
 )
-from worknotes.services.domain_service import match_rule
+from worknotes.services.domain_service import list_rules as list_domain_rules
 from worknotes.services.file_kind_rule_service import create_rule as create_file_kind_rule
 from worknotes.services.billing_service import (
     get_subscription_out, is_pro,
@@ -91,9 +91,8 @@ from worknotes.services.autosort_service import (
     undo_autosort_run,
     quick_apply_autosort,
 )
+from worknotes.services.rule_matcher import match_note
 
-import re
-URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 
 
 
@@ -745,15 +744,14 @@ async def api_inbox_next(exclude: str | None = None, user_id: int = Depends(curr
         suggested_tag = None
         suggested_domain = None
         # показываем предложение только в инбоксе (нет тегов) и если правило режима suggest совпало
-        url = None
         if note.text:
-            mm = URL_RE.search(note.text)
-            url = mm.group(0) if mm else None
-        if url:
-            rule = await match_rule(user_id, url)
-            if rule and rule.mode == "suggest":
-                suggested_tag = rule.tag_name
-                suggested_domain = rule.domain
+            rules = await list_domain_rules(user_id)
+            matched = match_note(note, rules)
+            if matched:
+                rule = matched.rule
+                if getattr(rule, "mode", None) == "suggest":
+                    suggested_tag = getattr(rule, "tag_name", None)
+                    suggested_domain = getattr(rule, "domain", None)
         return InboxNextResponse(note=note_to_out(note, suggested_tag=suggested_tag, suggested_domain=suggested_domain), remaining_count=remaining)
     return InboxNextResponse(note=None, remaining_count=remaining)
 

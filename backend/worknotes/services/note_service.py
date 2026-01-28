@@ -7,8 +7,9 @@ from worknotes.db.models import Note, Tag, DomainRule
 from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules, BoxesSummary, NotesPage
 from worknotes.services.user_service import get_user_rules
-from worknotes.services.domain_service import match_rule
+from worknotes.services.domain_service import list_rules
 from worknotes.services.domain_service import SYSTEM_UNSORTED_SLUG
+from worknotes.services.rule_matcher import match_note
 from worknotes.services.file_kind_rule_service import file_kind_from_note, find_rule as find_file_kind_rule
 from worknotes.services.observed_patterns_service import record_observed_pattern
 
@@ -139,13 +140,12 @@ async def _apply_file_kind_rule(s, user_id: int, note: Note) -> None:
 
 async def _domain_suggestion(user_id: int, note: Note) -> tuple[str | None, str | None, str | None]:
     """Return (mode, tag_name, matched_domain) if rule matches note's url."""
-    url = _first_url(note.text)
-    if not url:
+    rules = await list_rules(user_id)
+    matched = match_note(note, rules)
+    if not matched:
         return None, None, None
-    rule = await match_rule(user_id, url)
-    if not rule:
-        return None, None, None
-    return rule.mode, rule.tag_name, rule.domain
+    rule = matched.rule
+    return getattr(rule, "mode", None), getattr(rule, "tag_name", None), getattr(rule, "domain", None)
 
 async def _apply_auto_rules_to_note(user_id: int, note: Note) -> str | None:
     rules_dict = await get_user_rules(user_id)
