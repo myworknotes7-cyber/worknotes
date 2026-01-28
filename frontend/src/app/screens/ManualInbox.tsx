@@ -4,7 +4,7 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import { ignoreAutoSort, previewAutoSort, resolveAutoSortApply } from "../api/inbox";
 import { DomainRule, listDomains, listDomainRules } from "../api/domains";
-import { Button, Card, Input } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import ToastUndo from "../components/ToastUndo";
 
@@ -316,7 +316,7 @@ export default function ManualInbox({ token }: { token: string }) {
             onChange={(e) => setSearch(e.target.value)}
           />
           <label className="small flex items-center gap-2">
-            <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
+            <Checkbox checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
             Показывать пропущенные
           </label>
         </div>

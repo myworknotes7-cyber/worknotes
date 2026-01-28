@@ -10,7 +10,7 @@ import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { HttpError } from "../api/http";
 import NotesSearchBar from "../components/NotesSearchBar";
 
-import { Button, Card } from "../../ui/primitives";
+import { Button, Card, Checkbox } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
 const SEARCH_DEBOUNCE_MS = 400;
@@ -479,8 +479,7 @@ export default function Box(props: { token: string }) {
               <Card key={n.id} className="p-[14px]">
                 <div className="row items-center">
                   {selectMode ? (
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={checked}
                       onChange={() =>
                         setSelected((prev) => {

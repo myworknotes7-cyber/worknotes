@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Button } from "../../ui/primitives";
+import { Button, Checkbox } from "../../ui/primitives";
 
 export type ResolveRule = {
   rule_id?: string | number | null;
@@ -158,8 +158,7 @@ export default function ResolveModal(props: Props) {
           </select>
 
           <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
-            <input
-              type="checkbox"
+            <Checkbox
               data-testid="resolve-apply-system-tags"
               checked={props.choice.applySystemTags}
               onChange={(e) => props.onChange({ applySystemTags: e.target.checked })}

@@ -8,7 +8,7 @@ import { deleteNote, restoreNote, archiveNote, unarchiveNote } from "../api/note
 import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
-import { Button, Card } from "../../ui/primitives";
+import { Button, Card, Checkbox } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 
 type NotesPage = { items: Note[]; total: number; offset: number; limit: number };
@@ -248,8 +248,7 @@ export default function TagBox(props: { token: string }) {
             <Card key={n.id} className="p-[14px]">
               <div className="row items-center">
                 {selectMode ? (
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={checked}
                     onChange={() =>
                       setSelected((prev) => {

@@ -35,7 +35,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { Button, Card, Input, Spacer } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input, Spacer } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 
@@ -2196,11 +2196,9 @@ export default function ProcessInbox(props: { token: string }) {
             <div>
               <div className="text-xs uppercase tracking-widest text-white/40">Показ</div>
               <label className="mt-2 flex items-center gap-2 text-sm text-white/80">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={draftShowIgnored}
                   onChange={(e) => setDraftShowIgnored(e.target.checked)}
-                  className="accent-white"
                 />
                 Показывать игнор
               </label>
@@ -2428,8 +2426,7 @@ export default function ProcessInbox(props: { token: string }) {
                         className={`${isQueueMode ? "fileCard" : "fileRow"}${isActive ? " fileActive" : ""}`}
                         data-testid={isQueueMode ? "file-card" : "file-row"}
                       >
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={checked}
                           data-testid={`manual-item-checkbox-${noteId}`}
                           onClick={(event) => event.stopPropagation()}
@@ -2598,12 +2595,11 @@ export default function ProcessInbox(props: { token: string }) {
                 {focusDisplayItems.length ? (
                   focusDisplayItems.map((entry) => (
                     <div key={entry.id} className="row gap-2.5 items-center" data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={!!selected[entry.id]}
                         onClick={(event) => event.stopPropagation()}
                         onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                        aria-label={`Выбрать ${entry.title || "файл"}`}
+                        aria-label={`?????????????? ${entry.title || "????????"}`}
                       />
                       <FileVisual visual={entry.visual} size={28} showThumb={false} />
                       <div className="col gap-0.5 min-w-0">
