@@ -439,16 +439,23 @@ function FileVisual(props: {
   thumbTestId?: string;
 }) {
   const { visual, size, showThumb, iconTestId = "file-icon", thumbTestId = "file-thumb" } = props;
-  const style = { width: size, height: size };
+  const sizeClass =
+    size >= 56
+      ? "h-14 w-14"
+      : size >= 36
+        ? "h-9 w-9"
+        : size >= 32
+          ? "h-8 w-8"
+          : "h-7 w-7";
   if (showThumb && visual.kind === "image" && visual.thumbUrl) {
     return (
-      <div className="fileThumb" data-testid={thumbTestId} style={style}>
+      <div className={`fileThumb ${sizeClass}`} data-testid={thumbTestId}>
         <img src={visual.thumbUrl} alt="" className="h-full w-full object-cover" />
       </div>
     );
   }
   return (
-    <div className="fileIcon" data-testid={iconTestId} style={style}>
+    <div className={`fileIcon ${sizeClass}`} data-testid={iconTestId}>
       {visual.icon}
     </div>
   );
