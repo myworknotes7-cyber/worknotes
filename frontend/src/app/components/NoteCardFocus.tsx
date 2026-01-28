@@ -5,28 +5,27 @@ export default function NoteCardFocus(props: { note: Note }) {
   const n = props.note;
 
   return (
-    <Card style={{ padding: 14 }}>
+    <Card className="p-[14px]">
       <div className="small">
         {n.type.toUpperCase()} · {new Date(n.created_at).toLocaleString()}
       </div>
 
-      <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>
+      <div className="mt-2.5 text-[15px] font-semibold leading-[1.35]">
         {n.text_preview || "(без текста)"}
       </div>
 
       {n.url ? (
         <a
-          className="small"
+          className="small block mt-2.5 underline"
           href={n.url}
           target="_blank"
           rel="noreferrer"
-          style={{ display: "block", marginTop: 10, textDecoration: "underline" }}
         >
           {n.url}
         </a>
       ) : null}
 
-      <div className="small" style={{ marginTop: 12 }}>
+      <div className="small mt-3">
         Теги: {n.tags.length ? n.tags.join(" ") : "—"} · {n.is_pinned ? "Закреплено" : "Не закреплено"} · {n.status}
       </div>
     </Card>

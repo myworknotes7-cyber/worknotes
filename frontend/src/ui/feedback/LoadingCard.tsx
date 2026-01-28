@@ -3,7 +3,7 @@ import { Card } from "../primitives";
 
 export default function LoadingCard(props: { message?: string }) {
   return (
-    <Card style={{ padding: 12 }}>
+    <Card className="p-3">
       <div className="small muted">{props.message ?? "Загрузка..."}</div>
     </Card>
   );

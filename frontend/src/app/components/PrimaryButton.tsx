@@ -6,7 +6,7 @@ export default function PrimaryButton(props: {
   disabled?: boolean;
 }) {
   return (
-    <Button variant="primary" onClick={props.onClick} disabled={props.disabled} style={{ width: "100%" }}>
+    <Button className="w-full" variant="primary" onClick={props.onClick} disabled={props.disabled}>
       {props.children}
     </Button>
   );

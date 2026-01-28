@@ -30,18 +30,18 @@ export default function ConfirmSheet(props: {
         className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ fontWeight: 800, marginBottom: 8 }}>{props.title}</div>
+        <div className="font-bold mb-2">{props.title}</div>
         {props.description ? (
-          <div className="small" style={{ marginBottom: 12 }}>
+          <div className="small mb-3">
             {props.description}
           </div>
         ) : null}
 
-        <div className="row" style={{ marginTop: 12 }}>
-          <Button style={{ flex: 1 }} onClick={props.onCancel} data-testid={cancelTestId}>
+        <div className="row mt-3">
+          <Button className="flex-1" onClick={props.onCancel} data-testid={cancelTestId}>
             Отмена
           </Button>
-          <Button variant={confirmVariant} style={{ flex: 1 }} onClick={props.onConfirm} data-testid={confirmTestId}>
+          <Button className="flex-1" variant={confirmVariant} onClick={props.onConfirm} data-testid={confirmTestId}>
             {props.confirmText}
           </Button>
         </div>

@@ -91,12 +91,12 @@ export default function ResolveModal(props: Props) {
         className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ fontWeight: 800, marginBottom: 10 }} data-testid="resolve-target-title">
+        <div className="font-bold mb-2.5" data-testid="resolve-target-title">
           {isBulk ? `Разрулить выбранные (${targetCount})` : `Разрулить${props.noteId ? ` #${props.noteId}` : ""}`}
         </div>
 
         {isBulk ? (
-          <div className="small" style={{ marginBottom: 10 }} data-testid="resolve-bulk-ids">
+          <div className="small mb-2.5" data-testid="resolve-bulk-ids">
             {bulkList}
           </div>
         ) : (
@@ -203,10 +203,10 @@ export default function ResolveModal(props: Props) {
         ) : null}
 
         <div className="mt-3.5 flex gap-2.5">
-          <Button style={{ flex: 1 }} data-testid="resolve-cancel-button" onClick={props.onClose} disabled={props.busy}>
+          <Button className="flex-1" data-testid="resolve-cancel-button" onClick={props.onClose} disabled={props.busy}>
             Отмена
           </Button>
-          <Button variant="primary" style={{ flex: 1 }} data-testid="resolve-apply-button" onClick={props.onApply} disabled={applyDisabled}>
+          <Button className="flex-1" variant="primary" data-testid="resolve-apply-button" onClick={props.onApply} disabled={applyDisabled}>
             {props.busy ? "Применяю..." : "Применить выбор"}
           </Button>
         </div>
@@ -214,3 +214,4 @@ export default function ResolveModal(props: Props) {
     </div>
   );
 }
+

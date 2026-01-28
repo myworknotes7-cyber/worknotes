@@ -70,27 +70,28 @@ export default function NotesFiltersBar(props: {
   }
 
   const compact = !!props.compact;
+  const cardClass = compact ? "p-[10px]" : "p-[12px]";
+  const colGap = compact ? "gap-2" : "gap-2.5";
 
   return (
-    <Card style={{ padding: compact ? 10 : 12 }}>
-      <div className="col" style={{ gap: compact ? 8 : 10 }}>
+    <Card className={cardClass}>
+      <div className={`col ${colGap}`.trim()}>
         {/* Row 1: Search + status + pinned */}
-        <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="row gap-2.5 flex-wrap items-center">
           <Input
             value={props.value.q}
             onChange={(e) => setValue({ q: e.target.value })}
             placeholder="Поиск (q)…"
             disabled={disabled}
-            style={{ flex: "1 1 260px", minWidth: 220 }}
+            className="flex-1 min-w-[220px] basis-[260px]"
           />
 
           {props.onStatusChange ? (
             <select
-              className="input"
+              className="input flex-none basis-[160px]"
               value={props.status ?? "inbox"}
               onChange={(e) => props.onStatusChange?.(e.target.value as any)}
               disabled={disabled}
-              style={{ flex: "0 0 160px" }}
             >
               {statusOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -101,11 +102,10 @@ export default function NotesFiltersBar(props: {
           ) : null}
 
           <select
-            className="input"
+            className="input flex-none basis-[160px]"
             value={props.value.pinned}
             onChange={(e) => setValue({ pinned: e.target.value as any })}
             disabled={disabled}
-            style={{ flex: "0 0 160px" }}
           >
             <option value="">Закреплено: любое</option>
             <option value="true">Закреплено: да</option>
@@ -114,7 +114,7 @@ export default function NotesFiltersBar(props: {
         </div>
 
         {/* Row 2: tags/domains */}
-        <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="row gap-2.5 flex-wrap">
           <Input
             value={props.value.tags_csv}
             onChange={(e) => {
@@ -128,7 +128,7 @@ export default function NotesFiltersBar(props: {
             }}
             placeholder="Теги (через запятую)…"
             disabled={disabled}
-            style={{ flex: "1 1 260px", minWidth: 220 }}
+            className="flex-1 min-w-[220px] basis-[260px]"
           />
 
           <Input
@@ -144,35 +144,35 @@ export default function NotesFiltersBar(props: {
             }}
             placeholder="Домены (через запятую)…"
             disabled={disabled}
-            style={{ flex: "1 1 260px", minWidth: 220 }}
+            className="flex-1 min-w-[220px] basis-[260px]"
           />
         </div>
 
         {/* Row 3: date range + actions */}
-        <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div className="row gap-2.5 flex-wrap items-center">
+          <label className="flex items-center gap-2">
             <span className="small muted">С</span>
             <Input
               type="date"
               value={props.value.created_from}
               onChange={(e) => setValue({ created_from: e.target.value })}
               disabled={disabled}
-              style={{ width: 160 }}
+              className="w-40"
             />
           </label>
 
-          <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <label className="flex items-center gap-2">
             <span className="small muted">По</span>
             <Input
               type="date"
               value={props.value.created_to}
               onChange={(e) => setValue({ created_to: e.target.value })}
               disabled={disabled}
-              style={{ width: 160 }}
+              className="w-40"
             />
           </label>
 
-          <div style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
+          <div className="ml-auto flex gap-2.5">
             <Button variant="secondary" onClick={props.onReset} disabled={disabled} type="button">
               Сбросить
             </Button>

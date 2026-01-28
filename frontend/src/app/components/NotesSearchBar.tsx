@@ -19,8 +19,8 @@ export default function NotesSearchBar(props: {
   const clearTestId = props.clearTestId ?? "notes-search-clear";
 
   return (
-    <div className="col" style={{ gap: 10 }}>
-      <div className="row" style={{ gap: 10, alignItems: "center" }}>
+    <div className="col gap-2.5">
+      <div className="row gap-2.5 items-center">
         <Input
           id={inputId}
           name={inputName}
@@ -30,7 +30,7 @@ export default function NotesSearchBar(props: {
           aria-label={props.placeholder ?? "Поиск"}
           placeholder={props.placeholder ?? "Поиск..."}
           disabled={disabled}
-          style={{ flex: 1, height: 42 }}
+          className="flex-1 h-[42px]"
         />
 
         {v ? (
@@ -41,8 +41,7 @@ export default function NotesSearchBar(props: {
             disabled={disabled}
             data-testid={clearTestId}
             title="Очистить"
-            className="h-11 w-11 justify-center px-0"
-            style={{ border: "none", boxShadow: "none" }}
+            className="h-11 w-11 justify-center px-0 border-0 shadow-none"
           >
             ×
           </Button>

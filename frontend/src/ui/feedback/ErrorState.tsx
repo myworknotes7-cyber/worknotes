@@ -10,17 +10,12 @@ export default function ErrorState(props: {
   actionTestId?: string;
 }) {
   return (
-    <Card
-      style={{ padding: 12, border: "1px solid rgba(255,0,0,0.35)" }}
-      data-testid="error-state"
-    >
-      {props.title ? <div style={{ fontWeight: 800 }}>{props.title}</div> : null}
-      <div className="small" style={{ marginTop: props.title ? 6 : 0 }}>
-        {props.message}
-      </div>
+    <Card className="p-3 border border-red-500/35" data-testid="error-state">
+      {props.title ? <div className="font-semibold">{props.title}</div> : null}
+      <div className={`small ${props.title ? "mt-1.5" : ""}`.trim()}>{props.message}</div>
       {props.actionLabel && props.onAction ? (
         <Button
-          style={{ marginTop: 10 }}
+          className="mt-2.5"
           onClick={props.onAction}
           disabled={props.disabled}
           data-testid={props.actionTestId || "error-retry"}
