@@ -1,9 +1,9 @@
 import re
 from datetime import date, datetime, time, timedelta
-from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column
+from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column, case
 from sqlalchemy.orm import selectinload
 
-from worknotes.db.models import Note, Tag, DomainRule
+from worknotes.db.models import Note, Tag, DomainRule, note_tags
 from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules, BoxesSummary, NotesPage
 from worknotes.services.user_service import get_user_rules
@@ -473,26 +473,45 @@ def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: 
 
 async def boxes_summary(user_id: int) -> BoxesSummary:
     async with SessionLocal() as s:
-        # base queries
-        inbox_q = select(func.count()).select_from(Note).where(Note.user_id==user_id, Note.status=="active", ~Note.tags.any())
-        archived_q = select(func.count()).select_from(Note).where(Note.user_id==user_id, Note.status=="archived")
-        deleted_q = select(func.count()).select_from(Note).where(Note.user_id==user_id, Note.status=="deleted")
-
-        def sys_count(tag_name: str) -> "select":
-            return select(func.count()).select_from(Note).where(
-                Note.user_id==user_id,
-                Note.status=="active",
-                Note.tags.any(Tag.name == tag_name),
+        inbox_expr = func.sum(
+            case(
+                (Note.status == "active", case((~Note.tags.any(), 1), else_=0)),
+                else_=0,
             )
+        )
+        archived_expr = func.sum(case((Note.status == "archived", 1), else_=0))
+        deleted_expr = func.sum(case((Note.status == "deleted", 1), else_=0))
 
-        inbox = int((await s.execute(inbox_q)).scalar_one())
-        archived = int((await s.execute(archived_q)).scalar_one())
-        deleted = int((await s.execute(deleted_q)).scalar_one())
-        video = int((await s.execute(sys_count("#video"))).scalar_one())
-        audio = int((await s.execute(sys_count("#audio"))).scalar_one())
-        photo = int((await s.execute(sys_count("#photo"))).scalar_one())
-        doc = int((await s.execute(sys_count("#doc"))).scalar_one())
-        linkfile = int((await s.execute(sys_count("#linkfile"))).scalar_one())
+        base_counts = await s.execute(
+            select(
+                inbox_expr.label("inbox"),
+                archived_expr.label("archived"),
+                deleted_expr.label("deleted"),
+            ).where(Note.user_id == user_id)
+        )
+        row = base_counts.first()
+        inbox = int(row.inbox or 0)
+        archived = int(row.archived or 0)
+        deleted = int(row.deleted or 0)
+
+        sys_tags = ["#video", "#audio", "#photo", "#doc", "#linkfile"]
+        tag_rows = await s.execute(
+            select(Tag.name, func.count(func.distinct(Note.id)))
+            .select_from(Note)
+            .join(note_tags, note_tags.c.note_id == Note.id)
+            .join(Tag, Tag.id == note_tags.c.tag_id)
+            .where(Note.user_id == user_id, Note.status == "active", Tag.name.in_(sys_tags))
+            .group_by(Tag.name)
+        )
+        tag_counts = {name: 0 for name in sys_tags}
+        for name, cnt in tag_rows.all():
+            tag_counts[str(name)] = int(cnt or 0)
+
+        video = tag_counts["#video"]
+        audio = tag_counts["#audio"]
+        photo = tag_counts["#photo"]
+        doc = tag_counts["#doc"]
+        linkfile = tag_counts["#linkfile"]
 
         return BoxesSummary(
             inbox=inbox, video=video, audio=audio, photo=photo, doc=doc, linkfile=linkfile, archived=archived, deleted=deleted
