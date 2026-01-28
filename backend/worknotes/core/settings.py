@@ -25,5 +25,13 @@ class Settings(BaseSettings):
     cors_allow_origins: str = ""
     pro_bypass: bool = True  # if true, treat all users as Pro (useful for MVP demos)
 
+    # Docs viewer / file source
+    file_source: str = "mock"  # mock|telegram
+    tg_mock_dir: str = "data/tg_mock"
+    pdf_cache_dir: str = "data/pdf_cache"
+    pdf_cache_ttl_seconds: int = 3600
+    pdf_cache_max_total_bytes: int = 100_000_000
+    text_max_edit_bytes: int = 2_000_000
+
 
 settings = Settings()

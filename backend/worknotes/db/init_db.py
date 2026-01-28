@@ -39,5 +39,9 @@ async def init_db() -> None:
                     OR text LIKE '%.docx' OR text LIKE '%.xls' OR text LIKE '%.xlsx' OR text LIKE '%.zip'
                   )
             """))
+            doc_cols = await conn.execute(text("PRAGMA table_info(docs)"))
+            doc_names = {row[1] for row in doc_cols.fetchall()}
+            if "folder_id" not in doc_names:
+                await conn.execute(text("ALTER TABLE docs ADD COLUMN folder_id INTEGER"))
             # Create FTS table + triggers and rebuild once if created now
             await ensure_notes_fts5_async(conn, rebuild_if_created=True)

@@ -66,6 +66,9 @@ export async function devSeed(
 type SeedE2EResponse = {
   manual_queue: { ids: number[]; primary_domain: string; primary_id: number };
   observed_pdf: { ids: number[] };
+  docs: { pdf_id: number; text_id: number; big_text_id: number };
+  user_folders: { work_id: number; personal_id: number };
+  user_docs: { md_id: number; txt_id: number };
   meta: { seed_version: string; created_at: string };
 };
 

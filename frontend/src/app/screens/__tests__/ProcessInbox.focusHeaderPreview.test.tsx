@@ -84,7 +84,7 @@ test("focus subtitle matches inbox preview", async () => {
   renderProcess();
 
   const user = userEvent.setup();
-  await user.click(await screen.findByTestId("manual-open-focus-10985"));
+  await user.click(await screen.findByTestId("manual-resolve-10985"));
 
   expect(await screen.findByTestId("focus-subtitle")).toHaveTextContent("Hello world");
 });

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, root_validator
 from typing import Literal, Optional
 
 NoteType = Literal["text","link","photo","document","voice","audio","video","other"]
@@ -31,6 +31,98 @@ class FileKindRuleIn(BaseModel):
 class FileKindRuleOut(FileKindRuleIn):
     id: int
     created_at: str
+
+
+class DocMetaOut(BaseModel):
+    id: int
+    title: str
+    kind: Literal["pdf", "text", "other"]
+    mime: str
+    updated_at: str
+    tg_file_id: Optional[str] = None
+    has_local_content: bool = False
+    size_bytes: Optional[int] = None
+    folder_id: Optional[int] = None
+
+
+class DocContentResponse(BaseModel):
+    mode: Literal["editable", "readonly"]
+    content: Optional[str] = None
+    size_bytes: Optional[int] = None
+    version: Optional[int] = None
+
+
+class DocContentUpdateBody(BaseModel):
+    content: str
+    version: Optional[int] = None
+    content_version: Optional[int] = None
+
+    @root_validator(pre=True)
+    def _normalize_version(cls, values):
+        if values.get("version") is None and values.get("content_version") is not None:
+            values["version"] = values.get("content_version")
+        return values
+
+
+class DocContentUpdateResponse(BaseModel):
+    ok: bool = True
+    version: int
+    updated_at: str
+
+
+class UserFolderOut(BaseModel):
+    id: int
+    name: str
+    sort_order: int = 0
+
+
+class UserFoldersResponse(BaseModel):
+    items: list[UserFolderOut]
+
+
+class CreateFolderBody(BaseModel):
+    name: str
+
+
+class RenameFolderBody(BaseModel):
+    name: str
+
+
+class DeleteFolderResponse(BaseModel):
+    ok: bool = True
+    unassigned_docs: int = 0
+
+
+class UserDocListItem(BaseModel):
+    id: int
+    title: str
+    mime: str
+    updated_at: str
+    folder_id: Optional[int] = None
+
+
+class UserDocsResponse(BaseModel):
+    items: list[UserDocListItem]
+    total: int
+
+
+class CreateUserDocBody(BaseModel):
+    title: Optional[str] = None
+    format: Literal["md", "txt"]
+    folder_id: Optional[int] = None
+
+
+class CreateUserDocResponse(BaseModel):
+    id: int
+
+
+class PatchUserDocBody(BaseModel):
+    title: Optional[str] = None
+    folder_id: Optional[int] = None
+
+
+class PatchUserDocResponse(BaseModel):
+    ok: bool = True
 
 class ObservedPatternTarget(BaseModel):
     id: str
@@ -315,6 +407,22 @@ class SeedE2EObservedPdf(BaseModel):
     ids: list[int]
 
 
+class SeedE2EDocs(BaseModel):
+    pdf_id: int
+    text_id: int
+    big_text_id: int
+
+
+class SeedE2EUserFolders(BaseModel):
+    work_id: int
+    personal_id: int
+
+
+class SeedE2EUserDocs(BaseModel):
+    md_id: int
+    txt_id: int
+
+
 class SeedE2EMeta(BaseModel):
     seed_version: str
     created_at: str
@@ -323,4 +431,7 @@ class SeedE2EMeta(BaseModel):
 class SeedE2EResponse(BaseModel):
     manual_queue: SeedE2EManualQueue
     observed_pdf: SeedE2EObservedPdf
+    docs: SeedE2EDocs
+    user_folders: SeedE2EUserFolders
+    user_docs: SeedE2EUserDocs
     meta: SeedE2EMeta

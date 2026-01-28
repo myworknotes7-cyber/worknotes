@@ -1473,6 +1473,7 @@ export default function ProcessInbox(props: { token: string }) {
   const focusDisplayType = focusSingle ? getFocusTypeLabel(focusDisplayNote, focusDisplayItem) : "";
   const focusDisplaySource = focusSingle ? getSourceLabel(focusDisplayItem, focusDisplayNote) : "";
   const focusDisplayPreview = focusSingle ? stripSeedPrefix(focusDisplayNote?.text_preview || "") : "";
+  const focusSubtitle = focusDisplayPreview || "Выберите, что сделать с файлом";
 
   const focusDisplayItems = useMemo(() => {
     if (!focusMulti) return [];
@@ -2437,7 +2438,11 @@ export default function ProcessInbox(props: { token: string }) {
 
                         {isQueueMode ? (
                           <div className="fileActions">
-                            <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openFocus(item)} disabled={!noteId}>
+                            <Button
+                              data-testid={`manual-resolve-${noteId}`}
+                              onClick={() => (item.conflict_reason || item.needs_review ? openResolve(item) : openFocus(item))}
+                              disabled={!noteId}
+                            >
                               Разобрать вручную
                             </Button>
                             <Button
@@ -2574,7 +2579,7 @@ export default function ProcessInbox(props: { token: string }) {
         ) : (
           <>
             <div className="small" data-testid="focus-subtitle">
-              Выберите, что сделать с файлом
+              {focusSubtitle}
             </div>
             <Card className="p-3" style={{ marginTop: 10 }}>
               <div className="row" style={{ gap: 10, alignItems: "center" }}>
@@ -2587,11 +2592,6 @@ export default function ProcessInbox(props: { token: string }) {
                   <div className="small">Источник: {focusDisplaySource || "-"}</div>
                 </div>
               </div>
-              {focusDisplayPreview ? (
-                <div className="small" style={{ marginTop: 10 }}>
-                  {focusDisplayPreview}
-                </div>
-              ) : null}
             </Card>
           </>
         )}

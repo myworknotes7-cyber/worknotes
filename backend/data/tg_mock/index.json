@@ -1,0 +1,22 @@
+{
+  "tg_pdf_1": {
+    "path": "files/sample.pdf",
+    "mime": "application/pdf",
+    "file_name": "sample.pdf"
+  },
+  "tg_pdf_2": {
+    "path": "files/sample2.pdf",
+    "mime": "application/pdf",
+    "file_name": "sample2.pdf"
+  },
+  "tg_txt_1": {
+    "path": "files/small.md",
+    "mime": "text/markdown",
+    "file_name": "small.md"
+  },
+  "tg_txt_big": {
+    "path": "files/big.txt",
+    "mime": "text/plain",
+    "file_name": "big.txt"
+  }
+}
