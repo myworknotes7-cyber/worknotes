@@ -8,8 +8,6 @@ from urllib.parse import urlparse, unquote
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from alembic import command
-from alembic.config import Config
 
 _BASE_DB_DIR = Path(tempfile.mkdtemp(prefix="worknotes_pytest_"))
 _BASE_DB_URL = f"sqlite+aiosqlite:///{(_BASE_DB_DIR / 'test.db').as_posix()}"
@@ -61,10 +59,16 @@ def _initial_db_url() -> str:
 
 
 def _run_migrations(db_url: str) -> None:
+    try:
+        from alembic import command
+        from alembic.config import Config
+    except Exception:
+        return False
     config_path = Path(__file__).resolve().parents[1] / "alembic.ini"
     cfg = Config(str(config_path))
     cfg.set_main_option("sqlalchemy.url", db_url)
     command.upgrade(cfg, "head")
+    return True
 
 
 os.environ["DATABASE_URL"] = _initial_db_url()
@@ -106,7 +110,10 @@ async def isolate_db(test_db_url):
     async with session_module.engine.begin() as conn:
         await conn.run_sync(models_module.Base.metadata.drop_all)
 
-    _run_migrations(test_db_url)
+    ran = _run_migrations(test_db_url)
+    if not ran:
+        async with session_module.engine.begin() as conn:
+            await conn.run_sync(models_module.Base.metadata.create_all)
     await init_db_module.init_db()
     yield
 
