@@ -1591,7 +1591,12 @@ export default function ProcessInbox(props: { token: string }) {
     if (previewItems.length >= PREVIEW_MAX_LIMIT) return;
     setLoadMoreBusy(true);
     try {
-      await loadPreview({ limit: PREVIEW_PAGE_STEP, offset: previewItems.length, append: true });
+      const prevCount = previewItems.length;
+      const merged = await loadPreview({ limit: PREVIEW_PAGE_STEP, offset: prevCount, append: true });
+      if (merged.length <= prevCount) {
+        const nextLimit = Math.min(prevCount + PREVIEW_PAGE_STEP, PREVIEW_MAX_LIMIT);
+        await loadPreview({ limit: nextLimit, offset: 0, append: false });
+      }
     } finally {
       setLoadMoreBusy(false);
     }
