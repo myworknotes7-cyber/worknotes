@@ -263,14 +263,13 @@ export default function Settings(props: { token: string }) {
             />
 
             <div className="row">
-              <select
-                className="input"
-                value={newMode}
-                onChange={(e) => setNewMode(e.target.value as any)}
-                className="flex-1"
-                aria-label="Режим"
-                disabled={busy}
-              >
+              <select
+                className="input flex-1"
+                value={newMode}
+                onChange={(e) => setNewMode(e.target.value as any)}
+                aria-label="Режим"
+                disabled={busy}
+              >
                 <option value="auto">авто</option>
                 <option value="suggest">предлагать</option>
                 <option value="manual">вручную</option>
