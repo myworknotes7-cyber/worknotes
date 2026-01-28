@@ -109,17 +109,7 @@ export default function ObsidianEditor({
     <div data-testid={testId} data-mode={mode}>
       {!readonly ? (
         <div
-          className="row mb-2"
-          style={{
-            gap: 8,
-            flexWrap: "wrap",
-            padding: "8px 10px",
-            borderRadius: "12px",
-            border: "1px solid rgba(255,255,255,0.08)",
-            background:
-              "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)",
-            boxShadow: "0 8px 18px rgba(0,0,0,0.25)",
-          }}
+          className="row mb-2 flex-wrap gap-2 rounded-xl border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.04)_0%,rgba(255,255,255,0.01)_100%)] py-2 px-2.5 shadow-[0_8px_18px_rgba(0,0,0,0.25)]"
           data-testid="editor-toolbar"
         >
           <button
