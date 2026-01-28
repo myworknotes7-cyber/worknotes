@@ -35,7 +35,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { Button, Card, Input } from "../../ui/primitives";
+import { Button, Card, Input, Spacer } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 
@@ -2102,10 +2102,10 @@ export default function ProcessInbox(props: { token: string }) {
       <div className="col" data-testid="manual-queue">
         {observedSuggestion ? (
           <Card className="p-3" data-testid="observed-pattern-banner">
-            <div style={{ fontWeight: 700 }}>
+            <div className="font-semibold">
               Вы {observedSuggestion.count} раз перемещали файлы {observedSuggestion.file_kind} в "{observedSuggestion.target.title}".
             </div>
-            <div className="row" style={{ gap: 10, marginTop: 10 }}>
+            <div className="row gap-2.5 mt-2.5">
               <Button
                 data-testid="observed-pattern-accept"
                 onClick={onAcceptObserved}
@@ -2132,7 +2132,7 @@ export default function ProcessInbox(props: { token: string }) {
             </div>
           </Card>
         ) : null}
-        <div className="row" style={{ gap: 10, alignItems: "center" }}>
+        <div className="row gap-2.5 items-center">
           <Input
             data-testid="manual-search"
             placeholder="Поиск по очереди"
@@ -2148,7 +2148,7 @@ export default function ProcessInbox(props: { token: string }) {
         </div>
 
         <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
-          <div className="col" style={{ gap: 16 }}>
+          <div className="col gap-4">
             <div>
               <div className="text-xs uppercase tracking-widest text-white/40">Показ</div>
               <label className="mt-2 flex items-center gap-2 text-sm text-white/80">
@@ -2181,7 +2181,7 @@ export default function ProcessInbox(props: { token: string }) {
               </div>
             </div>
 
-            <div className="row" style={{ gap: 10, marginTop: 8 }}>
+            <div className="row gap-2.5 mt-2">
               <Button variant="secondary" onClick={resetProcessFilters}>
                 Сбросить всё
               </Button>
@@ -2195,7 +2195,7 @@ export default function ProcessInbox(props: { token: string }) {
         {!selectionBarHidden ? (
           <div className="selectionOverlay" data-testid="selection-toolbar">
             <Card className="p-3 selectionCard">
-              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }} data-testid="selection-actionbar">
+              <div className="row gap-2 items-center flex-wrap" data-testid="selection-actionbar">
                 {hasSelection ? (
                   <>
                     <div data-testid="selection-count" className="flex items-center gap-2">
@@ -2284,11 +2284,11 @@ export default function ProcessInbox(props: { token: string }) {
         ) : null}
 
         {resolveReport ? (
-          <Card className="p-3" style={{ marginTop: 10 }} data-testid="resolve-report">
-            <div style={{ fontWeight: 700 }}>Ошибки разбора</div>
-            <details style={{ marginTop: 8 }}>
+          <Card className="p-3 mt-2.5" data-testid="resolve-report">
+            <div className="font-semibold">Ошибки разбора</div>
+            <details className="mt-2">
               <summary className="small">Показать ошибки</summary>
-              <div className="col" style={{ gap: 4, marginTop: 6 }}>
+              <div className="col gap-1 mt-1.5">
                 {resolveReport.failed.map((entry) => (
                   <div key={entry.id} className="small">
                     #{entry.id}: {entry.error}
@@ -2296,7 +2296,7 @@ export default function ProcessInbox(props: { token: string }) {
                 ))}
               </div>
             </details>
-            <div className="row" style={{ marginTop: 10 }}>
+            <div className="row mt-2.5">
               <Button variant="secondary" onClick={() => setResolveReport(null)}>
                 Закрыть
               </Button>
@@ -2305,11 +2305,11 @@ export default function ProcessInbox(props: { token: string }) {
         ) : null}
 
         {bulkReport ? (
-          <Card className="p-3" style={{ marginTop: 10 }} data-testid="bulk-report">
-            <div style={{ fontWeight: 700 }}>{bulkReport.title}</div>
-            <details style={{ marginTop: 8 }}>
+          <Card className="p-3 mt-2.5" data-testid="bulk-report">
+            <div className="font-semibold">{bulkReport.title}</div>
+            <details className="mt-2">
               <summary className="small">Показать ошибки</summary>
-              <div className="col" style={{ gap: 4, marginTop: 6 }}>
+              <div className="col gap-1 mt-1.5">
                 {bulkReport.failed.map((entry) => (
                   <div key={entry.id} className="small">
                     #{entry.id}: {entry.error}
@@ -2317,7 +2317,7 @@ export default function ProcessInbox(props: { token: string }) {
                 ))}
               </div>
             </details>
-            <div className="row" style={{ marginTop: 10 }}>
+            <div className="row mt-2.5">
               <Button variant="secondary" onClick={() => setBulkReport(null)}>
                 Закрыть
               </Button>
@@ -2337,18 +2337,17 @@ export default function ProcessInbox(props: { token: string }) {
           />
         ) : null}
 
-        <div className="col" style={{ marginTop: 12 }} ref={listRef}>
+        <div className="col mt-3" ref={listRef}>
           {virtualGroups.map((group, index) => (
             <Card
               key={group.key}
-              className="p-3"
               data-testid={`manual-group-${group.key}`}
-              style={{ marginBottom: index < virtualGroups.length - 1 ? VIRTUAL_GROUP_GAP : 0 }}
+              className={`p-3 ${index < virtualGroups.length - 1 ? "mb-3" : ""}`.trim()}
             >
-              <div style={{ fontWeight: 700 }}>{group.label}</div>
+              <div className="font-semibold">{group.label}</div>
 
-              <div className="col" style={{ marginTop: 10 }}>
-                {group.topSpacer ? <div style={{ height: group.topSpacer }} /> : null}
+              <div className="col mt-2.5">
+                {group.topSpacer ? <Spacer height={group.topSpacer} /> : null}
                 {group.visibleItems.map((item) => {
                   const noteId = item.note_id ?? 0;
                   const note = noteById.get(noteId) ?? null;
@@ -2372,8 +2371,7 @@ export default function ProcessInbox(props: { token: string }) {
                   return (
                     <div
                       key={noteId}
-                      className="manualItem"
-                      style={{ padding: "4px 0" }}
+                      className="manualItem py-1"
                       data-testid={`manual-item-${noteId}`}
                       onClick={() => {
                         setActiveId(noteId);
@@ -2465,20 +2463,20 @@ export default function ProcessInbox(props: { token: string }) {
                     </div>
                   );
                 })}
-                {group.bottomSpacer ? <div style={{ height: group.bottomSpacer }} /> : null}
+                {group.bottomSpacer ? <Spacer height={group.bottomSpacer} /> : null}
               </div>
             </Card>
           ))}
         </div>
 
         {!loading && !error && previewItems.length >= previewLimit && previewLimit < PREVIEW_MAX_LIMIT ? (
-          <div style={{ marginTop: 8 }}>
+          <div className="mt-2">
             <Button
               data-testid="manual-load-more"
               onClick={() => void loadMorePreview()}
               disabled={loadMoreBusy}
               variant="secondary"
-              style={{ width: "100%" }}
+              className="w-full"
             >
               {loadMoreBusy ? "Загрузка..." : "Показать ещё"}
             </Button>
@@ -2537,7 +2535,7 @@ export default function ProcessInbox(props: { token: string }) {
             <div className="small" data-testid="focus-subtitle">
               Выбрано: {focusCount} файлов
             </div>
-            <div className="small muted" style={{ marginTop: 4 }}>
+            <div className="small muted mt-1">
               Действие будет применено ко всем выбранным файлам
             </div>
             <Button
@@ -2546,16 +2544,16 @@ export default function ProcessInbox(props: { token: string }) {
                 clearSelection();
                 closeFocus();
               }}
-              style={{ marginTop: 8, alignSelf: "flex-start" }}
+              className="mt-2 self-start"
               data-testid="focus-clear-selection"
             >
               Снять всё
             </Button>
-            <Card className="p-2" style={{ marginTop: 10 }}>
-              <div className="col overscroll-contain" style={{ gap: 8, maxHeight: 260, overflowY: "auto" }} data-testid="focus-selected-list">
+            <Card className="p-2 mt-2.5">
+              <div className="col overscroll-contain gap-2 max-h-[260px] overflow-y-auto" data-testid="focus-selected-list">
                 {focusDisplayItems.length ? (
                   focusDisplayItems.map((entry) => (
-                    <div key={entry.id} className="row" style={{ gap: 10, alignItems: "center" }} data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
+                    <div key={entry.id} className="row gap-2.5 items-center" data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
                       <input
                         type="checkbox"
                         checked={!!selected[entry.id]}
@@ -2564,8 +2562,8 @@ export default function ProcessInbox(props: { token: string }) {
                         aria-label={`Выбрать ${entry.title || "файл"}`}
                       />
                       <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                      <div className="col" style={{ gap: 2, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600 }}>{entry.title || "Файл"}</div>
+                      <div className="col gap-0.5 min-w-0">
+                        <div className="font-semibold">{entry.title || "Файл"}</div>
                         {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
                       </div>
                     </div>
@@ -2575,10 +2573,10 @@ export default function ProcessInbox(props: { token: string }) {
                 )}
               </div>
             </Card>
-            <div className="small muted" style={{ marginTop: 8 }}>
+            <div className="small muted mt-2">
               Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
             </div>
-            <div className="small muted" style={{ marginTop: 4 }}>
+            <div className="small muted mt-1">
               Источники: {focusAggregate.sources.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
             </div>
           </>
@@ -2587,11 +2585,11 @@ export default function ProcessInbox(props: { token: string }) {
             <div className="small" data-testid="focus-subtitle">
               {focusSubtitle}
             </div>
-            <Card className="p-3" style={{ marginTop: 10 }}>
-              <div className="row" style={{ gap: 10, alignItems: "center" }}>
+            <Card className="p-3 mt-2.5">
+              <div className="row gap-2.5 items-center">
                 {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
-                <div className="col" style={{ gap: 4, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700 }} data-testid="focus-file-name">
+                <div className="col gap-1 min-w-0">
+                  <div className="font-semibold" data-testid="focus-file-name">
                     {focusDisplayTitle || "Файл"}
                   </div>
                   <div className="small">Тип: {focusDisplayType || "-"}</div>
@@ -2602,7 +2600,7 @@ export default function ProcessInbox(props: { token: string }) {
           </>
         )}
 
-        <div className="flex flex-col gap-2" style={{ marginTop: 14 }} data-testid="focus-actions">
+        <div className="flex flex-col gap-2 mt-3.5" data-testid="focus-actions">
           {focusMulti ? (
             <>
               <Button
@@ -2752,9 +2750,9 @@ export default function ProcessInbox(props: { token: string }) {
           aria-modal="true"
         >
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Создать правило</div>
-            <div className="col" style={{ gap: 8 }}>
-              <label className="row" style={{ gap: 8 }}>
+            <div className="font-bold mb-2">Создать правило</div>
+            <div className="col gap-2">
+              <label className="row gap-2">
                 <input
                   type="radio"
                   name="create-rule-mode"
@@ -2763,7 +2761,7 @@ export default function ProcessInbox(props: { token: string }) {
                 />
                 По домену
               </label>
-              <label className="row" style={{ gap: 8 }}>
+              <label className="row gap-2">
                 <input
                   type="radio"
                   name="create-rule-mode"
@@ -2772,7 +2770,7 @@ export default function ProcessInbox(props: { token: string }) {
                 />
                 По типу файла
               </label>
-              <label className="row" style={{ gap: 8 }}>
+              <label className="row gap-2">
                 <input
                   type="radio"
                   name="create-rule-mode"
@@ -2782,9 +2780,8 @@ export default function ProcessInbox(props: { token: string }) {
                 По расширению
               </label>
             </div>
-
             {createRuleMode === "domain" ? (
-              <div className="col" style={{ gap: 10, marginTop: 12 }}>
+              <div className="col gap-2.5 mt-3">
                 <div className="small">Домен</div>
                 <Input
                   placeholder="example.com"
@@ -2799,7 +2796,7 @@ export default function ProcessInbox(props: { token: string }) {
                 />
               </div>
             ) : (
-              <div className="col" style={{ gap: 10, marginTop: 12 }}>
+              <div className="col gap-2.5 mt-3">
                 <div className="small">
                   {createRuleMode === "type" ? "Тип файла" : "Расширение"}
                 </div>
@@ -2832,12 +2829,12 @@ export default function ProcessInbox(props: { token: string }) {
             )}
 
             {createRuleError ? (
-              <div className="small" style={{ marginTop: 10, color: "#b85b00" }}>
+              <div className="small mt-2.5 text-[#b85b00]">
                 {createRuleError}
               </div>
             ) : null}
 
-            <div className="row" style={{ marginTop: 12, gap: 8 }}>
+            <div className="row mt-3 gap-2">
               <Button variant="secondary" onClick={closeCreateRule} disabled={createRuleBusy}>
                 <X size={16} strokeWidth={1.5} className="text-current opacity-90" />
                 Отмена
@@ -2854,18 +2851,18 @@ export default function ProcessInbox(props: { token: string }) {
       {confirmDelete.open ? (
         <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-confirm-delete" onClick={() => setConfirmDelete({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>
+            <div className="font-bold mb-2">
               {confirmDelete.noteIds.length > 1 ? "Удалить выбранные файлы?" : "Удалить файл?"}
             </div>
             {confirmDelete.noteIds.length > 1 ? (
-              <div className="small" style={{ marginBottom: 8 }}>
+              <div className="small mb-2">
                 Действие будет применено ко всем выбранным файлам
               </div>
             ) : null}
-            <div className="row" style={{ marginTop: 12 }}>
+            <div className="row mt-3">
               <Button
                 data-testid="manual-confirm-delete-no"
-                style={{ flex: 1 }}
+                className="flex-1"
                 onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
                 disabled={actionBusy}
               >
@@ -2874,7 +2871,7 @@ export default function ProcessInbox(props: { token: string }) {
               <Button
                 data-testid="manual-confirm-delete-yes"
                 variant="primary"
-                style={{ flex: 1 }}
+                className="flex-1"
                 onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
                 disabled={actionBusy}
               >
@@ -2911,17 +2908,17 @@ export default function ProcessInbox(props: { token: string }) {
       {tagModal.open ? (
         <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-tag-modal" onClick={() => setTagModal({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Добавить тег</div>
+            <div className="font-bold mb-2">Добавить тег</div>
             <Input
               data-testid="manual-tag-input"
               placeholder="#tag"
               value={tagValue}
               onChange={(e) => setTagValue(e.target.value)}
             />
-            <div className="row" style={{ marginTop: 12 }}>
+            <div className="row mt-3">
               <Button
                 data-testid="manual-tag-cancel"
-                style={{ flex: 1 }}
+                className="flex-1"
                 onClick={() => setTagModal({ open: false, noteIds: [] })}
                 disabled={actionBusy}
               >
@@ -2930,9 +2927,9 @@ export default function ProcessInbox(props: { token: string }) {
               <Button
                 data-testid="manual-tag-apply"
                 variant="primary"
-                style={{ flex: 1 }}
+                className="flex-1"
                 onClick={() => void applyBulkTag(tagModal.noteIds)}
-                  disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
+                disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
               >
                 Применить
               </Button>
@@ -2952,6 +2949,8 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
+
 
 
 
