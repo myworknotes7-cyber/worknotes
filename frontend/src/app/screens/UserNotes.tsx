@@ -196,8 +196,10 @@ export default function UserNotes(props: { token: string }) {
         className="col absolute right-0 top-[calc(100%+6px)] z-20 min-w-[200px] rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface)] p-2 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          className="btnGhost h-9 justify-start px-3"
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9 justify-start px-3"
           onClick={(e) => {
             e.stopPropagation();
             setNoteMenuId(null);
@@ -205,9 +207,11 @@ export default function UserNotes(props: { token: string }) {
           }}
         >
           Открыть
-        </button>
-        <button
-          className="btnGhost h-9 justify-start px-3"
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9 justify-start px-3"
           onClick={(e) => {
             e.stopPropagation();
             setMoveNoteId(noteId);
@@ -215,9 +219,11 @@ export default function UserNotes(props: { token: string }) {
           }}
         >
           Переместить
-        </button>
-        <button
-          className="btnGhost h-9 justify-start px-3"
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9 justify-start px-3"
           onClick={(e) => {
             e.stopPropagation();
             setRenameNoteId(noteId);
@@ -227,9 +233,11 @@ export default function UserNotes(props: { token: string }) {
           }}
         >
           Переименовать
-        </button>
-        <button
-          className="btnDanger h-9 justify-start px-3"
+        </Button>
+        <Button
+          variant="danger"
+          size="sm"
+          className="h-9 justify-start px-3"
           onClick={(e) => {
             e.stopPropagation();
             setNoteMenuId(null);
@@ -237,7 +245,7 @@ export default function UserNotes(props: { token: string }) {
           }}
         >
           Удалить
-        </button>
+        </Button>
       </div>
     );
   }
@@ -246,8 +254,10 @@ export default function UserNotes(props: { token: string }) {
     if (folderMenuId !== folderId) return null;
     return (
       <div className="col absolute left-0 top-[calc(100%+6px)] z-20 min-w-[180px] rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface)] p-2 shadow-[0_12px_30px_rgba(0,0,0,0.35)]">
-        <button
-          className="btnGhost h-9 justify-start px-3"
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9 justify-start px-3"
           onClick={() => {
             const nextName = window.prompt("Новое имя папки", folderName);
             if (nextName && nextName.trim()) {
@@ -257,16 +267,18 @@ export default function UserNotes(props: { token: string }) {
           }}
         >
           Переименовать
-        </button>
-        <button
-          className="btnDanger h-9 justify-start px-3"
+        </Button>
+        <Button
+          variant="danger"
+          size="sm"
+          className="h-9 justify-start px-3"
           onClick={() => {
             setFolderMenuId(null);
             handleDeleteFolder(folderId);
           }}
         >
           Удалить
-        </button>
+        </Button>
       </div>
     );
   }
@@ -470,15 +482,17 @@ export default function UserNotes(props: { token: string }) {
       <Modal open={moveNoteId !== null} title="Переместить заметку" onClose={() => setMoveNoteId(null)}>
         <div className="col gap-2.5">
           {folderOptions.map((opt) => (
-            <button
+            <Button
               key={String(opt.id)}
               type="button"
-              className="btnSecondary w-full h-10 justify-start"
+              variant="secondary"
+              size="sm"
+              className="w-full h-10 justify-start"
               data-testid={`move-option-${opt.id}`}
               onClick={() => moveNoteId && handleMoveNote(moveNoteId, opt.id === "none" ? "none" : (opt.id as number))}
             >
               {opt.name}
-            </button>
+            </Button>
           ))}
         </div>
       </Modal>

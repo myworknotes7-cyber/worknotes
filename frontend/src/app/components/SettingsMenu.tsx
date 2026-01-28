@@ -1,6 +1,7 @@
 ﻿import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNavigate } from "react-router-dom";
 import { Archive, Settings, Trash2 } from "lucide-react";
+import { Button } from "../../ui/primitives";
 
 export default function SettingsMenu() {
   const nav = useNavigate();
@@ -8,13 +9,15 @@ export default function SettingsMenu() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           aria-label="Настройки"
-          className="btnGhost h-9 w-10 justify-center px-0"
+          className="h-9 w-10 justify-center px-0"
           data-testid="settings-open"
         >
           <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
-        </button>
+        </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content

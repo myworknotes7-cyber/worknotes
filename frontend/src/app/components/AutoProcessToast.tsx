@@ -1,5 +1,6 @@
 ﻿import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Check, CheckCircle2, X } from "lucide-react";
+import { Button } from "../../ui/primitives";
 
 type Props = {
   processedCount?: number;
@@ -35,9 +36,9 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
             <CheckCircle2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
             Авторазбор завершён
           </div>
-          <button className="btnGhost h-7 w-7 justify-center px-0" onClick={onClose} aria-label="Закрыть">
+          <Button variant="ghost" size="sm" className="h-7 w-7 justify-center px-0" onClick={onClose} aria-label="Закрыть">
             <X size={16} strokeWidth={1.5} />
-          </button>
+          </Button>
         </div>
 
         {hasData ? (
@@ -60,12 +61,12 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
         )}
 
         <div className="flex flex-wrap gap-2">
-          <button className="btnPrimary" type="button" onClick={handleLibrary}>
+          <Button variant="primary" onClick={handleLibrary}>
             Смотреть обработанные
-          </button>
-          <button className="btnSecondary" type="button" onClick={handleManual}>
+          </Button>
+          <Button variant="secondary" onClick={handleManual}>
             Перейти в ручной разбор
-          </button>
+          </Button>
         </div>
       </div>
     </div>
