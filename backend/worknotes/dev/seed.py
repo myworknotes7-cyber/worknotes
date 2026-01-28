@@ -12,6 +12,7 @@ from worknotes.db.session import SessionLocal
 SEED_MARKER = "[seed]"
 NR_SEED_MARKER = "[nr-seed]"
 E2E_MARKER = "[E2E]"
+FILES_SEED_MARKER = "[seed-files]"
 E2E_SEED_VERSION = "e2e-2026-01-22"
 
 E2E_DOMAINS = [
@@ -422,6 +423,120 @@ async def seed_large(user_id: int, reset: bool = False) -> dict:
         return {"created": created, "updated": updated, "totals": totals}
 
 
+async def seed_file_types(user_id: int, reset: bool = False) -> dict:
+    if not settings.dev_mode:
+        raise RuntimeError("seed_user is DEV-only")
+
+    created = {
+        "video": 0,
+        "audio": 0,
+        "photo": 0,
+        "doc": 0,
+        "linkfile": 0,
+        "inbox_manual": 0,
+        "inbox_autosort": 0,
+        "archived": 0,
+        "deleted": 0,
+        "user_tags": 0,
+        "domain_rules": 0,
+    }
+    updated = {"rules": False}
+
+    async with SessionLocal() as s:
+        res = await s.execute(select(User).where(User.id == user_id))
+        user = res.scalar_one()
+
+        if user.rules != RULES_PAYLOAD:
+            user.rules = RULES_PAYLOAD
+            updated["rules"] = True
+            await s.commit()
+
+        if not reset:
+            existing = int(
+                (
+                    await s.execute(
+                        select(func.count())
+                        .select_from(Note)
+                        .where(Note.user_id == user_id, Note.text.ilike(f"%{FILES_SEED_MARKER}%"))
+                    )
+                ).scalar_one()
+            )
+            if existing > 0:
+                totals = await _totals(s, user_id)
+                return {"created": created, "updated": updated, "totals": totals}
+
+        if reset:
+            await s.execute(delete(Note).where(Note.user_id == user_id, Note.text.ilike(f"%{FILES_SEED_MARKER}%")))
+            await s.commit()
+
+        sys_tags, _ = await _ensure_tags(s, user_id, SYSTEM_TAGS)
+        user_tags, created_user_tags = await _ensure_tags(s, user_id, USER_TAGS)
+        created["user_tags"] = created_user_tags
+
+        file_samples = [
+            ("document", "invoice-2025.pdf", "application/pdf", "#work", "https://docs.example.com/invoices/2025"),
+            ("document", "product-spec.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "#work", "https://docs.example.com/specs"),
+            ("document", "budget-2025.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "#work", "https://docs.example.com/budget"),
+            ("document", "slides-q4.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "#plan", "https://slides.example.com/q4"),
+            ("document", "contract-final.pdf", "application/pdf", "#read", "https://legal.example.com/contracts"),
+            ("photo", "mockup-hero.png", "image/png", "#design", "https://cdn.example.com/images/mockup"),
+            ("photo", "diagram-architecture.svg", "image/svg+xml", "#docs", "https://cdn.example.com/diagrams/arch"),
+            ("photo", "photo-asset.jpg", "image/jpeg", "#idea", "https://media.example.com/photos/asset"),
+            ("audio", "interview-clip.mp3", "audio/mpeg", "#work", "https://media.example.com/audio/interview"),
+            ("audio", "voice-note.wav", "audio/wav", "#idea", "https://media.example.com/audio/voice"),
+            ("video", "demo-cut.mp4", "video/mp4", "#mvp", "https://media.example.com/video/demo"),
+            ("document", "email-thread.eml", "message/rfc822", "#read", "https://mail.example.com/thread/123"),
+            ("document", "archive.zip", "application/zip", "#work", "https://files.example.com/archive/seed"),
+            ("document", "data.csv", "text/csv", "#research", "https://data.example.com/datasets/seed"),
+            ("document", "notes.txt", "text/plain", "#todo", "https://files.example.com/notes/seed"),
+            ("document", "README.md", "text/markdown", "#code", "https://github.com/example/repo"),
+            ("document", "report.rtf", "application/rtf", "#docs", "https://docs.example.com/reports/rtf"),
+            ("document", "scan.tiff", "image/tiff", "#work", "https://cdn.example.com/scans/scan"),
+            ("document", "presentation.key", "application/x-iwork-keynote-sffkey", "#plan", "https://docs.example.com/keynote"),
+            ("document", "sketch.sketch", "application/octet-stream", "#design", "https://assets.example.com/sketch"),
+        ]
+
+        inbox_count = 0
+        for idx, (note_type, file_name, mime, tag, url) in enumerate(file_samples, start=1):
+            note = Note(
+                user_id=user_id,
+                type=note_type,
+                text=_seed_text(f"{FILES_SEED_MARKER} {file_name} {url}"),
+                file_id=None,
+                file_name=file_name,
+                mime=mime,
+                status="active",
+            )
+            if tag in user_tags:
+                note.tags = [user_tags[tag]]
+            s.add(note)
+            inbox_count += 1
+
+        extra_urls = [
+            "https://example.com/files/sample.pdf",
+            "https://example.com/files/sample.png",
+            "https://example.com/files/sample.docx",
+            "https://example.com/files/sample.xls",
+            "https://example.com/files/sample.eml",
+            "https://example.com/files/sample.txt",
+        ]
+        for url in extra_urls:
+            await _create_note(s, user_id, "link", f"{FILES_SEED_MARKER} {url}", tags=[sys_tags["#linkfile"]])
+            inbox_count += 1
+
+        created["inbox_manual"] = inbox_count
+        created["doc"] = len([s for s in file_samples if s[0] == "document"])
+        created["photo"] = len([s for s in file_samples if s[0] == "photo"])
+        created["audio"] = len([s for s in file_samples if s[0] == "audio"])
+        created["video"] = len([s for s in file_samples if s[0] == "video"])
+        created["linkfile"] = len(extra_urls)
+
+        await s.commit()
+
+        totals = await _totals(s, user_id)
+        return {"created": created, "updated": updated, "totals": totals}
+
+
 async def seed_user(user_id: int, reset: bool = False, dataset: str | None = None) -> dict:
     if not settings.dev_mode:
         raise RuntimeError("seed_user is DEV-only")
@@ -432,6 +547,8 @@ async def seed_user(user_id: int, reset: bool = False, dataset: str | None = Non
             return await seed_needs_review(user_id, reset=reset)
         if key in {"LARGE", "BIG", "FULL"}:
             return await seed_large(user_id, reset=reset)
+        if key in {"FILES", "FILE_TYPES", "FILETYPES"}:
+            return await seed_file_types(user_id, reset=reset)
 
     created = {
         "video": 0,
