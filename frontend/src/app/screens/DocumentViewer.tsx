@@ -70,7 +70,7 @@ export default function DocumentViewer(props: { token: string }) {
 
   useEffect(() => {
     if (!docId) {
-      setDocError("Неверный идентификатор документа");
+      setDocError("РќРµРІРµСЂРЅС‹Р№ РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂ РґРѕРєСѓРјРµРЅС‚Р°");
       setDocLoading(false);
       return;
     }
@@ -83,7 +83,7 @@ export default function DocumentViewer(props: { token: string }) {
         const meta = await getDocMeta(docId);
         setDoc(meta);
       } catch (err: any) {
-        setDocError(err?.message ?? "Не удалось загрузить документ");
+        setDocError(err?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РґРѕРєСѓРјРµРЅС‚");
       } finally {
         setDocLoading(false);
       }
@@ -107,7 +107,7 @@ export default function DocumentViewer(props: { token: string }) {
         setLastSaved(content.content ?? "");
         setSaveStatus(content.mode === "editable" ? "saved" : "idle");
       } catch (err: any) {
-        setDocError(err?.message ?? "Не удалось загрузить содержимое");
+        setDocError(err?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ СЃРѕРґРµСЂР¶РёРјРѕРµ");
       }
     })();
   }, [doc]);
@@ -150,13 +150,13 @@ export default function DocumentViewer(props: { token: string }) {
 
   return (
     <AppShell
-      title={doc?.title || "Документ"}
+      title={doc?.title || "Р”РѕРєСѓРјРµРЅС‚"}
       back
       backFallback="/"
     >
       {docLoading ? (
         <Card className="p-4">
-          <div className="small muted">Загрузка документа...</div>
+          <div className="small muted">Р—Р°РіСЂСѓР·РєР° РґРѕРєСѓРјРµРЅС‚Р°...</div>
         </Card>
       ) : docError ? (
         <Card className="p-4">
@@ -169,14 +169,14 @@ export default function DocumentViewer(props: { token: string }) {
           <Card className="p-3">
             <div className="row items-center justify-between">
               <div className="small muted">
-                {pdfPages ? `Страница ${pdfPage} из ${pdfPages}` : "Загрузка PDF..."}
+                {pdfPages ? `РЎС‚СЂР°РЅРёС†Р° ${pdfPage} РёР· ${pdfPages}` : "Р—Р°РіСЂСѓР·РєР° PDF..."}
               </div>
               <div className="row gap-2">
                 <Button size="sm" variant="secondary" onClick={() => setPdfPage((p) => Math.max(1, p - 1))} disabled={!canPrev}>
-                  <
+                  &lt;
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setPdfPage((p) => p + 1)} disabled={!canNext}>
-                  >
+                  &gt;
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setPdfScale((s) => Math.max(0.7, s - 0.1))}>
                   ?
@@ -197,17 +197,17 @@ export default function DocumentViewer(props: { token: string }) {
               <Document
                 file={pdfUrl}
                 options={pdfOptions}
-                loading={<div className="small muted">Загрузка...</div>}
+                loading={<div className="small muted">Р—Р°РіСЂСѓР·РєР°...</div>}
                 error={"Failed to load PDF file."}
                 onLoadSuccess={(info) => {
                   setPdfPages(info.numPages || 0);
                   setPdfPage(1);
                 }}
                 onLoadError={(err) => {
-                  setPdfError(`Не удалось загрузить PDF (${String(err)})`);
+                  setPdfError(`РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ PDF (${String(err)})`);
                 }}
                 onSourceError={(err) => {
-                  setPdfError(`Не удалось загрузить PDF (${String(err)})`);
+                  setPdfError(`РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ PDF (${String(err)})`);
                 }}
               >
                 <Page pageNumber={pdfPage} scale={pdfScale} />
@@ -219,7 +219,7 @@ export default function DocumentViewer(props: { token: string }) {
         <div className="col gap-3">
           {!contentState ? (
             <Card className="p-4">
-              <div className="small muted">Загрузка содержимого...</div>
+              <div className="small muted">Р—Р°РіСЂСѓР·РєР° СЃРѕРґРµСЂР¶РёРјРѕРіРѕ...</div>
             </Card>
           ) : contentState.mode === "readonly" ? (
             <>
@@ -228,22 +228,22 @@ export default function DocumentViewer(props: { token: string }) {
                 data-testid="readonly-banner"
               >
                 <div className="small text-[#f4b740]">
-                  Файл слишком большой для редактирования
+                  Р¤Р°Р№Р» СЃР»РёС€РєРѕРј Р±РѕР»СЊС€РѕР№ РґР»СЏ СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёСЏ
                 </div>
                 {contentState.size_bytes ? (
                   <div className="small muted mt-1.5">
-                    Размер: {Math.round(contentState.size_bytes / 1024)} KB
+                    Р Р°Р·РјРµСЂ: {Math.round(contentState.size_bytes / 1024)} KB
                   </div>
                 ) : null}
               </Card>
               <Card className="p-3">
-                <div className="small muted">Содержимое доступно только для чтения.</div>
+                <div className="small muted">РЎРѕРґРµСЂР¶РёРјРѕРµ РґРѕСЃС‚СѓРїРЅРѕ С‚РѕР»СЊРєРѕ РґР»СЏ С‡С‚РµРЅРёСЏ.</div>
               </Card>
             </>
           ) : (
             <>
               <div className="row items-center justify-between">
-                <div className="small muted">Редактор</div>
+                <div className="small muted">Р РµРґР°РєС‚РѕСЂ</div>
                 <div className="small" data-testid="save-status">
                   {statusLabel}
                 </div>
@@ -260,7 +260,7 @@ export default function DocumentViewer(props: { token: string }) {
         </div>
       ) : (
         <Card className="p-4">
-          <div className="small muted">Формат документа не поддерживается.</div>
+          <div className="small muted">Р¤РѕСЂРјР°С‚ РґРѕРєСѓРјРµРЅС‚Р° РЅРµ РїРѕРґРґРµСЂР¶РёРІР°РµС‚СЃСЏ.</div>
         </Card>
       )}
     </AppShell>
