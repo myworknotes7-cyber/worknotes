@@ -109,8 +109,8 @@ function Run-FrontendTests {
 function Run-E2ETests {
   $backendPath = Join-Path $repo "backend"
   $frontendPath = Join-Path $repo "frontend"
-  $backendPort = 0
-  $frontendPort = 0
+  $backendPort = 8000
+  $frontendPort = 5173
   $backendProc = $null
   $frontendProc = $null
 
@@ -127,13 +127,11 @@ function Run-E2ETests {
     return 0
   }
 
-  $backendPort = Get-FreePort 8001 8099
-  if ($backendPort -le 0) {
-    throw "No free backend port found in 8001-8099."
+  if (Test-PortListening $backendPort) {
+    Write-Host "Backend already listening on $backendPort, reusing." -ForegroundColor Yellow
   }
-  $frontendPort = Get-FreePort 5174 5199
-  if ($frontendPort -le 0) {
-    throw "No free frontend port found in 5174-5199."
+  if (Test-PortListening $frontendPort) {
+    Write-Host "Frontend already listening on $frontendPort, reusing." -ForegroundColor Yellow
   }
   Write-Host "E2E ports: backend=$backendPort frontend=$frontendPort" -ForegroundColor Cyan
 
@@ -143,12 +141,16 @@ function Run-E2ETests {
       throw "Backend venv not found: $backendPath\.venv"
     }
 
-    $backendCmd = ". `"$activate`"; alembic upgrade head; uvicorn worknotes.api_main:app --host 127.0.0.1 --port $backendPort"
-    $backendProc = Start-Process powershell -WorkingDirectory $backendPath -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-Command",$backendCmd -PassThru
+    if (-not (Test-PortListening $backendPort)) {
+      $backendCmd = ". `"$activate`"; alembic upgrade head; uvicorn worknotes.api_main:app --host 127.0.0.1 --port $backendPort"
+      $backendProc = Start-Process powershell -WorkingDirectory $backendPath -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-Command",$backendCmd -PassThru
+    }
 
     $env:VITE_API_TARGET = "http://127.0.0.1:$backendPort"
-    $frontendCmd = "npm run dev -- --host 127.0.0.1 --port $frontendPort"
-    $frontendProc = Start-Process powershell -WorkingDirectory $frontendPath -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-Command",$frontendCmd -PassThru
+    if (-not (Test-PortListening $frontendPort)) {
+      $frontendCmd = "npm run dev -- --host 127.0.0.1 --port $frontendPort"
+      $frontendProc = Start-Process powershell -WorkingDirectory $frontendPath -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-Command",$frontendCmd -PassThru
+    }
 
     $backendReady = $false
     for ($i = 0; $i -lt 20; $i++) {

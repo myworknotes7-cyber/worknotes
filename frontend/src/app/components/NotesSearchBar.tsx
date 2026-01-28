@@ -38,7 +38,7 @@ export default function NotesSearchBar(props: {
             type="button"
             variant="ghost"
             onClick={() => props.onChange("")}
-            disabled={disabled}
+            disabled={false}
             data-testid={clearTestId}
             title="Очистить"
             className="h-11 w-11 justify-center px-0 border-0 shadow-none"
