@@ -70,7 +70,7 @@ export default function NotesFiltersBar(props: {
   }
 
   const compact = !!props.compact;
-  const cardClass = compact ? "p-[10px]" : "p-[12px]";
+  const cardClass = compact ? "p-3" : "p-4";
   const colGap = compact ? "gap-2" : "gap-2.5";
 
   return (
