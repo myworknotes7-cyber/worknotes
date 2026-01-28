@@ -2,7 +2,7 @@ services:
   api:
     build:
       context: ./backend
-    command: ["bash", "-lc", "python -m worknotes.api_main"]
+    command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.api_main"]
     env_file: .env
     environment:
       DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
@@ -16,7 +16,7 @@ services:
   bot:
     build:
       context: ./backend
-    command: ["python", "-m", "worknotes.bot_main"]
+    command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.bot_main"]
     env_file: .env
     environment:
       DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
