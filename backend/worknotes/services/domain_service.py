@@ -75,6 +75,11 @@ async def create_rule(user_id: int, domain: str, mode: str, tag_name: str, inclu
         raise ValueError("tag too long")
 
     async with SessionLocal() as s:
+        existing = await s.execute(
+            select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.domain == d)
+        )
+        if existing.scalar_one_or_none():
+            raise ValueError("RULE_EXISTS")
         r = DomainRule(
             user_id=user_id,
             domain=d,

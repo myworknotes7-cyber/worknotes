@@ -95,6 +95,11 @@ export default function Settings(props: { token: string }) {
         nav(`/pro?reason=${encodeURIComponent(e.detail || e.message)}`);
         return;
       }
+      if (e instanceof HttpError && e.status === 409 && (e.detail === "RULE_EXISTS" || e.detail === "RULE_DUPLICATE")) {
+        setSaved("Такое правило уже существует");
+        setTimeout(() => setSaved(""), 1600);
+        return;
+      }
       throw e;
     } finally {
       setBusy(false);

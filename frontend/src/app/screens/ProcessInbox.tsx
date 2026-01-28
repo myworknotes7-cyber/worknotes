@@ -10,6 +10,7 @@ import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomai
 import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag, removeTag } from "../api/tags";
 import { createFileKindRule } from "../api/fileKindRules";
+import { HttpError } from "../api/http";
 import {
   acceptObservedPattern,
   dismissObservedPattern,
@@ -832,6 +833,11 @@ export default function ProcessInbox(props: { token: string }) {
       closeCreateRule();
       void loadDomains();
     } catch (e: any) {
+      if (e instanceof HttpError && e.status === 409 && (e.detail === "RULE_EXISTS" || e.detail === "RULE_DUPLICATE")) {
+        showToast("Такое правило уже существует.");
+        setCreateRuleError("Такое правило уже существует.");
+        return;
+      }
       setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
     } finally {
       setCreateRuleBusy(false);

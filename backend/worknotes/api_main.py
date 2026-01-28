@@ -586,7 +586,10 @@ async def api_create_domain_rule(body: DomainRuleIn, user_id: int = Depends(curr
             is_pinned=body.is_pinned,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = str(e)
+        if detail == "RULE_EXISTS":
+            raise HTTPException(status_code=409, detail="RULE_EXISTS")
+        raise HTTPException(status_code=400, detail=detail)
     return DomainRuleOut(
         id=r.id,
         domain=r.domain,
@@ -639,7 +642,10 @@ async def api_create_file_kind_rule(body: FileKindRuleIn, user_id: int = Depends
     try:
         rule = await create_file_kind_rule(user_id, body.file_kind, body.action, body.target_id)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = str(e)
+        if detail == "RULE_EXISTS":
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
     return FileKindRuleOut(
         id=rule.id,
         file_kind=rule.file_kind,
