@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
 import SideSheet from "../components/SideSheet";
-import { Checkbox, Input } from "../../ui/primitives";
+import { Checkbox, Input, Radio } from "../../ui/primitives";
 import { Code2, FileText, Headphones, Image as ImageIcon, Link2, Video } from "lucide-react";
 
 type StatusFilter = "all" | "inbox" | "archived" | "deleted";
@@ -295,13 +295,11 @@ export default function Library() {
               <div className="mt-2 flex flex-col gap-2">
                 {STATUS_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
-                    <input
-                      type="radio"
+                    <Radio
                       name="status"
                       value={opt.value}
                       checked={draftStatus === opt.value}
                       onChange={() => setDraftStatus(opt.value)}
-                      className="accent-white"
                     />
                     {opt.label}
                   </label>
