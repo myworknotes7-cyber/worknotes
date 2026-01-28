@@ -1,4 +1,4 @@
-п»їimport { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
@@ -20,28 +20,52 @@ type LibraryItem = {
 };
 
 const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
-  { value: "all", label: "Р’СЃРµ" },
-  { value: "inbox", label: "Р’С…РѕРґСЏС‰РёРµ" },
-  { value: "archived", label: "РђСЂС…РёРІ" },
-  { value: "deleted", label: "РЈРґР°Р»РµРЅРѕ" },
+  { value: "all", label: "Все" },
+  { value: "inbox", label: "Входящие" },
+  { value: "archived", label: "Архив" },
+  { value: "deleted", label: "Удалено" },
 ];
 
 const TYPE_OPTIONS: Array<{ value: ItemType; label: string }> = [
-  { value: "video", label: "Р’РёРґРµРѕ" },
-  { value: "audio", label: "РђСѓРґРёРѕ" },
-  { value: "document", label: "Р”РѕРєСѓРјРµРЅС‚С‹" },
-  { value: "photo", label: "Р¤РѕС‚Рѕ" },
-  { value: "code", label: "РљРѕРґ" },
+  { value: "video", label: "Видео" },
+  { value: "audio", label: "Аудио" },
+  { value: "document", label: "Документы" },
+  { value: "photo", label: "Фото" },
+  { value: "code", label: "Код" },
 ];
 
 const ITEMS: LibraryItem[] = [
-  { id: "1", title: "Р Р°Р±РѕС‡РёРµ Р·Р°РјРµС‚РєРё.pdf", time: "12:40", status: "inbox", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "2", title: "РќРѕРІР°СЏ Р·Р°РїРёСЃСЊ РІСЃС‚СЂРµС‡Рё", time: "09:10", status: "inbox", type: "audio", icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "3", title: "Р¤РѕС‚Рѕ СЃ СЌРєСЂР°РЅР°", time: "08:25", status: "inbox", type: "photo", icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "4", title: "РЎСЃС‹Р»РєР° РЅР° РґРѕРєР»Р°Рґ", time: "19:18", status: "archived", type: "document", icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "5", title: "РљРѕРЅСЃРїРµРєС‚ РіР»Р°РІС‹ 3", time: "16:02", status: "archived", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "6", title: "Р§РµСЂРЅРѕРІРёРє СЃРєСЂРёРїС‚Р°", time: "10:11", status: "deleted", type: "code", icon: <Code2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "7", title: "Р”РµРјРѕ-РІРёРґРµРѕ", time: "14:33", status: "archived", type: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "1", title: "Рабочие заметки.pdf", time: "12:40", status: "inbox", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "2", title: "Новая запись встречи", time: "09:10", status: "inbox", type: "audio", icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "3", title: "Фото с экрана", time: "08:25", status: "inbox", type: "photo", icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "4", title: "Ссылка на доклад", time: "19:18", status: "archived", type: "document", icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "5", title: "Конспект главы 3", time: "16:02", status: "archived", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "6", title: "Черновик скрипта", time: "10:11", status: "deleted", type: "code", icon: <Code2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+  { id: "7", title: "Демо-видео", time: "14:33", status: "archived", type: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+];
+
+const PROGRESS_WIDTHS = [
+  "w-[0%]",
+  "w-[5%]",
+  "w-[10%]",
+  "w-[15%]",
+  "w-[20%]",
+  "w-[25%]",
+  "w-[30%]",
+  "w-[35%]",
+  "w-[40%]",
+  "w-[45%]",
+  "w-[50%]",
+  "w-[55%]",
+  "w-[60%]",
+  "w-[65%]",
+  "w-[70%]",
+  "w-[75%]",
+  "w-[80%]",
+  "w-[85%]",
+  "w-[90%]",
+  "w-[95%]",
+  "w-[100%]",
 ];
 
 export default function Library() {
@@ -174,16 +198,22 @@ export default function Library() {
     ...activeTypeLabels,
   ].filter(Boolean) as string[];
 
+  const progressIndex = Math.min(
+    PROGRESS_WIDTHS.length - 1,
+    Math.max(0, Math.round(progressValue / 5))
+  );
+  const progressWidth = PROGRESS_WIDTHS[progressIndex];
+
   return (
-    <AppShell title="Р‘РёР±Р»РёРѕС‚РµРєР°" back backFallback="/" right={<SettingsMenu />}>
+    <AppShell title="Библиотека" back backFallback="/" right={<SettingsMenu />}>
       <div className="flex flex-col gap-6">
         <Input
           id="library-search"
           name="library-search"
-          placeholder="РџРѕРёСЃРє РїРѕ Р±РёР±Р»РёРѕС‚РµРєРµвЂ¦"
+          placeholder="Поиск по библиотеке…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="РџРѕРёСЃРє РїРѕ Р±РёР±Р»РёРѕС‚РµРєРµ"
+          aria-label="Поиск по библиотеке"
           className="bg-white/5 text-white placeholder:text-white/40 border-white/10 shadow-none focus-visible:ring-white/20"
         />
 
@@ -204,12 +234,12 @@ export default function Library() {
                 }
               }}
             >
-              {pill} Г—
+              {pill} ?
             </button>
           ))}
           {activePills.length ? (
             <button type="button" className="pill" onClick={resetFilters}>
-              РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘
+              Сбросить всё
             </button>
           ) : null}
           <button
@@ -218,21 +248,21 @@ export default function Library() {
             onClick={() => setFiltersOpen(true)}
             aria-expanded={filtersOpen}
           >
-            Р¤РёР»СЊС‚СЂС‹ в–ѕ
+            Фильтры ?
           </button>
         </div>
 
         <div className="wn-surface p-4">
           <div className="flex items-center justify-between">
-            <div className="wn-title">Р РµР·СѓР»СЊС‚Р°С‚С‹</div>
+            <div className="wn-title">Результаты</div>
             <div className="wn-muted text-xs">
-              {filteredItems.length} СЌР»РµРјРµРЅС‚РѕРІ {filtersApplying ? <span className="wn-spinner" aria-hidden="true" /> : null}
+              {filteredItems.length} элементов {filtersApplying ? <span className="wn-spinner" aria-hidden="true" /> : null}
             </div>
           </div>
 
           {filtersApplying ? (
             <div className="wn-progress">
-              <div className="wn-progress-bar" style={{ width: `${progressValue}%` }} />
+              <div className={`wn-progress-bar ${progressWidth}`} />
             </div>
           ) : null}
 
@@ -252,16 +282,16 @@ export default function Library() {
 
             {!filteredItems.length ? (
               <div className="rounded-lg border border-white/10 p-4 text-sm text-white/50">
-                РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ.
+                Ничего не найдено.
               </div>
             ) : null}
           </div>
         </div>
 
-        <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Р¤РёР»СЊС‚СЂС‹">
-          <div className="col" style={{ gap: 16 }}>
+        <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Фильтры">
+          <div className="col gap-4">
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">РЎС‚Р°С‚СѓСЃ</div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Статус</div>
               <div className="mt-2 flex flex-col gap-2">
                 {STATUS_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
@@ -280,7 +310,7 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">РўРёРї</div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Тип</div>
               <div className="mt-2 flex flex-col gap-2">
                 {TYPE_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
@@ -297,16 +327,16 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Р”РѕРјРµРЅС‹</div>
-              <div className="mt-2 text-sm text-white/50">РЎРµРєС†РёСЏ Р±СѓРґРµС‚ РґРѕСЃС‚СѓРїРЅР° РїРѕР·Р¶Рµ.</div>
+              <div className="text-xs uppercase tracking-widest text-white/40">Домены</div>
+              <div className="mt-2 text-sm text-white/50">Секция будет доступна позже.</div>
             </div>
 
-            <div className="row" style={{ gap: 10, marginTop: 8 }}>
+            <div className="row gap-2.5 mt-2">
               <button type="button" className="pill" onClick={resetFilters} disabled={filtersApplying}>
-                РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘
+                Сбросить всё
               </button>
               <button type="button" className="pill" onClick={applyFilters} disabled={filtersApplying}>
-                РџСЂРёРјРµРЅРёС‚СЊ
+                Применить
               </button>
             </div>
           </div>
@@ -315,5 +345,3 @@ export default function Library() {
     </AppShell>
   );
 }
-
-
