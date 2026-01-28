@@ -178,9 +178,12 @@ async def dev_token(tg_user_id: int = Query(default=0)):
     if not settings.dev_mode:
         raise HTTPException(status_code=404, detail="Not found")
     tg_id = int(tg_user_id) if tg_user_id else 999000111
-    u = await get_or_create_user_by_tg(tg_id, "ru")
-    token = issue_jwt(u.id)
-    return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
+    try:
+        u = await get_or_create_user_by_tg(tg_id, "ru")
+        token = issue_jwt(u.id)
+        return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"DEV_TOKEN_FAILED: {e}")
 
 @app.post("/api/dev/seed", response_model=SeedStats)
 async def dev_seed(
