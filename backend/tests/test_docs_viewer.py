@@ -142,3 +142,64 @@ async def test_put_too_large_returns_413(client):
         json={"content": too_big},
     )
     assert r.status_code == 413
+
+
+@pytest.mark.asyncio
+async def test_put_accepts_content_version_alias(client):
+    user_id, _doc_pdf_id, _doc_pdf_2_id, doc_text_id, _doc_big_id = await _seed_docs()
+    headers = _auth_headers(user_id)
+
+    r1 = await client.get(f"/api/docs/{doc_text_id}/content", headers=headers)
+    assert r1.status_code == 200
+    data = r1.json()
+    version = data.get("version")
+    assert version is not None
+
+    r2 = await client.put(
+        f"/api/docs/{doc_text_id}/content",
+        headers=headers,
+        json={"content": "updated via alias", "content_version": version},
+    )
+    assert r2.status_code == 200
+    data2 = r2.json()
+    assert data2["version"] == version + 1
+
+
+@pytest.mark.asyncio
+async def test_put_rejects_version_alias_mismatch(client):
+    user_id, _doc_pdf_id, _doc_pdf_2_id, doc_text_id, _doc_big_id = await _seed_docs()
+    headers = _auth_headers(user_id)
+
+    r1 = await client.get(f"/api/docs/{doc_text_id}/content", headers=headers)
+    assert r1.status_code == 200
+    data = r1.json()
+    version = data.get("version")
+    assert version is not None
+
+    r2 = await client.put(
+        f"/api/docs/{doc_text_id}/content",
+        headers=headers,
+        json={"content": "bad alias mismatch", "version": version, "content_version": version + 1},
+    )
+    assert r2.status_code == 409
+    assert r2.json().get("detail") == "ALIAS_VERSION_CONFLICT"
+
+
+@pytest.mark.asyncio
+async def test_put_rejects_doc_version_mismatch(client):
+    user_id, _doc_pdf_id, _doc_pdf_2_id, doc_text_id, _doc_big_id = await _seed_docs()
+    headers = _auth_headers(user_id)
+
+    r1 = await client.get(f"/api/docs/{doc_text_id}/content", headers=headers)
+    assert r1.status_code == 200
+    data = r1.json()
+    version = data.get("version")
+    assert version is not None
+
+    r2 = await client.put(
+        f"/api/docs/{doc_text_id}/content",
+        headers=headers,
+        json={"content": "bad doc version", "version": version + 1},
+    )
+    assert r2.status_code == 409
+    assert r2.json().get("detail") == "VERSION_MISMATCH"

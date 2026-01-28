@@ -281,6 +281,9 @@ async def api_doc_content_put(
     body: DocContentUpdateBody,
     user_id: int = Depends(current_user_id),
 ):
+    if body.content_version is not None and body.version is not None:
+        if body.content_version != body.version:
+            raise HTTPException(status_code=409, detail="ALIAS_VERSION_CONFLICT")
     try:
         payload = await update_doc_content_service(user_id, doc_id, body.content, body.version)
     except ValueError as e:

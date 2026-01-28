@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, root_validator
 from typing import Literal, Optional
 
 NoteType = Literal["text","link","photo","document","voice","audio","video","other"]
@@ -55,6 +55,13 @@ class DocContentResponse(BaseModel):
 class DocContentUpdateBody(BaseModel):
     content: str
     version: Optional[int] = None
+    content_version: Optional[int] = None
+
+    @root_validator(pre=True)
+    def _normalize_version(cls, values):
+        if values.get("version") is None and values.get("content_version") is not None:
+            values["version"] = values.get("content_version")
+        return values
 
 
 class DocContentUpdateResponse(BaseModel):

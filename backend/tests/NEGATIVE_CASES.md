@@ -26,4 +26,5 @@
 ## Content endpoints (existing)
 - PUT /api/docs/{id}/content: non-user doc (tg_file_id != NULL) -> 404/400 (consistent with policy)
 - PUT /api/docs/{id}/content: version mismatch -> 409
+- PUT /api/docs/{id}/content: both version + content_version and they differ -> 409 ALIAS_VERSION_CONFLICT
 - PUT /api/docs/{id}/content: content too large -> 413
