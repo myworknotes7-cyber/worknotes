@@ -64,7 +64,7 @@ export default function AppShell(props: Props) {
 
   return (
     <div className="app-shell">
-      <div className="mx-auto max-w-[560px] px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <div className="appShellInner">
         <div className="mb-3 grid grid-cols-[auto_1fr_auto] items-center gap-2.5">
           <div className="flex items-center gap-2.5">
             {props.back ? (
