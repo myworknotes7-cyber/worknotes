@@ -89,8 +89,7 @@ test("clear selection action clears manual selection", async () => {
 
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
   await user.click(screen.getByTestId("action-clear-selection"));
-  expect(screen.getByTestId("selection-toolbar")).toBeInTheDocument();
-  expect(screen.getByTestId("selection-hint")).toBeInTheDocument();
+  expect(screen.queryByTestId("selection-toolbar")).toBeNull();
   expect(screen.getByTestId("manual-item-checkbox-11")).not.toBeChecked();
   expect(screen.getByTestId("manual-item-checkbox-12")).not.toBeChecked();
 });

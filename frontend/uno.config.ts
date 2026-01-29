@@ -101,7 +101,7 @@ export default defineConfig({
     "topbarRight": "flex items-center gap-2.5",
     "topbarTitle": "text-center truncate",
     "sheet": "w-full max-w-[560px] rounded-t-[18px] border border-[var(--glass-border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow-md)]",
-    "selectionOverlay": "sticky top-0 z-20 flex w-full items-start justify-center bg-transparent pt-2 h-0 pointer-events-none",
+    "selectionOverlay": "absolute top-0 left-0 right-0 z-20 flex w-full items-start justify-center bg-transparent pt-2 pointer-events-none",
     "selectionCard": "w-full pointer-events-auto",
     "manualItem": "w-full",
     "fileCard": "flex w-full min-h-[112px] gap-3 rounded-[var(--radius-md)] border border-[var(--glass-border)] bg-[var(--surface)] p-3.5 shadow-[var(--shadow-sm)]",

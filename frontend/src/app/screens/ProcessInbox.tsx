@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -532,6 +532,8 @@ export default function ProcessInbox(props: { token: string }) {
   const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
   const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
+  const selectionToolbarRef = useRef<HTMLDivElement | null>(null);
+  const [selectionToolbarHeight, setSelectionToolbarHeight] = useState(0);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
@@ -1164,11 +1166,11 @@ export default function ProcessInbox(props: { token: string }) {
     .filter((n) => Number.isFinite(n));
   const hasSelection = selectedIds.length > 0;
   const focusOpen = focusIds.length > 0;
-  const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
+  const mode: "queue" | "focus" = focusOpen ? "focus" : "queue";
   const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
   const focusEnabled = selectedIds.length >= 1;
   const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
-  const rowHeight = mode === "queue" ? 150 : 56;
+  const rowHeight = mode === "focus" ? 56 : 150;
 
   useEffect(() => {
     if (!Object.keys(selected).length) return;
@@ -1258,6 +1260,24 @@ export default function ProcessInbox(props: { token: string }) {
     syncFocusSelection(selectedIds);
   }, [selectedIds, syncFocusSelection]);
 
+  useLayoutEffect(() => {
+    if (!hasSelection) {
+      if (selectionToolbarHeight !== 0) setSelectionToolbarHeight(0);
+      return;
+    }
+    const el = selectionToolbarRef.current;
+    if (!el) return;
+    const updateHeight = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height);
+      if (next !== selectionToolbarHeight) setSelectionToolbarHeight(next);
+    };
+    updateHeight();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasSelection, selectionToolbarHeight]);
+
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
     if (!focusId) return null;
@@ -1311,7 +1331,7 @@ export default function ProcessInbox(props: { token: string }) {
     if (!listRef.current) return;
     const rect = listRef.current.getBoundingClientRect();
     setListOffsetTop(rect.top + (window.scrollY || 0));
-  }, [grouped.length, previewItems.length, search]);
+  }, [grouped.length, previewItems.length, search, selectionToolbarHeight, hasSelection]);
 
   useEffect(() => {
     if (domainsStatus !== "ready") return;
@@ -2240,164 +2260,158 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </SideSheet>
 
-        {!selectionBarHidden ? (
-          <div className="selectionOverlay" data-testid="selection-toolbar">
-            <Card className="p-3 selectionCard">
-              <div className="row gap-2 items-center flex-wrap" data-testid="selection-actionbar">
-                {hasSelection ? (
-                  <>
-                    <div data-testid="selection-count" className="flex items-center gap-2">
-                      Выбрано:
-                      <span className="pillAccent">{selectedIds.length}</span>
-                    </div>
-                    <Button
-                      data-testid="action-selectall"
-                      variant="ghost"
-                      title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                      onClick={allVisibleSelected ? clearSelection : selectAllVisible}
-                      disabled={actionBusy || !filteredItems.length}
-                      aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                    >
-                      <Check size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="action-clear-selection"
-                      variant="ghost"
-                      title="Снять выделение"
-                      onClick={clearSelection}
-                      disabled={actionBusy}
-                      aria-label="Снять выделение"
-                    >
-                      <X size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-tag"
-                      variant="ghost"
-                      title="Тег"
-                      onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                      disabled={actionBusy}
-                      aria-label="Тег"
-                    >
-                      <Tag size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="action-focus"
-                      variant="primary"
-                      title={focusActionLabel}
-                      onClick={() => openFocusIds(selectedIds, undefined, true)}
-                      disabled={actionBusy || !focusEnabled}
-                      aria-label={focusActionLabel}
-                    >
-                      <Eye size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-archive"
-                      variant="ghost"
-                      title="Архив"
-                      onClick={() => openArchiveConfirm(selectedIds)}
-                      disabled={actionBusy}
-                      aria-label="Архив"
-                    >
-                      <Archive size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-ignore"
-                      variant="ghost"
-                      title="Игнор"
-                      onClick={() => void applyBulkIgnore(selectedIds)}
-                      disabled={actionBusy}
-                      aria-label="Игнор"
-                    >
-                      <Ban size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-delete"
-                      variant="ghost"
-                      title="Удалить"
-                      onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                      disabled={actionBusy}
-                      aria-label="Удалить"
-                    >
-                      <Trash2 size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                  </>
-                ) : (
-                  <div className="small muted" data-testid="selection-hint">
-                    Выберите файлы для действий
+        <div className="relative">
+          {!selectionBarHidden && hasSelection ? (
+            <div ref={selectionToolbarRef} className="selectionOverlay" data-testid="selection-toolbar">
+              <Card className="p-3 selectionCard">
+                <div className="row gap-2 items-center flex-wrap" data-testid="selection-actionbar">
+                  <div data-testid="selection-count" className="flex items-center gap-2">
+                    Выбрано:
+                    <span className="pillAccent">{selectedIds.length}</span>
                   </div>
-                )}
+                  <Button
+                    data-testid="action-selectall"
+                    variant="ghost"
+                    title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                    onClick={allVisibleSelected ? clearSelection : selectAllVisible}
+                    disabled={actionBusy || !filteredItems.length}
+                    aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                  >
+                    <Check size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="action-clear-selection"
+                    variant="ghost"
+                    title="Снять выделение"
+                    onClick={clearSelection}
+                    disabled={actionBusy}
+                    aria-label="Снять выделение"
+                  >
+                    <X size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-tag"
+                    variant="ghost"
+                    title="Тег"
+                    onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                    disabled={actionBusy}
+                    aria-label="Тег"
+                  >
+                    <Tag size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="action-focus"
+                    variant="primary"
+                    title={focusActionLabel}
+                    onClick={() => openFocusIds(selectedIds, undefined, true)}
+                    disabled={actionBusy || !focusEnabled}
+                    aria-label={focusActionLabel}
+                  >
+                    <Eye size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-archive"
+                    variant="ghost"
+                    title="Архив"
+                    onClick={() => openArchiveConfirm(selectedIds)}
+                    disabled={actionBusy}
+                    aria-label="Архив"
+                  >
+                    <Archive size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-ignore"
+                    variant="ghost"
+                    title="Игнор"
+                    onClick={() => void applyBulkIgnore(selectedIds)}
+                    disabled={actionBusy}
+                    aria-label="Игнор"
+                  >
+                    <Ban size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-delete"
+                    variant="ghost"
+                    title="Удалить"
+                    onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+                    disabled={actionBusy}
+                    aria-label="Удалить"
+                  >
+                    <Trash2 size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          ) : null}
+
+          <div style={{ paddingTop: hasSelection ? selectionToolbarHeight : 0 }}>
+          {resolveReport ? (
+            <Card className="p-3 mt-2.5" data-testid="resolve-report">
+              <div className="font-semibold">Ошибки разбора</div>
+              <details className="mt-2">
+                <summary className="small">Показать ошибки</summary>
+                <div className="col gap-1 mt-1.5">
+                  {resolveReport.failed.map((entry) => (
+                    <div key={entry.id} className="small">
+                      #{entry.id}: {entry.error}
+                    </div>
+                  ))}
+                </div>
+              </details>
+              <div className="row mt-2.5">
+                <Button variant="secondary" onClick={() => setResolveReport(null)}>
+                  Закрыть
+                </Button>
               </div>
             </Card>
-          </div>
-        ) : null}
+          ) : null}
 
-        {resolveReport ? (
-          <Card className="p-3 mt-2.5" data-testid="resolve-report">
-            <div className="font-semibold">Ошибки разбора</div>
-            <details className="mt-2">
-              <summary className="small">Показать ошибки</summary>
-              <div className="col gap-1 mt-1.5">
-                {resolveReport.failed.map((entry) => (
-                  <div key={entry.id} className="small">
-                    #{entry.id}: {entry.error}
-                  </div>
-                ))}
+          {bulkReport ? (
+            <Card className="p-3 mt-2.5" data-testid="bulk-report">
+              <div className="font-semibold">{bulkReport.title}</div>
+              <details className="mt-2">
+                <summary className="small">Показать ошибки</summary>
+                <div className="col gap-1 mt-1.5">
+                  {bulkReport.failed.map((entry) => (
+                    <div key={entry.id} className="small">
+                      #{entry.id}: {entry.error}
+                    </div>
+                  ))}
+                </div>
+              </details>
+              <div className="row mt-2.5">
+                <Button variant="secondary" onClick={() => setBulkReport(null)}>
+                  Закрыть
+                </Button>
               </div>
-            </details>
-            <div className="row mt-2.5">
-              <Button variant="secondary" onClick={() => setResolveReport(null)}>
-                Закрыть
-              </Button>
-            </div>
-          </Card>
-        ) : null}
+            </Card>
+          ) : null}
 
-        {bulkReport ? (
-          <Card className="p-3 mt-2.5" data-testid="bulk-report">
-            <div className="font-semibold">{bulkReport.title}</div>
-            <details className="mt-2">
-              <summary className="small">Показать ошибки</summary>
-              <div className="col gap-1 mt-1.5">
-                {bulkReport.failed.map((entry) => (
-                  <div key={entry.id} className="small">
-                    #{entry.id}: {entry.error}
-                  </div>
-                ))}
-              </div>
-            </details>
-            <div className="row mt-2.5">
-              <Button variant="secondary" onClick={() => setBulkReport(null)}>
-                Закрыть
-              </Button>
-            </div>
-          </Card>
-        ) : null}
+          {loading ? <LoadingCard message="Загрузка ручной очереди..." /> : null}
+          {!loading && error ? (
+            <ErrorState title="Не удалось загрузить" message={error} actionLabel="Повторить" onAction={() => void loadPreview()} />
+          ) : null}
 
-        {loading ? <LoadingCard message="Загрузка ручной очереди..." /> : null}
-        {!loading && error ? (
-          <ErrorState title="Не удалось загрузить" message={error} actionLabel="Повторить" onAction={() => void loadPreview()} />
-        ) : null}
+          {!loading && !error && filteredItems.length === 0 ? (
+            <EmptyState
+              title="Ручная очередь пуста"
+              hint={search ? "Ничего не найдено по этому запросу." : "Нет оставшихся элементов."}
+            />
+          ) : null}
 
-        {!loading && !error && filteredItems.length === 0 ? (
-          <EmptyState
-            title="Ручная очередь пуста"
-            hint={search ? "Ничего не найдено по этому запросу." : "Нет оставшихся элементов."}
-          />
-        ) : null}
+          <div className="col mt-3" ref={listRef}>
+            {virtualGroups.map((group, index) => (
+              <Card
+                key={group.key}
+                data-testid={`manual-group-${group.key}`}
+                className={`p-3 ${index < virtualGroups.length - 1 ? "mb-3" : ""}`.trim()}
+              >
+                <div className="font-semibold">{group.label}</div>
 
-        <div className="col mt-3" ref={listRef}>
-          {virtualGroups.map((group, index) => (
-            <Card
-              key={group.key}
-              data-testid={`manual-group-${group.key}`}
-              className={`p-3 ${index < virtualGroups.length - 1 ? "mb-3" : ""}`.trim()}
-            >
-              <div className="font-semibold">{group.label}</div>
-
-              <div className="col mt-2.5">
-                {group.topSpacer ? <Spacer height={group.topSpacer} /> : null}
-                {group.visibleItems.map((item) => {
-                  const noteId = item.note_id ?? 0;
+                <div className="col mt-2.5">
+                  {group.topSpacer ? <Spacer height={group.topSpacer} /> : null}
+                  {group.visibleItems.map((item) => {
+                    const noteId = item.note_id ?? 0;
                   const note = noteById.get(noteId) ?? null;
                   const label = getNoteLabel({ ...item, ...(note ?? {}), id: noteId });
                   const metaSource = getSourceLabel(item, note);
@@ -2407,14 +2421,14 @@ export default function ProcessInbox(props: { token: string }) {
                   const hasSuggestion = Boolean(suggestionTag) && hasHardSignal(item, note);
                   const statusLabel = hasSuggestion ? `→ ${suggestionTag}` : "Без правила";
                   const visual = getNoteVisual(item, note);
-                  const showThumb = mode === "queue" && visual.kind === "image";
+                  const showThumb = mode !== "focus" && visual.kind === "image";
                   const isIgnored = !!item.ignored;
                   const ignoreBusy = ignoreBusyId === noteId;
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
                   const isActive = activeId === noteId;
-                  const isQueueMode = mode === "queue";
-                  const isSelectionMode = mode === "selection";
+                  const isQueueMode = mode !== "focus";
+                  const isSelectionMode = hasSelection;
 
                   return (
                     <div
@@ -2423,7 +2437,7 @@ export default function ProcessInbox(props: { token: string }) {
                       data-testid={`manual-item-${noteId}`}
                       onClick={() => {
                         setActiveId(noteId);
-                        if (mode === "selection" && selectedIds.length > 1 && selectedIds.includes(noteId)) {
+                        if (isSelectionMode && selectedIds.length > 1 && selectedIds.includes(noteId)) {
                           openFocus(item);
                         }
                       }}
@@ -2445,19 +2459,9 @@ export default function ProcessInbox(props: { token: string }) {
                             <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
                               {label}
                             </div>
-                            {(meta || statusLabel) ? (
+                            {meta ? (
                               <div className="fileMeta">
                                 {meta}
-                                {isSelectionMode ? (
-                                  <>
-                                    {meta ? " · " : null}
-                                    {hasSuggestion ? (
-                                      <span data-testid="file-status-suggestion">{statusLabel}</span>
-                                    ) : (
-                                      <span data-testid="file-status-norule">{statusLabel}</span>
-                                    )}
-                                  </>
-                                ) : null}
                               </div>
                             ) : null}
                             {isQueueMode ? (
@@ -2529,6 +2533,9 @@ export default function ProcessInbox(props: { token: string }) {
             </Button>
           </div>
         ) : null}
+        </div>
+      </div>
+
       </div>
 
       <ResolveModal
