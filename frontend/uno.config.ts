@@ -104,6 +104,7 @@ export default defineConfig({
     "sheet": "w-full max-w-[560px] rounded-t-[18px] border border-[var(--glass-border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow-md)]",
     "selectionOverlay": "absolute top-0 left-0 right-0 z-20 flex w-full items-start justify-center bg-transparent pt-2 pointer-events-none",
     "selectionCard": "w-full pointer-events-auto",
+    "selectionSpacer": "pt-[var(--selection-toolbar-height,0px)]",
     "manualItem": "w-full",
     "fileCard": "flex w-full min-h-[112px] gap-3 rounded-[var(--radius-md)] border border-[var(--glass-border)] bg-[var(--surface)] p-3.5 shadow-[var(--shadow-sm)]",
     "fileRow": "list-row w-full min-h-[52px] border border-[var(--glass-border)] bg-[var(--surface2)]",

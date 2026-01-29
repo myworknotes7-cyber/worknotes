@@ -2344,7 +2344,10 @@ export default function ProcessInbox(props: { token: string }) {
             </div>
           ) : null}
 
-          <div style={{ paddingTop: hasSelection ? selectionToolbarHeight : 0 }}>
+          <div
+            className="selectionSpacer"
+            style={hasSelection ? ({ "--selection-toolbar-height": `${selectionToolbarHeight}px` } as Record<string, string>) : undefined}
+          >
           {resolveReport ? (
             <Card className="p-3 mt-2.5" data-testid="resolve-report">
               <div className="font-semibold">Ошибки разбора</div>
