@@ -165,7 +165,7 @@ export default function ResolveModal(props: Props) {
         </div>
 
         {props.error ? (
-          <div className="mt-2.5 text-xs text-[#b00]">
+          <div className="mt-2.5 text-xs text-[var(--danger)]">
             {props.error}
           </div>
         ) : null}
@@ -176,7 +176,7 @@ export default function ResolveModal(props: Props) {
         ) : null}
         {props.domainsStatus === "error" ? (
           <div className="mt-2.5 flex items-center gap-2.5">
-            <div className="text-xs text-[#b00]">
+            <div className="text-xs text-[var(--danger)]">
               {props.domainsError ?? "Не удалось загрузить домены. Повторить?"}
             </div>
             {props.onRetryDomains ? (
@@ -187,12 +187,12 @@ export default function ResolveModal(props: Props) {
           </div>
         ) : null}
         {domainsMessage ? (
-          <div className="mt-2.5 text-xs text-[#b85b00]" data-testid="resolve-domains-empty">
+          <div className="mt-2.5 text-xs text-[var(--warn-strong)]" data-testid="resolve-domains-empty">
             {domainsMessage}
           </div>
         ) : null}
         {disabledMessage ? (
-          <div className="mt-2.5 text-xs text-[#b00]">
+          <div className="mt-2.5 text-xs text-[var(--danger)]">
             {disabledMessage}
           </div>
         ) : null}

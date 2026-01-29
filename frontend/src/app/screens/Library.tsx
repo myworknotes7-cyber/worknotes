@@ -214,7 +214,7 @@ export default function Library() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Поиск по библиотеке"
-          className="bg-white/5 text-white placeholder:text-white/40 border-white/10 shadow-none focus-visible:ring-white/20"
+          className="bg-[var(--control-bg)] text-[var(--text)] placeholder:text-[var(--muted2)] border-[var(--control-border)] shadow-none focus-visible:(shadow-[var(--ring)] border-[var(--control-border-focus)])"
         />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -273,7 +273,7 @@ export default function Library() {
                   <span className="text-sm">{item.icon}</span>
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{item.title}</span>
-                    <span className="text-xs text-white/40">{item.type}</span>
+                    <span className="text-xs text-[var(--muted2)]">{item.type}</span>
                   </div>
                 </div>
                 <span className="wn-muted text-xs">{item.time}</span>
@@ -281,7 +281,7 @@ export default function Library() {
             ))}
 
             {!filteredItems.length ? (
-              <div className="rounded-lg border border-white/10 p-4 text-sm text-white/50">
+              <div className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--muted)]">
                 Ничего не найдено.
               </div>
             ) : null}
@@ -291,10 +291,10 @@ export default function Library() {
         <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Фильтры">
           <div className="col gap-4">
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Статус</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Статус</div>
               <div className="mt-2 flex flex-col gap-2">
                 {STATUS_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
                     <Radio
                       name="status"
                       value={opt.value}
@@ -308,10 +308,10 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Тип</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Тип</div>
               <div className="mt-2 flex flex-col gap-2">
                 {TYPE_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
                     <Checkbox
                       checked={draftTypes[opt.value]}
                       onChange={() => toggleDraftType(opt.value)}
@@ -323,8 +323,8 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Домены</div>
-              <div className="mt-2 text-sm text-white/50">Секция будет доступна позже.</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Домены</div>
+              <div className="mt-2 text-sm text-[var(--muted)]">Секция будет доступна позже.</div>
             </div>
 
             <div className="row gap-2.5 mt-2">

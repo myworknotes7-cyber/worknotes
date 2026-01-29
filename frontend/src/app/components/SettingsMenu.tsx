@@ -25,14 +25,14 @@ export default function SettingsMenu() {
           className="z-50 min-w-[180px] rounded-xl border border-[var(--glass-border)] bg-[var(--glass)] p-2 text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)]"
         >
           <DropdownMenu.Item
-            className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-white/10 focus:bg-white/10"
+            className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-[var(--control-bg-hover)] focus:bg-[var(--control-bg-hover)]"
             onSelect={() => nav("/library?status=archived")}
           >
             <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
             Архив
           </DropdownMenu.Item>
           <DropdownMenu.Item
-            className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-white/10 focus:bg-white/10"
+            className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-[var(--control-bg-hover)] focus:bg-[var(--control-bg-hover)]"
             onSelect={() => nav("/library?status=deleted")}
           >
             <Trash2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
@@ -40,7 +40,7 @@ export default function SettingsMenu() {
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--glass-border)]" />
           <DropdownMenu.Item
-            className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-white/10 focus:bg-white/10"
+            className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-[var(--control-bg-hover)] focus:bg-[var(--control-bg-hover)]"
             onSelect={() => nav("/settings")}
           >
             <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />

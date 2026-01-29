@@ -752,7 +752,7 @@ export default function Home(props: { token: string }) {
 
 
 
-        <Button variant="secondary" className="w-full h-12 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0))] hover:-translate-y-[1px] hover:shadow-[var(--shadow-sm)]" onClick={() => nav("/library")}
+        <Button variant="secondary" className="w-full h-12 bg-[var(--sheen)] hover:-translate-y-[1px] hover:shadow-[var(--shadow-sm)]" onClick={() => nav("/library")}
 
         >
 
@@ -818,7 +818,7 @@ export default function Home(props: { token: string }) {
 
         <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center">
 
-          <div className="pointer-events-auto w-[360px] max-w-[92vw] rounded-lg bg-black/70 p-5 text-white shadow-xl backdrop-blur-lg">
+          <div className="pointer-events-auto w-[360px] max-w-[92vw] rounded-lg bg-[var(--overlay-strong)] p-5 text-[var(--text)] shadow-xl backdrop-blur-lg">
 
             <div className="flex items-center gap-2 text-sm font-semibold">
 
@@ -828,17 +828,17 @@ export default function Home(props: { token: string }) {
 
             </div>
 
-            <div className="mt-3 h-2 w-full rounded-full bg-white/10">
+            <div className="mt-3 h-2 w-full rounded-full bg-[var(--progress-track)]">
 
               <div
 
-                className={`h-full rounded-full bg-white/70 transition-all ${autoProgressWidth}`}
+                className={`h-full rounded-full bg-[var(--progress-fill)] transition-all ${autoProgressWidth}`}
 
               />
 
             </div>
 
-            <div className="mt-2 text-xs text-white/60">{autoProgress}%</div>
+            <div className="mt-2 text-xs text-[var(--muted)]">{autoProgress}%</div>
 
           </div>
 

@@ -366,7 +366,7 @@ export default function ManualInbox({ token }: { token: string }) {
                         {url ? <div className="small muted mt-1 break-all">{url}</div> : null}
 
                         {item.needs_review ? (
-                          <div className="small mt-1.5 text-[#b85b00]">Нужна проверка</div>
+                          <div className="small mt-1.5 text-[var(--warn-strong)]">Нужна проверка</div>
                         ) : null}
                         {isIgnored ? (
                           <div className="small muted mt-1.5">пропущено</div>

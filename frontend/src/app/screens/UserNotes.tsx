@@ -302,7 +302,7 @@ export default function UserNotes(props: { token: string }) {
                 <span
                   role="button"
                   tabIndex={0}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 text-white/40 opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-[var(--muted2)] opacity-0 transition-opacity group-hover:opacity-100"
                   data-testid={`folder-menu-${folder.id}`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -345,7 +345,7 @@ export default function UserNotes(props: { token: string }) {
               docs.map((doc) => (
                 <div
                   key={doc.id}
-                  className="wn-row group px-3 py-2 transition-colors hover:bg-white/5 rounded-xl border border-white/10 bg-white/3 cursor-pointer flex items-center gap-3"
+                  className="wn-row group px-3 py-2 transition-colors hover:bg-[var(--control-bg-hover)] rounded-xl border border-[var(--border)] bg-[var(--control-bg-soft)] cursor-pointer flex items-center gap-3"
                   data-testid={`note-row-${doc.id}`}
                   onClick={() => nav(`/docs/${doc.id}`)}
                 >
@@ -364,7 +364,7 @@ export default function UserNotes(props: { token: string }) {
                   </div>
                   <div className="relative ml-auto">
                     <button
-                      className="h-7 w-7 rounded-md text-white/40 opacity-30 transition-opacity hover:text-white/80 hover:opacity-100 group-hover:opacity-100 bg-transparent border-0"
+                      className="h-7 w-7 rounded-md text-[var(--muted2)] opacity-30 transition-opacity hover:text-[var(--text)] hover:opacity-100 group-hover:opacity-100 bg-transparent border-0"
                       data-testid={`note-menu-${doc.id}`}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -378,8 +378,8 @@ export default function UserNotes(props: { token: string }) {
                 </div>
               ))
             ) : (
-              <div className="rounded-lg border border-white/10 p-4">
-                <div className="text-sm text-white/60">Пока нет заметок.</div>
+              <div className="rounded-lg border border-[var(--border)] p-4">
+                <div className="text-sm text-[var(--muted)]">Пока нет заметок.</div>
                 <div className="mt-3">
                   <Button variant="primary" onClick={() => setCreateNoteOpen(true)}>
                     + Создать первую заметку

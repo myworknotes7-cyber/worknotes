@@ -160,7 +160,7 @@ export default function DocumentViewer(props: { token: string }) {
         </Card>
       ) : docError ? (
         <Card className="p-4">
-          <div className="small text-[#b85b00]">
+          <div className="small text-[var(--warn-strong)]">
             {docError}
           </div>
         </Card>
@@ -190,7 +190,7 @@ export default function DocumentViewer(props: { token: string }) {
 
           <Card className="p-3 overflow-auto">
             {pdfError ? (
-              <div className="small text-[#b85b00]">
+              <div className="small text-[var(--warn-strong)]">
                 {pdfError}
               </div>
             ) : (
@@ -224,10 +224,10 @@ export default function DocumentViewer(props: { token: string }) {
           ) : contentState.mode === "readonly" ? (
             <>
               <Card
-                className="p-3 border-[rgba(244,183,64,0.45)]"
+                className="p-3 border-[var(--warn-border)]"
                 data-testid="readonly-banner"
               >
-                <div className="small text-[#f4b740]">
+                <div className="small text-[var(--warn)]">
                   Файл слишком большой для редактирования
                 </div>
                 {contentState.size_bytes ? (

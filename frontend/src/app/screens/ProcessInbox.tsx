@@ -2203,8 +2203,8 @@ export default function ProcessInbox(props: { token: string }) {
         <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
           <div className="col gap-4">
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Показ</div>
-              <label className="mt-2 flex items-center gap-2 text-sm text-white/80">
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Показ</div>
+              <label className="mt-2 flex items-center gap-2 text-sm text-[var(--text)]">
                 <Checkbox
                   checked={draftShowIgnored}
                   onChange={(e) => setDraftShowIgnored(e.target.checked)}
@@ -2214,10 +2214,10 @@ export default function ProcessInbox(props: { token: string }) {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Сортировка</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Сортировка</div>
               <div className="mt-2 flex flex-col gap-2">
                 {SORT_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
                     <Radio
                       name="process-sort"
                       value={opt.value}
@@ -2698,7 +2698,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={focusActionBusy}
                 size="sm"
-                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
+                className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
               >
                 <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
               </Button>
@@ -2766,7 +2766,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={!focusId || focusActionBusy}
                 size="sm"
-                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
+                className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
               >
                 <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
               </Button>
