@@ -192,10 +192,7 @@ export default function UserNotes(props: { token: string }) {
   function renderNoteMenu(noteId: number) {
     if (noteMenuId !== noteId) return null;
     return (
-      <div
-        className="col absolute right-0 top-[calc(100%+6px)] z-20 min-w-[200px] rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface)] p-2 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="menuPopover right-0 top-[calc(100%+6px)] min-w-[200px]" onClick={(e) => e.stopPropagation()}>
         <Button
           variant="ghost"
           size="sm"
@@ -253,7 +250,7 @@ export default function UserNotes(props: { token: string }) {
   function renderFolderMenu(folderId: number, folderName: string) {
     if (folderMenuId !== folderId) return null;
     return (
-      <div className="col absolute left-0 top-[calc(100%+6px)] z-20 min-w-[180px] rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface)] p-2 shadow-[0_12px_30px_rgba(0,0,0,0.35)]">
+      <div className="menuPopover left-0 top-[calc(100%+6px)]">
         <Button
           variant="ghost"
           size="sm"

@@ -89,6 +89,7 @@ export default defineConfig({
 
     // Toast
     "toast": "fixed bottom-[calc(14px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-24px)] max-w-[520px] -translate-x-1/2 rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass)] text-[var(--text)] shadow-[var(--shadow-md)] backdrop-blur-[var(--blur)] px-3.5 py-3 flex flex-col gap-2 md:flex-row md:items-center md:left-auto md:right-6 md:translate-x-0 md:w-auto md:max-w-[420px] transition-colors transition-shadow transition-transform transition-opacity duration-[var(--transition)] ease-[var(--ease)]",
+    "menuPopover": "col absolute z-20 min-w-[180px] rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface)] p-2 shadow-[0_12px_30px_rgba(0,0,0,0.35)]",
     "toastActions": "flex gap-2",
     "toastBtn": "rounded-full border border-transparent bg-white/10 px-2.5 py-2 text-[13px] text-[var(--text)] hover:bg-white/20 disabled:opacity-60",
 
