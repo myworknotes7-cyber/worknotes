@@ -103,7 +103,7 @@ export default function ProScreen(props: { token: string }) {
 
         <Card className="p-4">
           <div className="font-bold">Что даёт Pro</div>
-          <ul className="small mt-2.5 pl-[18px]">
+          <ul className="small mt-2.5 pl-4">
             <li>
               <b>Массовые действия</b>: выбрать несколько заметок → тег/архив.
             </li>
