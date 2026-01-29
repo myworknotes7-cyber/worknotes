@@ -3,11 +3,10 @@ import { cn } from "../utils/cn";
 
 type CardProps = React.HTMLAttributes<HTMLDivElement>;
 
-export function Card({ className, style, ...props }: CardProps) {
+export function Card({ className, ...props }: CardProps) {
   return (
     <div
       className={cn("card", className)}
-      style={style}
       {...props}
     />
   );

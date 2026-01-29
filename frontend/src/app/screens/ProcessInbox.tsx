@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -532,8 +532,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
   const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
-  const selectionToolbarRef = useRef<HTMLDivElement | null>(null);
-  const [selectionToolbarHeight, setSelectionToolbarHeight] = useState(0);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
@@ -1260,23 +1258,6 @@ export default function ProcessInbox(props: { token: string }) {
     syncFocusSelection(selectedIds);
   }, [selectedIds, syncFocusSelection]);
 
-  useLayoutEffect(() => {
-    if (!hasSelection) {
-      if (selectionToolbarHeight !== 0) setSelectionToolbarHeight(0);
-      return;
-    }
-    const el = selectionToolbarRef.current;
-    if (!el) return;
-    const updateHeight = () => {
-      const next = Math.ceil(el.getBoundingClientRect().height);
-      if (next !== selectionToolbarHeight) setSelectionToolbarHeight(next);
-    };
-    updateHeight();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(updateHeight);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasSelection, selectionToolbarHeight]);
 
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
@@ -1331,7 +1312,7 @@ export default function ProcessInbox(props: { token: string }) {
     if (!listRef.current) return;
     const rect = listRef.current.getBoundingClientRect();
     setListOffsetTop(rect.top + (window.scrollY || 0));
-  }, [grouped.length, previewItems.length, search, selectionToolbarHeight, hasSelection]);
+  }, [grouped.length, previewItems.length, search, hasSelection]);
 
   useEffect(() => {
     if (domainsStatus !== "ready") return;
@@ -2262,9 +2243,9 @@ export default function ProcessInbox(props: { token: string }) {
 
         <div className="relative">
           {!selectionBarHidden && hasSelection ? (
-            <div ref={selectionToolbarRef} className="selectionOverlay" data-testid="selection-toolbar">
-              <Card className="p-3 selectionCard">
-                <div className="row gap-2 items-center flex-wrap" data-testid="selection-actionbar">
+            <div className="selectionOverlay" data-testid="selection-toolbar">
+              <Card className="selectionCard">
+                <div className="selectionActions" data-testid="selection-actionbar">
                   <div data-testid="selection-count" className="flex items-center gap-2">
                     Выбрано:
                     <span className="pillAccent">{selectedIds.length}</span>
@@ -2344,10 +2325,7 @@ export default function ProcessInbox(props: { token: string }) {
             </div>
           ) : null}
 
-          <div
-            className="selectionSpacer"
-            style={hasSelection ? ({ "--selection-toolbar-height": `${selectionToolbarHeight}px` } as Record<string, string>) : undefined}
-          >
+          <div className={hasSelection ? "selectionSpacer" : undefined}>
           {resolveReport ? (
             <Card className="p-3 mt-2.5" data-testid="resolve-report">
               <div className="font-semibold">Ошибки разбора</div>
