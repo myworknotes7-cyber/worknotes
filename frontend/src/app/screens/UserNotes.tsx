@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
-import SheetModal from "../components/SheetModal";
+import Modal from "../components/Modal";
 import { Button, Card, Input, Radio } from "../../ui/primitives";
 import { File, FileText } from "lucide-react";
 import {
@@ -22,29 +22,6 @@ import {
 const SEARCH_DEBOUNCE_MS = 350;
 
 type FolderFilter = "all" | "none" | number;
-
-type ModalProps = {
-  open: boolean;
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-};
-
-function Modal({ open, title, onClose, children }: ModalProps) {
-  if (!open) return null;
-  return (
-    <SheetModal
-      open={open}
-      onClose={onClose}
-      align="center"
-      title={title}
-      showClose
-      contentClassName="w-[min(92vw,520px)]"
-    >
-      <div className="mt-3">{children}</div>
-    </SheetModal>
-  );
-}
 
 function formatUpdatedAt(value: string) {
   try {
@@ -414,7 +391,15 @@ export default function UserNotes(props: { token: string }) {
         </Card>
       </div>
 
-      <Modal open={createFolderOpen} title="Новая папка" onClose={() => setCreateFolderOpen(false)}>
+      <Modal
+        open={createFolderOpen}
+        title="Новая папка"
+        onClose={() => setCreateFolderOpen(false)}
+        align="center"
+        showClose
+        contentClassName="w-[min(92vw,520px)]"
+      >
+        <div className="mt-3">
         <div className="col gap-3">
           <Input
             placeholder="Название папки"
@@ -426,9 +411,18 @@ export default function UserNotes(props: { token: string }) {
             <Button variant="primary" onClick={handleCreateFolder}>Создать</Button>
           </div>
         </div>
+        </div>
       </Modal>
 
-      <Modal open={createNoteOpen} title="Новая заметка" onClose={() => setCreateNoteOpen(false)}>
+      <Modal
+        open={createNoteOpen}
+        title="Новая заметка"
+        onClose={() => setCreateNoteOpen(false)}
+        align="center"
+        showClose
+        contentClassName="w-[min(92vw,520px)]"
+      >
+        <div className="mt-3">
         <div className="col gap-3">
           <Input
             placeholder="Название (необязательно)"
@@ -474,9 +468,18 @@ export default function UserNotes(props: { token: string }) {
             <Button variant="primary" onClick={handleCreateNote}>Создать</Button>
           </div>
         </div>
+        </div>
       </Modal>
 
-      <Modal open={moveNoteId !== null} title="Переместить заметку" onClose={() => setMoveNoteId(null)}>
+      <Modal
+        open={moveNoteId !== null}
+        title="Переместить заметку"
+        onClose={() => setMoveNoteId(null)}
+        align="center"
+        showClose
+        contentClassName="w-[min(92vw,520px)]"
+      >
+        <div className="mt-3">
         <div className="col gap-2.5">
           {folderOptions.map((opt) => (
             <Button
@@ -492,15 +495,25 @@ export default function UserNotes(props: { token: string }) {
             </Button>
           ))}
         </div>
+        </div>
       </Modal>
 
-      <Modal open={renameNoteId !== null} title="Переименовать" onClose={() => setRenameNoteId(null)}>
+      <Modal
+        open={renameNoteId !== null}
+        title="Переименовать"
+        onClose={() => setRenameNoteId(null)}
+        align="center"
+        showClose
+        contentClassName="w-[min(92vw,520px)]"
+      >
+        <div className="mt-3">
         <div className="col gap-3">
           <Input value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
           <div className="row gap-2 justify-end">
             <Button variant="ghost" onClick={() => setRenameNoteId(null)}>Отмена</Button>
             <Button variant="primary" onClick={() => renameNoteId && handleRenameNote(renameNoteId)}>Сохранить</Button>
           </div>
+        </div>
         </div>
       </Modal>
     </AppShell>

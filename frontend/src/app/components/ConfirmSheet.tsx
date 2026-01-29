@@ -1,5 +1,5 @@
 import { Button } from "../../ui/primitives";
-import SheetModal from "./SheetModal";
+import Modal from "./Modal";
 
 export default function ConfirmSheet(props: {
   open: boolean;
@@ -20,7 +20,7 @@ export default function ConfirmSheet(props: {
   const confirmVariant = props.confirmVariant ?? "primary";
 
   return (
-    <SheetModal open={props.open} onClose={props.onCancel} testId={rootTestId["data-testid"]}>
+    <Modal open={props.open} onClose={props.onCancel} testId={rootTestId["data-testid"]}>
       <div className="font-bold mb-2">{props.title}</div>
       {props.description ? (
         <div className="small mb-3">
@@ -36,6 +36,6 @@ export default function ConfirmSheet(props: {
           {props.confirmText}
         </Button>
       </div>
-    </SheetModal>
+    </Modal>
   );
 }

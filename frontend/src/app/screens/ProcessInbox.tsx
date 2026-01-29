@@ -4,7 +4,7 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
-import SheetModal from "../components/SheetModal";
+import Modal from "../components/Modal";
 import SideSheet from "../components/SideSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
@@ -2776,7 +2776,7 @@ export default function ProcessInbox(props: { token: string }) {
       </SideSheet>
 
       {createRuleOpen ? (
-        <SheetModal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
+        <Modal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
           <div className="font-bold mb-2">?????????????? ??????????????</div>
           <div className="col gap-2">
             <label className="row gap-2">
@@ -2860,11 +2860,11 @@ export default function ProcessInbox(props: { token: string }) {
               {createRuleBusy ? "????????????????????..." : "??????????????"}
             </Button>
           </div>
-        </SheetModal>
+        </Modal>
       ) : null}
 
       {confirmDelete.open ? (
-        <SheetModal
+        <Modal
           open={confirmDelete.open}
           onClose={() => setConfirmDelete({ open: false, noteIds: [] })}
           align="top"
@@ -2897,7 +2897,7 @@ export default function ProcessInbox(props: { token: string }) {
               ??????????????
             </Button>
           </div>
-        </SheetModal>
+        </Modal>
       ) : null}
 
       <ConfirmSheet
@@ -2924,7 +2924,7 @@ export default function ProcessInbox(props: { token: string }) {
       />
 
       {tagModal.open ? (
-        <SheetModal
+        <Modal
           open={tagModal.open}
           onClose={() => setTagModal({ open: false, noteIds: [] })}
           align="top"
@@ -2956,7 +2956,7 @@ export default function ProcessInbox(props: { token: string }) {
               ??????????????????
             </Button>
           </div>
-        </SheetModal>
+        </Modal>
       ) : null}
 
       <ToastUndo

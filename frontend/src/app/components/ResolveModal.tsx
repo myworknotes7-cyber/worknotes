@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Button, Checkbox, Select } from "../../ui/primitives";
-import SheetModal from "./SheetModal";
+import Modal from "./Modal";
 
 export type ResolveRule = {
   rule_id?: string | number | null;
@@ -83,7 +83,7 @@ export default function ResolveModal(props: Props) {
     : null;
 
   return (
-    <SheetModal
+    <Modal
       open={props.open}
       onClose={props.onClose}
       align={props.topAligned ? "top" : "bottom"}
@@ -205,7 +205,7 @@ export default function ResolveModal(props: Props) {
             {props.busy ? "Применяю..." : "Применить выбор"}
           </Button>
         </div>
-    </SheetModal>
+    </Modal>
   );
 }
 

@@ -1,7 +1,7 @@
 import { Button } from "../../ui/primitives";
 import { cn } from "../../ui/utils/cn";
 
-type SheetModalProps = {
+type ModalProps = {
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
@@ -12,7 +12,7 @@ type SheetModalProps = {
   contentClassName?: string;
 };
 
-export default function SheetModal({
+export default function Modal({
   open,
   onClose,
   children,
@@ -21,7 +21,7 @@ export default function SheetModal({
   showClose = false,
   testId,
   contentClassName,
-}: SheetModalProps) {
+}: ModalProps) {
   if (!open) return null;
 
   const backdropClass = cn(

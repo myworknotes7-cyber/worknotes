@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Tag, listTags } from "../api/tags";
-import SheetModal from "./SheetModal";
+import Modal from "./Modal";
 import { Button, Input } from "../../ui/primitives";
 
 type Tab = "recent" | "all";
@@ -75,7 +75,7 @@ export default function TagPickerSheet(props: {
   const loadMoreMuted = allOffset >= allTotal;
 
   return (
-    <SheetModal open={props.open} onClose={props.onClose} title="\u0422\u0435\u0433" showClose>
+    <Modal open={props.open} onClose={props.onClose} title="\u0422\u0435\u0433" showClose>
 
         <div className="row mt-2.5">
           <Button
@@ -153,6 +153,6 @@ export default function TagPickerSheet(props: {
             </div>
           </>
         )}
-    </SheetModal>
+    </Modal>
   );
 }
