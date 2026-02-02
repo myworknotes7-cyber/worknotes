@@ -1546,6 +1546,8 @@ export default function ProcessInbox(props: { token: string }) {
   const focusDisplaySource = focusSingle ? getSourceLabel(focusDisplayItem, focusDisplayNote) : "";
   const focusDisplayPreview = focusSingle ? stripSeedPrefix(focusDisplayNote?.text_preview || "") : "";
   const focusSubtitle = focusDisplayPreview || "Выберите, что сделать с файлом";
+  const focusAudioEligible = focusSingle && focusVisual?.kind === "audio" && !!focusId;
+  const focusAudioSrc = focusAudioEligible ? `/api/files/${focusId}/download` : "";
 
   const focusDisplayItems = useMemo(() => {
     if (!focusMulti) return [];
@@ -2675,6 +2677,15 @@ export default function ProcessInbox(props: { token: string }) {
                 </div>
               </div>
             </Card>
+            {focusAudioEligible ? (
+              <Card className="p-3 mt-2.5" data-testid="focus-audio-player">
+                <div className="small muted mb-2">Аудио</div>
+                <audio controls preload="metadata" src={focusAudioSrc} className="w-full" />
+                <div className="row mt-2">
+                  <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">Открыть/Скачать</a>
+                </div>
+              </Card>
+            ) : null}
           </>
         )}
 
