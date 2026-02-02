@@ -403,6 +403,7 @@ class SeedE2EManualQueue(BaseModel):
     ids: list[int]
     primary_domain: str
     primary_id: int
+    photo_id: int
 
 
 class SeedE2EObservedPdf(BaseModel):

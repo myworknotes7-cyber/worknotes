@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -350,16 +350,19 @@ function hasHardSignal(item: PreviewItem, note: NoteItem | null): boolean {
 function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
   const url = note?.url || item.detected_urls?.[0] || "";
   const fileName = note?.file_name ?? "";
-  const ext = extractExtension(fileName) || extractExtension(url);
+  const fileExt = extractExtension(fileName);
+  const urlExt = extractExtension(url);
+  const ext = fileExt || urlExt;
   const mime = (note?.mime ?? "").toLowerCase();
   const type = note?.type ?? "";
   const hasImage =
-    type === "photo" || mime.startsWith("image/") || (ext && IMAGE_EXTENSIONS.has(ext));
+    type === "photo" || mime.startsWith("image/") || (fileExt && IMAGE_EXTENSIONS.has(fileExt));
   if (hasImage) {
+    const imageId = note?.id ?? item.note_id ?? null;
     return {
       kind: "image",
       icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />,
-      thumbUrl: url && IMAGE_EXTENSIONS.has(ext) ? url : "",
+      thumbUrl: getImageSrc(imageId),
     };
   }
   if (type === "audio" || type === "voice" || mime.startsWith("audio/") || (ext && AUDIO_EXTENSIONS.has(ext))) {
@@ -411,6 +414,11 @@ function formatFocusItemTitle(rawTitle: string): string {
   return next.trim();
 }
 
+function getImageSrc(noteId: number | null | undefined): string {
+  if (!noteId) return "";
+  return `/api/files/${noteId}/download`;
+}
+
 function getSeedInfo(rawTitle: string): { type: string; icon: ReactNode } | null {
   const raw = (rawTitle || "").toLowerCase();
   if (!raw) return null;
@@ -429,6 +437,57 @@ function getSeedInfo(rawTitle: string): { type: string; icon: ReactNode } | null
     return { type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
   return { type: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+}
+
+function ImageViewer(props: {
+  src: string;
+  testId?: string;
+  onOpen?: () => void;
+  showLink?: boolean;
+  linkLabel?: string;
+}) {
+  const { src, testId, onOpen, showLink, linkLabel } = props;
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+
+  useEffect(() => {
+    if (!src) {
+      setStatus("error");
+      return;
+    }
+    setStatus("loading");
+  }, [src]);
+
+  return (
+    <div data-testid={testId}>
+      {status === "loading" ? <div className="small muted mb-2">{"Загрузка изображения..."}</div> : null}
+      {status === "error" ? (
+        <div className="small text-[var(--danger)] mb-2">{"Не удалось загрузить изображение."}</div>
+      ) : null}
+      {src ? (
+        <button
+          type="button"
+          className="block w-full"
+          onClick={onOpen}
+          aria-label="Открыть изображение"
+        >
+          <img
+            src={src}
+            alt=""
+            className="w-full max-h-[320px] object-contain rounded border border-[var(--border)] bg-[var(--surface)]"
+            onLoad={() => setStatus("ready")}
+            onError={() => setStatus("error")}
+          />
+        </button>
+      ) : null}
+      {showLink && src ? (
+        <div className="row mt-2">
+          <a href={src} target="_blank" rel="noreferrer" className="small muted underline">
+            {linkLabel || "Открыть/Скачать"}
+          </a>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function FileVisual(props: {
@@ -517,6 +576,12 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusPressedAction, setFocusPressedAction] = useState<string | null>(null);
   const [focusPulseIds, setFocusPulseIds] = useState<Record<number, true>>({});
   const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
+  const [focusInlineImageId, setFocusInlineImageId] = useState<number | null>(null);
+  const [imageModal, setImageModal] = useState<{ open: boolean; src: string; title: string }>({
+    open: false,
+    src: "",
+    title: "",
+  });
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusSelectionMode, setFocusSelectionMode] = useState(false);
@@ -1546,6 +1611,8 @@ export default function ProcessInbox(props: { token: string }) {
   const focusDisplaySource = focusSingle ? getSourceLabel(focusDisplayItem, focusDisplayNote) : "";
   const focusDisplayPreview = focusSingle ? stripSeedPrefix(focusDisplayNote?.text_preview || "") : "";
   const focusSubtitle = focusDisplayPreview || "Выберите, что сделать с файлом";
+  const focusImageEligible = focusSingle && focusVisual?.kind === "image" && !!focusId;
+  const focusImageSrc = focusImageEligible ? getImageSrc(focusId) : "";
 
   const focusDisplayItems = useMemo(() => {
     if (!focusMulti) return [];
@@ -1964,6 +2031,15 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusSelectionMode(false);
   }
 
+  function openImageModal(src: string, title?: string) {
+    if (!src) return;
+    setImageModal({ open: true, src, title: title || "" });
+  }
+
+  function closeImageModal() {
+    setImageModal({ open: false, src: "", title: "" });
+  }
+
   function dropFocusIds(ids: number[]) {
     if (!ids.length) return;
     const removeSet = new Set(ids);
@@ -2098,6 +2174,14 @@ export default function ProcessInbox(props: { token: string }) {
       cancelled = true;
     };
   }, [focusId, focusSingle, props.token]);
+
+  useEffect(() => {
+    setFocusInlineImageId(null);
+  }, [focusIds.join(","), focusMulti]);
+
+  useEffect(() => {
+    setImageModal({ open: false, src: "", title: "" });
+  }, [focusId, focusMulti]);
 
   function focusArchive() {
     if (!focusId) return;
@@ -2619,21 +2703,64 @@ export default function ProcessInbox(props: { token: string }) {
             <Card className="p-2 mt-2.5">
               <div className="col overscroll-contain gap-2 max-h-[260px] overflow-y-auto" data-testid="focus-selected-list">
                 {focusDisplayItems.length ? (
-                  focusDisplayItems.map((entry) => (
-                    <div key={entry.id} className="row gap-2.5 items-center" data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
-                      <Checkbox
-                        checked={!!selected[entry.id]}
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                        aria-label={`?????????????? ${entry.title || "????????"}`}
-                      />
-                      <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                      <div className="col gap-0.5 min-w-0">
-                        <div className="font-semibold">{entry.title || "Файл"}</div>
-                        {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
+                  focusDisplayItems.map((entry) => {
+                    const isImage = entry.visual.kind === "image";
+                    const inlineOpen = isImage && focusInlineImageId === entry.id;
+                    const inlineSrc = isImage ? getImageSrc(entry.id) : "";
+                    const toggleInline = (event: MouseEvent<HTMLElement>) => {
+                      if (!isImage) return;
+                      event.stopPropagation();
+                      setFocusInlineImageId((prev) => (prev === entry.id ? null : entry.id));
+                    };
+                    return (
+                      <div key={entry.id} className="col gap-2">
+                        <div
+                          className="row gap-2.5 items-center"
+                          data-testid={`focus-selected-item-${entry.id}`}
+                          onClick={(event) => {
+                            if (isImage) {
+                              toggleInline(event);
+                              return;
+                            }
+                            setSelectedFor(entry.id, !selected[entry.id]);
+                          }}
+                        >
+                          <Checkbox
+                            checked={!!selected[entry.id]}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
+                            aria-label={`?????????????? ${entry.title || "????????"}`}
+                          />
+                          {isImage ? (
+                            <button type="button" className="inline-flex items-center" onClick={toggleInline} aria-label="????????">
+                              <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                            </button>
+                          ) : (
+                            <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                          )}
+                          <div className="col gap-0.5 min-w-0">
+                            {isImage ? (
+                              <button type="button" className="font-semibold text-left" onClick={toggleInline}>
+                                {entry.title || "????????"}
+                              </button>
+                            ) : (
+                              <div className="font-semibold">{entry.title || "????????"}</div>
+                            )}
+                            {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
+                          </div>
+                        </div>
+                        {isImage && inlineOpen ? (
+                          <div className="pl-9">
+                            <ImageViewer
+                              src={inlineSrc}
+                              testId={`focus-inline-image-${entry.id}`}
+                              onOpen={() => openImageModal(inlineSrc, entry.title)}
+                            />
+                          </div>
+                        ) : null}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div className="small muted">Нет файлов</div>
                 )}
@@ -2662,6 +2789,15 @@ export default function ProcessInbox(props: { token: string }) {
                   <div className="small">Источник: {focusDisplaySource || "-"}</div>
                 </div>
               </div>
+              {focusImageEligible ? (
+                <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-image-viewer">
+                  <ImageViewer
+                    src={focusImageSrc}
+                    onOpen={() => openImageModal(focusImageSrc, focusDisplayTitle)}
+                    showLink
+                  />
+                </div>
+              ) : null}
             </Card>
           </>
         )}
@@ -2954,6 +3090,25 @@ export default function ProcessInbox(props: { token: string }) {
         onCancel={() => setConfirmArchive({ open: false, noteIds: [] })}
         onConfirm={() => void confirmArchiveApply()}
       />
+
+      {imageModal.open ? (
+        <Modal open={imageModal.open} onClose={closeImageModal} align="center" testId="image-viewer-modal">
+          <div className="row items-center justify-between mb-2">
+            <div className="font-semibold truncate">{imageModal.title || "???????????"}</div>
+            <button type="button" onClick={closeImageModal} className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[var(--border)]">
+              <X size={14} strokeWidth={1.7} className="text-[var(--text)]" />
+            </button>
+          </div>
+          <div className="rounded border border-[var(--border)] bg-[var(--surface)] p-2">
+            <img src={imageModal.src} alt="" className="w-full max-h-[70vh] object-contain" />
+          </div>
+          <div className="row mt-3">
+            <a href={imageModal.src} target="_blank" rel="noreferrer" className="small muted underline">
+              ???????/???????
+            </a>
+          </div>
+        </Modal>
+      ) : null}
 
       {tagModal.open ? (
         <Modal

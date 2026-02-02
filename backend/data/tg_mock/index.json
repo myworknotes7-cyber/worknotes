@@ -18,5 +18,10 @@
     "path": "files/big.txt",
     "mime": "text/plain",
     "file_name": "big.txt"
+  },
+  "tg_img_1": {
+    "path": "files/sample-image.svg",
+    "mime": "image/svg+xml",
+    "file_name": "sample-image.svg"
   }
 }
