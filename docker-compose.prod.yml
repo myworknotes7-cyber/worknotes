@@ -1,13 +1,21 @@
 services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: worknotes
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: worknotes
+    volumes:
+      - worknotes_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+
   api:
     image: ${DOCKERHUB_USERNAME}/worknotes-backend:${BACKEND_IMAGE_TAG:-latest}
     command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.api_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       DEV_MODE: "0"
-    volumes:
-      - worknotes_data:/data
     ports:
       - "8000:8000"
     restart: unless-stopped
@@ -17,13 +25,12 @@ services:
     command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.bot_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       DEV_MODE: "0"
-    volumes:
-      - worknotes_data:/data
     depends_on:
       - api
+      - postgres
     restart: unless-stopped
 
 volumes:
-  worknotes_data:
+  worknotes_pg:

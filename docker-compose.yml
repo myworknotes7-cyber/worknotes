@@ -1,15 +1,26 @@
 services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: worknotes
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: worknotes
+    ports:
+      - "5432:5432"
+    volumes:
+      - worknotes_pg:/var/lib/postgresql/data
+
   api:
     build:
       context: ./backend
     command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.api_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       CORS_ALLOW_ORIGINS: "http://localhost:5173"
       DEV_MODE: "1"
-    volumes:
-      - worknotes_data:/data
+    depends_on:
+      - postgres
     ports:
       - "8000:8000"
 
@@ -19,13 +30,12 @@ services:
     command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.bot_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       MINIAPP_URL: "http://localhost:5173"
       DEV_MODE: "1"
-    volumes:
-      - worknotes_data:/data
     depends_on:
       - api
+      - postgres
 
 volumes:
-  worknotes_data:
+  worknotes_pg:

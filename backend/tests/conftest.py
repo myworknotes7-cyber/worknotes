@@ -59,18 +59,13 @@ def _initial_db_url() -> str:
 
 
 def _run_migrations(db_url: str) -> None:
-    if os.getenv("USE_ALEMBIC_TESTS") != "1":
-        return False
-    try:
-        from alembic import command
-        from alembic.config import Config
-    except Exception:
-        return False
+    from alembic import command
+    from alembic.config import Config
+
     config_path = Path(__file__).resolve().parents[1] / "alembic.ini"
     cfg = Config(str(config_path))
     cfg.set_main_option("sqlalchemy.url", db_url)
     command.upgrade(cfg, "head")
-    return True
 
 
 os.environ["DATABASE_URL"] = _initial_db_url()
@@ -123,16 +118,13 @@ def isolate_db(request, test_db_url):
         async with session_module.engine.begin() as conn:
             await conn.run_sync(models_module.Base.metadata.drop_all)
 
-        ran = _run_migrations(test_db_url)
+        _run_migrations(test_db_url)
         async with session_module.engine.begin() as conn:
-            if not ran:
-                await conn.run_sync(models_module.Base.metadata.create_all)
-            else:
-                res = await conn.execute(
-                    text("SELECT name FROM sqlite_master WHERE type='table' AND name='notes'")
-                )
-                if res.scalar_one_or_none() is None:
-                    await conn.run_sync(models_module.Base.metadata.create_all)
+            res = await conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table' AND name='notes'")
+            )
+            if res.scalar_one_or_none() is None:
+                raise RuntimeError("DB schema missing. Run `alembic upgrade head` before running tests.")
 
         if os.getenv("PYTEST_DEBUG_DB") == "1":
             print("DB init_db start", flush=True)
