@@ -541,6 +541,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
   const [inboxTotal, setInboxTotal] = useState<number | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setDraftShowIgnored(showIgnored);
@@ -1260,6 +1261,22 @@ export default function ProcessInbox(props: { token: string }) {
   useEffect(() => {
     syncFocusSelection(selectedIds);
   }, [selectedIds, syncFocusSelection]);
+
+  useEffect(() => {
+    if (!hasMorePreview || loadMoreBusy || loading) return;
+    const el = loadMoreRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !loadMoreBusy) {
+          void loadMorePreview();
+        }
+      },
+      { rootMargin: "240px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMorePreview, loadMoreBusy, loading, previewItems.length]);
 
 
   const focusId = focusIds[focusIndex] ?? 0;
@@ -2253,6 +2270,7 @@ export default function ProcessInbox(props: { token: string }) {
                     Выбрано:
                     <span className="pillAccent">{selectedIds.length}</span>
                   </div>
+                  {actionBusy ? <div className="small muted">Обрабатывается...</div> : null}
                   <Button
                     data-testid="action-selectall"
                     variant="ghost"
@@ -2407,6 +2425,7 @@ export default function ProcessInbox(props: { token: string }) {
                   const visual = getNoteVisual(item, note);
                   const showThumb = mode !== "focus" && visual.kind === "image";
                   const isIgnored = !!item.ignored;
+                  const isProcessing = note?.content_status === "processing";
                   const ignoreBusy = ignoreBusyId === noteId;
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
@@ -2450,6 +2469,9 @@ export default function ProcessInbox(props: { token: string }) {
                             ) : null}
                             {isQueueMode ? (
                               <>
+                                {isProcessing ? (
+                                  <div className="fileNotice muted">Индексируется...</div>
+                                ) : null}
                                 {hasSuggestion ? (
                                   <div className="fileStatus" data-testid="file-status-suggestion">
                                     Предложение: {statusLabel}
@@ -2505,7 +2527,7 @@ export default function ProcessInbox(props: { token: string }) {
         </div>
 
         {!loading && !error && (hasMorePreview || previewItems.length) ? (
-          <div className="mt-2">
+          <div className="mt-2" ref={loadMoreRef}>
             <div className="small muted mb-1.5">
               {search
                 ? `Показано ${filteredItems.length}`

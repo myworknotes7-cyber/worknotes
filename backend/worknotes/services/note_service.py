@@ -456,6 +456,9 @@ import asyncio
 
 def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: str | None = None):
     from worknotes.schemas import NoteOut
+    content_status = None
+    if note.file_id and note.type in {"document", "audio", "video", "photo", "voice"}:
+        content_status = "processing" if not (note.text or "").strip() else "ready"
     return NoteOut(
         id=note.id,
         type=note.type,  # type: ignore
@@ -469,6 +472,7 @@ def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: 
         tags=[t.name for t in (note.tags or [])],
         suggested_tag=suggested_tag,
         suggested_domain=suggested_domain,
+        content_status=content_status,
     )
 
 async def boxes_summary(user_id: int) -> BoxesSummary:

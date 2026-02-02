@@ -128,6 +128,7 @@ export default function Box(props: { token: string }) {
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [undoAction, setUndoAction] = useState<null | (() => Promise<void>)>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   // bulk mode
   const [selectMode, setSelectMode] = useState(false);
@@ -419,6 +420,24 @@ export default function Box(props: { token: string }) {
 
   const canLoadMore = items.length < total;
 
+  useEffect(() => {
+    if (!canLoadMore || busy) return;
+    const el = loadMoreRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !busy && canLoadMore) {
+          const next = page + 1;
+          setPage(next);
+          void load(next, false);
+        }
+      },
+      { rootMargin: "240px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [busy, canLoadMore, page, items.length, total]);
+
   return (
     <AppShell title={titleFor(boxId)} right={right} back backFallback="/">
       <div className="col">
@@ -466,6 +485,7 @@ export default function Box(props: { token: string }) {
                 Архив
               </Button>
             </div>
+            {busy ? <div className="small muted mt-2">Обрабатывается {selectedCount}…</div> : null}
             <div className="small muted mt-2">
               Массовые действия доступны в Pro.
             </div>
@@ -500,6 +520,9 @@ export default function Box(props: { token: string }) {
                 </div>
 
                 <div className="mt-2 whitespace-pre-wrap">{n.text_preview}</div>
+                {n.content_status === "processing" ? (
+                  <div className="small muted mt-1.5">Индексируется...</div>
+                ) : null}
 
                 {n.url ? (
                   <a
@@ -559,7 +582,7 @@ export default function Box(props: { token: string }) {
         </div>
 
         {items.length ? (
-          <div>
+          <div ref={loadMoreRef}>
             <div className="small muted mb-1.5">
               Показано {items.length} из {total}
             </div>

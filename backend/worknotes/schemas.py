@@ -155,6 +155,7 @@ class NoteOut(BaseModel):
     tags: list[str] = []
     suggested_tag: Optional[str] = None
     suggested_domain: Optional[str] = None
+    content_status: Optional[Literal["processing", "ready"]] = None
 
 class InboxNextResponse(BaseModel):
     note: Optional[NoteOut]
