@@ -1,4 +1,8 @@
 services:
+  redis:
+    image: redis:7
+    restart: unless-stopped
+
   postgres:
     image: postgres:15
     environment:
@@ -16,6 +20,8 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       DEV_MODE: "0"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
     ports:
       - "8000:8000"
     restart: unless-stopped
@@ -27,9 +33,25 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       DEV_MODE: "0"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
     depends_on:
       - api
       - postgres
+      - redis
+    restart: unless-stopped
+
+  celery:
+    image: ${DOCKERHUB_USERNAME}/worknotes-backend:${BACKEND_IMAGE_TAG:-latest}
+    command: ["bash", "-lc", "celery -A worknotes.celery_app worker -l info"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
+    depends_on:
+      - postgres
+      - redis
     restart: unless-stopped
 
 volumes:

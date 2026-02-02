@@ -33,5 +33,11 @@ class Settings(BaseSettings):
     pdf_cache_max_total_bytes: int = 100_000_000
     text_max_edit_bytes: int = 2_000_000
 
+    # Background processing (Celery)
+    celery_broker_url: str = "redis://localhost:6379/0"
+    celery_result_backend: str = "redis://localhost:6379/0"
+    celery_always_eager: bool = False
+    celery_skip_processing: bool = False
+
 
 settings = Settings()

@@ -689,7 +689,7 @@ async def api_pinned_domains(user_id: int = Depends(current_user_id)):
         for r in pinned[:20]:
             q = select(func.count()).select_from(Note).where(
                 Note.user_id==user_id,
-                Note.status=="active",
+                Note.status.in_(("active", "processing")),
                 Note.tags.any(Tag.name == r.tag_name),
             )
             cnt = int((await s.execute(q)).scalar_one())

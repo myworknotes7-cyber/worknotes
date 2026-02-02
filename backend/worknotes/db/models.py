@@ -52,7 +52,7 @@ class Note(Base):
     mime: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     is_pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql_text("0"))
-    status: Mapped[str] = mapped_column(String(16), server_default="active", index=True)  # active|archived|deleted
+    status: Mapped[str] = mapped_column(String(16), server_default="active", index=True)  # active|processing|archived|deleted
 
     user: Mapped["User"] = relationship(back_populates="notes")
     tags: Mapped[list["Tag"]] = relationship(secondary=note_tags, back_populates="notes")

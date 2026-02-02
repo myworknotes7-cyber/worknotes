@@ -72,6 +72,8 @@ def _run_migrations(db_url: str) -> None:
 
 os.environ["DATABASE_URL"] = _initial_db_url()
 os.environ["DISABLE_FTS"] = "1"
+os.environ.setdefault("CELERY_ALWAYS_EAGER", "1")
+os.environ.setdefault("CELERY_SKIP_PROCESSING", "0")
 
 
 def pytest_collection_modifyitems(config, items):
