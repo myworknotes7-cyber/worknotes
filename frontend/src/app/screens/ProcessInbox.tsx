@@ -2683,6 +2683,14 @@ export default function ProcessInbox(props: { token: string }) {
             </Card>
             {focusAudioIds.length > 1 ? (
               <Card className="p-3 mt-2.5" data-testid="focus-audio-player-multi" aria-busy={focusAudioStatusMulti === "loading"}>
+                {focusAudioStatusMulti === "loading" ? (
+                  <div className="small muted mb-2">Загрузка аудио...</div>
+                ) : null}
+                {focusAudioStatusMulti === "error" ? (
+                  <div className="small text-[var(--danger)] mb-2">
+                    {focusAudioErrorMulti || "Не удалось загрузить аудио."}
+                  </div>
+                ) : null}
                 <div className="row items-center gap-2">
                   <Button
                     variant="secondary"
@@ -2692,6 +2700,18 @@ export default function ProcessInbox(props: { token: string }) {
                   >
                     Назад
                   </Button>
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={focusAudioMultiSrc}
+                    className="flex-1"
+                    onLoadStart={() => setFocusAudioStatusMulti("loading")}
+                    onCanPlay={() => setFocusAudioStatusMulti("ready")}
+                    onError={() => {
+                      setFocusAudioStatusMulti("error");
+                      setFocusAudioErrorMulti("Не удалось загрузить аудио.");
+                    }}
+                  />
                   <Button
                     variant="secondary"
                     size="sm"
@@ -2700,32 +2720,10 @@ export default function ProcessInbox(props: { token: string }) {
                   >
                     Вперед
                   </Button>
-                  <div className="small muted ml-auto">
-                    {focusAudioIndex + 1} / {focusAudioIds.length}
-                  </div>
                 </div>
-                {focusAudioStatusMulti === "loading" ? (
-                  <div className="small muted mt-2">Загрузка аудио...</div>
-                ) : null}
-                {focusAudioStatusMulti === "error" ? (
-                  <div className="small text-[var(--danger)] mt-2">
-                    {focusAudioErrorMulti || "Не удалось загрузить аудио."}
-                  </div>
-                ) : null}
-                <audio
-                  controls
-                  preload="metadata"
-                  src={focusAudioMultiSrc}
-                  className="w-full mt-2"
-                  onLoadStart={() => setFocusAudioStatusMulti("loading")}
-                  onCanPlay={() => setFocusAudioStatusMulti("ready")}
-                  onError={() => {
-                    setFocusAudioStatusMulti("error");
-                    setFocusAudioErrorMulti("Не удалось загрузить аудио.");
-                  }}
-                />
                 <div className="row mt-2">
-                  <a href={focusAudioMultiSrc} target="_blank" rel="noreferrer" className="small muted underline">
+                  <div className="small muted">{focusAudioIndex + 1} / {focusAudioIds.length}</div>
+                  <a href={focusAudioMultiSrc} target="_blank" rel="noreferrer" className="small muted underline ml-auto">
                     Открыть/Скачать
                   </a>
                 </div>
