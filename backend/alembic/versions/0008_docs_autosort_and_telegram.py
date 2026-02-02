@@ -20,12 +20,30 @@ def upgrade() -> None:
     bind = op.get_bind()
     inspector = inspect(bind)
     table_names = set(inspector.get_table_names())
+    existing_indexes = {
+        name
+        for table in table_names
+        for name in [idx.get("name") for idx in inspector.get_indexes(table)]
+        if name
+    }
+
+    def _refresh_indexes(table: str) -> None:
+        for idx in inspector.get_indexes(table):
+            name = idx.get("name")
+            if name:
+                existing_indexes.add(name)
+
+    def _create_index(name: str, table: str, columns: list[str], unique: bool = False) -> None:
+        if name in existing_indexes:
+            return
+        op.create_index(name, table, columns, unique=unique)
+        existing_indexes.add(name)
 
     if "users" in table_names:
         user_cols = {col["name"] for col in inspector.get_columns("users")}
         if "telegram_id" not in user_cols:
             op.add_column("users", sa.Column("telegram_id", sa.BigInteger(), nullable=True))
-            op.create_index("ix_users_telegram_id", "users", ["telegram_id"], unique=True)
+            _create_index("ix_users_telegram_id", "users", ["telegram_id"], unique=True)
 
     if "doc_folders" not in table_names:
         op.create_table(
@@ -37,7 +55,8 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
             sa.UniqueConstraint("user_id", "name", name="uq_doc_folders_user_name"),
         )
-        op.create_index("ix_doc_folders_user_id", "doc_folders", ["user_id"])
+        _refresh_indexes("doc_folders")
+        _create_index("ix_doc_folders_user_id", "doc_folders", ["user_id"])
 
     if "docs" not in table_names:
         op.create_table(
@@ -57,8 +76,9 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
             sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         )
-        op.create_index("ix_docs_user_id", "docs", ["user_id"])
-        op.create_index("ix_docs_folder_id", "docs", ["folder_id"])
+        _refresh_indexes("docs")
+        _create_index("ix_docs_user_id", "docs", ["user_id"])
+        _create_index("ix_docs_folder_id", "docs", ["folder_id"])
 
     if "pdf_cache_entries" not in table_names:
         op.create_table(
@@ -70,8 +90,9 @@ def upgrade() -> None:
             sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("last_access_at", sa.DateTime(timezone=True), nullable=False),
         )
-        op.create_index("ix_pdf_cache_entries_expires_at", "pdf_cache_entries", ["expires_at"])
-        op.create_index("ix_pdf_cache_entries_last_access_at", "pdf_cache_entries", ["last_access_at"])
+        _refresh_indexes("pdf_cache_entries")
+        _create_index("ix_pdf_cache_entries_expires_at", "pdf_cache_entries", ["expires_at"])
+        _create_index("ix_pdf_cache_entries_last_access_at", "pdf_cache_entries", ["last_access_at"])
 
     if "file_kind_rules" not in table_names:
         op.create_table(
@@ -84,7 +105,8 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
             sa.UniqueConstraint("user_id", "file_kind", "action", "target_id", name="uq_file_kind_rules_user_key"),
         )
-        op.create_index("ix_file_kind_rules_user_id", "file_kind_rules", ["user_id"])
+        _refresh_indexes("file_kind_rules")
+        _create_index("ix_file_kind_rules_user_id", "file_kind_rules", ["user_id"])
 
     if "observed_patterns" not in table_names:
         op.create_table(
@@ -102,7 +124,8 @@ def upgrade() -> None:
                 "user_id", "file_kind", "action", "target_id", name="uq_observed_patterns_user_key"
             ),
         )
-        op.create_index("ix_observed_patterns_user_id", "observed_patterns", ["user_id"])
+        _refresh_indexes("observed_patterns")
+        _create_index("ix_observed_patterns_user_id", "observed_patterns", ["user_id"])
 
     if "autosort_plans" not in table_names:
         op.create_table(
@@ -112,7 +135,8 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
             sa.Column("payload", sa.JSON, nullable=False, server_default=sa.text("'{}'")),
         )
-        op.create_index("ix_autosort_plans_user_id", "autosort_plans", ["user_id"])
+        _refresh_indexes("autosort_plans")
+        _create_index("ix_autosort_plans_user_id", "autosort_plans", ["user_id"])
 
     if "autosort_runs" not in table_names:
         op.create_table(
@@ -123,7 +147,8 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
             sa.Column("payload", sa.JSON, nullable=False, server_default=sa.text("'{}'")),
         )
-        op.create_index("ix_autosort_runs_user_id", "autosort_runs", ["user_id"])
+        _refresh_indexes("autosort_runs")
+        _create_index("ix_autosort_runs_user_id", "autosort_runs", ["user_id"])
 
 
 def downgrade() -> None:

@@ -62,8 +62,10 @@ def _run_migrations(db_url: str) -> None:
     from alembic import command
     from alembic.config import Config
 
-    config_path = Path(__file__).resolve().parents[1] / "alembic.ini"
+    backend_root = Path(__file__).resolve().parents[1]
+    config_path = backend_root / "alembic.ini"
     cfg = Config(str(config_path))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
     cfg.set_main_option("sqlalchemy.url", db_url)
     command.upgrade(cfg, "head")
 
@@ -118,7 +120,7 @@ def isolate_db(request, test_db_url):
         async with session_module.engine.begin() as conn:
             await conn.run_sync(models_module.Base.metadata.drop_all)
 
-        _run_migrations(test_db_url)
+        await asyncio.to_thread(_run_migrations, test_db_url)
         async with session_module.engine.begin() as conn:
             res = await conn.execute(
                 text("SELECT name FROM sqlite_master WHERE type='table' AND name='notes'")

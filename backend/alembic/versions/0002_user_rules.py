@@ -14,8 +14,11 @@ branch_labels = None
 depends_on = None
 
 def upgrade():
-    op.add_column("users", sa.Column("rules", sa.JSON, nullable=False, server_default=sa.text("'{}'::json")))
-    op.alter_column("users", "rules", server_default=None)
+    dialect = op.get_context().dialect.name
+    default_json = sa.text("'{}'::json") if dialect == "postgresql" else sa.text("'{}'")
+    op.add_column("users", sa.Column("rules", sa.JSON, nullable=False, server_default=default_json))
+    if dialect != "sqlite":
+        op.alter_column("users", "rules", server_default=None)
 
 def downgrade():
     op.drop_column("users", "rules")

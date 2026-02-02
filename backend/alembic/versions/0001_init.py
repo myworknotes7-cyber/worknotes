@@ -19,7 +19,7 @@ def upgrade():
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("tg_user_id", sa.BigInteger, nullable=False, unique=True, index=True),
         sa.Column("locale", sa.String(8), nullable=False, server_default="ru"),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
     )
 
     op.create_table(
@@ -29,7 +29,7 @@ def upgrade():
         sa.Column("type", sa.String(16), nullable=False),
         sa.Column("text", sa.Text, nullable=True),
         sa.Column("file_id", sa.Text, nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False, index=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False, index=True),
         sa.Column("is_pinned", sa.Boolean, nullable=False, server_default=sa.text("false")),
         sa.Column("status", sa.String(16), nullable=False, server_default="active", index=True),  # active|archived|deleted
     )
@@ -39,7 +39,7 @@ def upgrade():
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
         sa.Column("name", sa.String(64), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.UniqueConstraint("user_id", "name", name="uq_tag_user_name"),
     )
 
