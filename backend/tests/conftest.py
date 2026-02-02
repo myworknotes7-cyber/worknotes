@@ -74,6 +74,7 @@ os.environ["DATABASE_URL"] = _initial_db_url()
 os.environ["DISABLE_FTS"] = "1"
 os.environ.setdefault("CELERY_ALWAYS_EAGER", "1")
 os.environ.setdefault("CELERY_SKIP_PROCESSING", "0")
+os.environ.setdefault("TG_MOCK_DIR", str(Path(__file__).resolve().parents[1] / "data" / "tg_mock"))
 
 
 def pytest_collection_modifyitems(config, items):

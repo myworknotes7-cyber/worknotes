@@ -1,8 +1,9 @@
 from fastapi import FastAPI, Depends, HTTPException, Request, Query, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from datetime import date
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from worknotes.core.settings import settings
@@ -145,6 +146,31 @@ def _get_file_source():
         app.state.file_source = fs
     return fs
 
+async def _stream_telegram_file(file_id: str):
+    token = os.getenv("BOT_TOKEN", settings.bot_token)
+    if not token:
+        raise HTTPException(status_code=500, detail="BOT_TOKEN is required")
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(
+            f"https://api.telegram.org/bot{token}/getFile",
+            params={"file_id": file_id},
+            timeout=20,
+        )
+        if resp.status_code != 200:
+            raise HTTPException(status_code=502, detail="TELEGRAM_GETFILE_FAILED")
+        payload = resp.json()
+        file_path = payload.get("result", {}).get("file_path")
+        if not file_path:
+            raise HTTPException(status_code=502, detail="TELEGRAM_FILE_PATH_MISSING")
+
+        async with client.stream(
+            "GET",
+            f"https://api.telegram.org/file/bot{token}/{file_path}",
+            timeout=None,
+        ) as stream:
+            async for chunk in stream.aiter_bytes():
+                yield chunk
+
 @app.get("/api/health")
 async def health():
     return {"ok": True}
@@ -262,6 +288,43 @@ async def api_doc_pdf(doc_id: int, user_id: int = Depends(current_user_id)):
             pass
 
     return FileResponse(str(path), media_type="application/pdf")
+
+
+@app.get("/api/files/{note_id}/download")
+async def api_note_file_download(note_id: int, user_id: int = Depends(current_user_id)):
+    async with SessionLocal() as s:
+        res = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id))
+        note = res.scalar_one_or_none()
+    if not note or not note.file_id:
+        raise HTTPException(status_code=404, detail="FILE_NOT_FOUND")
+
+    filename = note.file_name or "file"
+    media_type = note.mime or "application/octet-stream"
+
+    source = (settings.file_source or "").strip().lower() or "mock"
+    if source == "mock":
+        fs = _get_file_source()
+        try:
+            meta = fs.get_meta(note.file_id)
+        except FileSourceError:
+            raise HTTPException(status_code=404, detail="FILE_NOT_FOUND")
+        path = meta.get("path")
+        if not path:
+            raise HTTPException(status_code=404, detail="FILE_NOT_FOUND")
+        return FileResponse(
+            str(path),
+            media_type=media_type or meta.get("mime") or "application/octet-stream",
+            filename=filename or meta.get("file_name") or "file",
+        )
+
+    if source == "telegram":
+        return StreamingResponse(
+            _stream_telegram_file(note.file_id),
+            media_type=media_type,
+            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        )
+
+    raise HTTPException(status_code=400, detail="FILE_SOURCE_UNSUPPORTED")
 
 
 @app.get("/api/docs/{doc_id}/content", response_model=DocContentResponse)
