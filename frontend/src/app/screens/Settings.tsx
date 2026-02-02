@@ -387,20 +387,13 @@ export default function Settings(props: { token: string }) {
 
 
       if (e instanceof HttpError && e.status === 409) {
-
-        if (e.detail === "RULE_EXISTS" || e.detail === "RULE_DUPLICATE") {
-          setSaved("????? ??????? ??? ??????????");
+        if (
+          e.detail === "RULE_EXISTS" ||
+          e.detail === "RULE_DUPLICATE" ||
+          e.detail?.startsWith("RULE_CONFLICT")
+        ) {
+          setSaved("Похожее правило уже существует");
           setTimeout(() => setSaved(""), 1600);
-          return;
-        }
-        if (e.detail?.startsWith("RULE_CONFLICT")) {
-          const conflictDomain = e.detail.split(":", 2)[1] || "";
-          setSaved(
-            conflictDomain
-              ? `??????? ??????????? ? ??????? ${conflictDomain}`
-              : "??????? ??????????? ? ????????????",
-          );
-          setTimeout(() => setSaved(""), 1800);
           return;
         }
         setTimeout(() => setSaved(""), 1600);

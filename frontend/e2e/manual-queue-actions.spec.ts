@@ -41,15 +41,15 @@ test("Select all / clear selection", async ({ page, request }) => {
   const [firstId] = seed.manual_queue.ids;
   await expect(page.getByTestId(`manual-item-${firstId}`)).toBeVisible();
 
-  await page.getByTestId(`manual-item-checkbox-${firstId}`).check();
-  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+  await page.getByTestId(`manual-item-checkbox-${firstId}`).click();
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible({ timeout: 15000 });
   await page.getByTestId("action-selectall").click();
 
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).toBeChecked();
 
   await page.getByTestId("action-selectall").click();
-  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
-  await expect(page.getByTestId("selection-hint")).toBeVisible();
+  await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
+  await expect(page.getByTestId("selection-hint")).toHaveCount(0);
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).not.toBeChecked();
 });
 

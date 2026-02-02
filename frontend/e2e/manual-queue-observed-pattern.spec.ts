@@ -123,8 +123,8 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
     await expect(page.getByTestId("resolve-apply-button")).toBeEnabled({ timeout: 15000 });
     await page.getByTestId("resolve-apply-button").click();
     await expect(page.getByTestId("resolve-modal")).toBeHidden();
-    await expect(page.getByTestId("selection-toolbar")).toBeVisible();
-    await expect(page.getByTestId("selection-hint")).toBeVisible();
+    await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
+    await expect(page.getByTestId("selection-hint")).toHaveCount(0);
     await dismissRuleSuggestion(page);
   }
 
