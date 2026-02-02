@@ -59,4 +59,36 @@ test.describe("image viewer", () => {
       `/api/files/${photoId}/download`
     );
   });
+
+  test("opens inline preview in multi focus", async ({ page, request }) => {
+    const tokenJson = await fetchToken(request, "image-multi-inline");
+    const token = tokenJson.access_token as string;
+
+    await page.addInitScript(({ token }) => {
+      localStorage.setItem("worknotes_token", token);
+    }, { token });
+
+    const seed = await devSeedE2E(request, token, "image-multi-inline");
+    const photoId = seed.manual_queue.photo_id;
+    const otherId = seed.manual_queue.primary_id;
+
+    await page.goto("/#/process");
+    await expect(page.getByTestId("manual-queue")).toBeVisible({ timeout: 15000 });
+
+    await expect(page.getByTestId(`manual-item-${photoId}`)).toBeVisible({ timeout: 15000 });
+    await page.getByTestId(`manual-item-checkbox-${photoId}`).check();
+    await expect(page.getByTestId(`manual-item-${otherId}`)).toBeVisible({ timeout: 15000 });
+    await page.getByTestId(`manual-item-checkbox-${otherId}`).check();
+
+    await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByTestId("manual-focus")).toBeVisible();
+
+    await expect(page.getByTestId(`focus-selected-item-${photoId}`)).toBeVisible();
+    await page.getByTestId(`focus-selected-item-${photoId}`).click();
+
+    const inline = page.getByTestId(`focus-inline-image-${photoId}`);
+    await expect(inline).toBeVisible();
+    await expect(inline.locator("img")).toHaveAttribute("src", `/api/files/${photoId}/download`);
+  });
 });
