@@ -2161,6 +2161,19 @@ export default function ProcessInbox(props: { token: string }) {
     closeFocus();
   }
 
+  function startTelegramImport() {
+    const tg = (window as any)?.Telegram?.WebApp;
+    if (!tg?.sendData) {
+      showToast("Откройте приложение внутри Telegram.");
+      return;
+    }
+    try {
+      tg.sendData(JSON.stringify({ action: "start_upload_session" }));
+      showToast("Откройте чат с ботом и отправьте файлы.");
+    } catch {
+      showToast("Не удалось запустить импорт.");
+    }
+  }
 
   return (
     <AppShell
@@ -2214,6 +2227,12 @@ export default function ProcessInbox(props: { token: string }) {
           <Button variant="secondary" onClick={() => void loadPreview()} disabled={loading}>
             Обновить
           </Button>
+          <Button variant="secondary" onClick={startTelegramImport} data-testid="telegram-import">
+            Загрузить из Telegram
+          </Button>
+        </div>
+        <div className="small muted">
+          Нажмите “Загрузить из Telegram”, затем отправьте файлы боту.
         </div>
 
         <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
