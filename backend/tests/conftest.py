@@ -74,6 +74,8 @@ def _run_migrations(db_url: str) -> None:
 
 
 os.environ["DATABASE_URL"] = _initial_db_url()
+os.environ["DISABLE_FTS"] = "1"
+
 
 def pytest_collection_modifyitems(config, items):
     if os.getenv("RUN_TELEGRAM_TESTS") == "1":
@@ -104,7 +106,6 @@ def isolate_db(request, test_db_url):
         import worknotes.db.init_db as init_db_module
         from sqlalchemy.ext.asyncio import create_async_engine
         from sqlalchemy import text
-
         if os.getenv("PYTEST_DEBUG_DB") == "1":
             print("DB setup start", test_db_url, flush=True)
         if str(session_module.engine.url) != test_db_url:
