@@ -519,6 +519,9 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
   const [focusAudioStatus, setFocusAudioStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [focusAudioError, setFocusAudioError] = useState<string | null>(null);
+  const [focusAudioStatusMulti, setFocusAudioStatusMulti] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [focusAudioErrorMulti, setFocusAudioErrorMulti] = useState<string | null>(null);
+  const [focusAudioIndex, setFocusAudioIndex] = useState(0);
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusSelectionMode, setFocusSelectionMode] = useState(false);
@@ -1570,6 +1573,18 @@ export default function ProcessInbox(props: { token: string }) {
       })
       .filter((entry) => entry.id);
   }, [focusIds, focusMulti, noteById, previewItems]);
+  const focusAudioIds = useMemo(() => {
+    if (!focusMulti) return [];
+    return focusIds.filter((id) => {
+      const item = previewItems.find((entry) => entry.note_id === id) ?? null;
+      const note = noteById.get(id) ?? null;
+      if (!item && !note) return false;
+      const visual = getNoteVisual((item ?? {}) as PreviewItem, note);
+      return visual.kind === "audio";
+    });
+  }, [focusIds, focusMulti, noteById, previewItems]);
+  const focusAudioCurrentId = focusAudioIds[focusAudioIndex] ?? 0;
+  const focusAudioMultiSrc = focusAudioCurrentId ? `/api/files/${focusAudioCurrentId}/download` : "";
 
   const focusAggregate = useMemo(() => {
     if (!focusMulti) return { types: [] as Array<{ label: string; count: number }>, sources: [] as Array<{ label: string; count: number }> };
@@ -2107,6 +2122,12 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusAudioStatus("idle");
     setFocusAudioError(null);
   }, [focusId, focusAudioEligible]);
+
+  useEffect(() => {
+    setFocusAudioStatusMulti("idle");
+    setFocusAudioErrorMulti(null);
+    setFocusAudioIndex(0);
+  }, [focusMulti, focusAudioIds.join(",")]);
 
   function focusArchive() {
     if (!focusId) return;
@@ -2660,6 +2681,56 @@ export default function ProcessInbox(props: { token: string }) {
                 )}
               </div>
             </Card>
+            {focusAudioIds.length > 1 ? (
+              <Card className="p-3 mt-2.5" data-testid="focus-audio-player-multi" aria-busy={focusAudioStatusMulti === "loading"}>
+                <div className="row items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setFocusAudioIndex((prev) => Math.max(0, prev - 1))}
+                    disabled={focusAudioIndex <= 0}
+                  >
+                    Назад
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setFocusAudioIndex((prev) => Math.min(focusAudioIds.length - 1, prev + 1))}
+                    disabled={focusAudioIndex >= focusAudioIds.length - 1}
+                  >
+                    Вперед
+                  </Button>
+                  <div className="small muted ml-auto">
+                    {focusAudioIndex + 1} / {focusAudioIds.length}
+                  </div>
+                </div>
+                {focusAudioStatusMulti === "loading" ? (
+                  <div className="small muted mt-2">Загрузка аудио...</div>
+                ) : null}
+                {focusAudioStatusMulti === "error" ? (
+                  <div className="small text-[var(--danger)] mt-2">
+                    {focusAudioErrorMulti || "Не удалось загрузить аудио."}
+                  </div>
+                ) : null}
+                <audio
+                  controls
+                  preload="metadata"
+                  src={focusAudioMultiSrc}
+                  className="w-full mt-2"
+                  onLoadStart={() => setFocusAudioStatusMulti("loading")}
+                  onCanPlay={() => setFocusAudioStatusMulti("ready")}
+                  onError={() => {
+                    setFocusAudioStatusMulti("error");
+                    setFocusAudioErrorMulti("Не удалось загрузить аудио.");
+                  }}
+                />
+                <div className="row mt-2">
+                  <a href={focusAudioMultiSrc} target="_blank" rel="noreferrer" className="small muted underline">
+                    Открыть/Скачать
+                  </a>
+                </div>
+              </Card>
+            ) : null}
             <div className="small muted mt-2">
               Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
             </div>
