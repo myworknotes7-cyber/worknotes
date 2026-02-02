@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
+import uuid
 from collections import defaultdict
 from typing import Awaitable, Callable, Dict, List, Optional
 
+from worknotes.observability import log_kv, metrics
+
 FilePayload = Dict[str, str | None]
+
+logger = logging.getLogger(__name__)
 
 
 class BatchImportService:
@@ -36,6 +43,7 @@ class BatchImportService:
         self.active_flags[user_id] = True
         self.batches[user_id] = []
         self.seen_file_ids[user_id] = set()
+        log_kv(logger, "tg_batch_session_start", user_id=user_id)
         await self.send_message(
             user_id,
             "📎 Отправьте или пересылайте до 30 файлов. Я приму их все.",
@@ -65,6 +73,15 @@ class BatchImportService:
             group.append(file)
 
             if len(group) > self.max_batch:
+                log_kv(
+                    logger,
+                    "tg_batch_reject_limit",
+                    user_id=user_id,
+                    count=len(group),
+                    max_batch=self.max_batch,
+                    media_group_id=media_group_id,
+                )
+                metrics.increment("tg_batch_errors_total", reason="limit", source="telegram")
                 await self._reject_too_many(user_id)
                 self.media_groups.pop(media_group_id, None)
                 self._clear_media_timer(media_group_id)
@@ -76,6 +93,14 @@ class BatchImportService:
 
         self.batches[user_id].append(file)
         if len(self.batches[user_id]) > self.max_batch:
+            log_kv(
+                logger,
+                "tg_batch_reject_limit",
+                user_id=user_id,
+                count=len(self.batches[user_id]),
+                max_batch=self.max_batch,
+            )
+            metrics.increment("tg_batch_errors_total", reason="limit", source="telegram")
             await self._reject_too_many(user_id)
             self.batches[user_id] = []
             self._cleanup_user(user_id)
@@ -103,26 +128,74 @@ class BatchImportService:
 
     async def _flush_user(self, user_id: int) -> None:
         files = self.batches.pop(user_id, [])
-        await self._flush_batch(user_id, files)
+        batch_id = uuid.uuid4().hex
+        await self._flush_batch(user_id, files, batch_id=batch_id)
         self._cleanup_user(user_id)
 
     async def _flush_media_group(self, media_group_id: str, user_id: int) -> None:
         files = self.media_groups.pop(media_group_id, [])
-        await self._flush_batch(user_id, files)
+        batch_id = uuid.uuid4().hex
+        await self._flush_batch(user_id, files, batch_id=batch_id, media_group_id=media_group_id)
         self._clear_media_timer(media_group_id)
         self._cleanup_user(user_id)
 
-    async def _flush_batch(self, user_id: int, files: List[FilePayload]) -> None:
+    async def _flush_batch(
+        self,
+        user_id: int,
+        files: List[FilePayload],
+        *,
+        batch_id: str,
+        media_group_id: str | None = None,
+    ) -> None:
+        start = time.monotonic()
+        status = "success"
+        error = None
         if not files:
-            await self.send_message(user_id, "⚠️ Не получено ни одного файла.")
+            log_kv(
+                logger,
+                "tg_batch_empty",
+                user_id=user_id,
+                batch_id=batch_id,
+                media_group_id=media_group_id,
+            )
+            await self.send_message(user_id, "?????? ???? ???????????????? ???? ???????????? ??????????.")
             return
-        for f in files:
-            await self.create_note_from_file(user_id, f)
-        await self.send_message(
-            user_id,
-            f"✅ Получено {len(files)} файлов. Обработка началась.",
-        )
-
+        try:
+            log_kv(
+                logger,
+                "tg_batch_start",
+                user_id=user_id,
+                batch_id=batch_id,
+                count=len(files),
+                media_group_id=media_group_id,
+            )
+            metrics.increment("tg_batch_total", source="telegram")
+            metrics.observe("tg_batch_files", len(files), source="telegram")
+            for f in files:
+                await self.create_note_from_file(user_id, f)
+            await self.send_message(
+                user_id,
+                f"??? ???????????????? {len(files)} ????????????. ?????????????????? ????????????????.",
+            )
+        except Exception as exc:  # noqa: BLE001 - keep original error behavior
+            status = "error"
+            error = type(exc).__name__
+            metrics.increment("tg_batch_errors_total", source="telegram", reason="exception")
+            raise
+        finally:
+            duration_ms = int((time.monotonic() - start) * 1000)
+            log_kv(
+                logger,
+                "tg_batch_finish",
+                user_id=user_id,
+                batch_id=batch_id,
+                count=len(files),
+                status=status,
+                error=error,
+                duration_ms=duration_ms,
+                media_group_id=media_group_id,
+            )
+            metrics.observe("tg_batch_duration_ms", duration_ms, source="telegram", status=status)
     def _clear_user_timer(self, user_id: int) -> None:
         timer = self.timers.pop(user_id, None)
         if timer:
