@@ -9,6 +9,7 @@ import { recentTags, Tag } from "../api/tags";
 import { bulkAddTag, bulkArchive } from "../api/bulk";
 import { HttpError } from "../api/http";
 import NotesSearchBar from "../components/NotesSearchBar";
+import SideSheet from "../components/SideSheet";
 
 import { Button, Card, Checkbox } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
@@ -21,6 +22,7 @@ const TEXT_EMPTY_HINT = "Попробуйте изменить запрос";
 const TEXT_LOAD_MORE = "Показать ещё";
 
 const SYSTEM_TAGS = new Set(["#video", "#audio", "#photo", "#doc", "#linkfile"]);
+const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".flac"]);
 
 function normalizeTagName(value: string): string {
   const trimmed = value.trim();
@@ -48,6 +50,17 @@ function titleFor(id: string) {
 
 function isStatusBox(id: string) {
   return id === "inbox" || id === "archived" || id === "deleted";
+}
+
+function isAudioNote(note: NoteItem): boolean {
+  const type = (note.type || "").toLowerCase();
+  if (type === "audio" || type === "voice") return true;
+  const mime = (note.mime || "").toLowerCase();
+  if (mime.startsWith("audio/")) return true;
+  const fileName = (note.file_name || "").trim().toLowerCase();
+  if (!fileName || !fileName.includes(".")) return false;
+  const ext = "." + fileName.split(".").pop();
+  return AUDIO_EXTENSIONS.has(ext);
 }
 
 export default function Box(props: { token: string }) {
@@ -129,6 +142,8 @@ export default function Box(props: { token: string }) {
   const [toastMsg, setToastMsg] = useState("");
   const [undoAction, setUndoAction] = useState<null | (() => Promise<void>)>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailNote, setDetailNote] = useState<NoteItem | null>(null);
 
   // bulk mode
   const [selectMode, setSelectMode] = useState(false);
@@ -147,6 +162,15 @@ export default function Box(props: { token: string }) {
   function resetSelection() {
     setSelected({});
     setSelectMode(false);
+  }
+
+  function openDetail(note: NoteItem) {
+    setDetailNote(note);
+    setDetailOpen(true);
+  }
+
+  function closeDetail() {
+    setDetailOpen(false);
   }
 
   // pinned-first stable view (do not mutate original order inside groups)
@@ -544,7 +568,7 @@ export default function Box(props: { token: string }) {
                 </div>
 
                 {!selectMode ? (
-                  <div className="row mt-2.5">
+                  <div className="row mt-2.5 gap-2">
                     {boxId !== "archived" && boxId !== "deleted" ? (
                       <Button
                         variant="ghost"
@@ -554,6 +578,19 @@ export default function Box(props: { token: string }) {
                         aria-label={n.is_pinned ? "Unpin" : "Pin"}
                       >
                         {n.is_pinned ? <Pin size={18} strokeWidth={1.5} className="text-current" /> : <MapPin size={18} strokeWidth={1.5} className="text-current" />}
+                      </Button>
+                    ) : null}
+
+                    {isAudioNote(n) ? (
+                      <Button
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => openDetail(n)}
+                        disabled={busy}
+                        data-testid={`notes-listen-${n.id}`}
+                        aria-label="???????"
+                      >
+                        ???????
                       </Button>
                     ) : null}
 
@@ -625,6 +662,28 @@ export default function Box(props: { token: string }) {
           onClose={() => setToastOpen(false)}
         />
       </div>
+
+      <SideSheet isOpen={detailOpen} onClose={closeDetail} title="Просмотр">
+        {detailNote ? (
+          <Card className="p-3">
+            <div className="small muted">{new Date(detailNote.created_at).toLocaleString()}</div>
+            <div className="font-semibold mt-2">
+              {detailNote.file_name || detailNote.text_preview || "Файл"}
+            </div>
+            {detailNote.text_preview ? (
+              <div className="small mt-2 whitespace-pre-wrap">{detailNote.text_preview}</div>
+            ) : null}
+            {detailNote.url ? (
+              <a href={detailNote.url} target="_blank" rel="noreferrer" className="small muted block mt-2">
+                {detailNote.url}
+              </a>
+            ) : null}
+            {detailNote.tags?.length ? (
+              <div className="small mt-2">Теги: {detailNote.tags.join(" ")}</div>
+            ) : null}
+          </Card>
+        ) : null}
+      </SideSheet>
     </AppShell>
   );
 }

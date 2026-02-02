@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
 import SideSheet from "../components/SideSheet";
-import { Checkbox, Input, Radio } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input, Radio } from "../../ui/primitives";
 import { Code2, FileText, Headphones, Image as ImageIcon, Link2, Video } from "lucide-react";
 
 type StatusFilter = "all" | "inbox" | "archived" | "deleted";
@@ -95,6 +95,8 @@ export default function Library() {
     photo: false,
     code: false,
   });
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailItem, setDetailItem] = useState<LibraryItem | null>(null);
   const progressTimer = useRef<number | null>(null);
 
   function updateStatus(next: StatusFilter) {
@@ -155,6 +157,15 @@ export default function Library() {
     const nextParams = new URLSearchParams(params);
     nextParams.delete("status");
     setParams(nextParams, { replace: true });
+  }
+
+  function openDetail(item: LibraryItem) {
+    setDetailItem(item);
+    setDetailOpen(true);
+  }
+
+  function closeDetail() {
+    setDetailOpen(false);
   }
 
   const filteredItems = useMemo(() => {
@@ -276,7 +287,19 @@ export default function Library() {
                     <span className="text-xs text-[var(--muted2)]">{item.type}</span>
                   </div>
                 </div>
-                <span className="wn-muted text-xs">{item.time}</span>
+                <div className="flex items-center gap-2">
+                  {item.type === "audio" ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => openDetail(item)}
+                      aria-label="???????"
+                    >
+                      ???????
+                    </Button>
+                  ) : null}
+                  <span className="wn-muted text-xs">{item.time}</span>
+                </div>
               </div>
             ))}
 
@@ -336,6 +359,17 @@ export default function Library() {
               </button>
             </div>
           </div>
+        </SideSheet>
+
+        <SideSheet isOpen={detailOpen} onClose={closeDetail} title="????????">
+          {detailItem ? (
+            <Card className="p-3">
+              <div className="small muted">?????: {detailItem.time}</div>
+              <div className="font-semibold mt-2">{detailItem.title}</div>
+              <div className="small mt-2">???: {detailItem.type}</div>
+              <div className="small mt-1">??????: {detailItem.status}</div>
+            </Card>
+          ) : null}
         </SideSheet>
       </div>
     </AppShell>

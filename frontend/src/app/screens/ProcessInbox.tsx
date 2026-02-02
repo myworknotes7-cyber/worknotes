@@ -2434,6 +2434,7 @@ export default function ProcessInbox(props: { token: string }) {
                   const isActive = activeId === noteId;
                   const isSelectionMode = hasSelection;
                   const isQueueMode = mode !== "focus" && !isSelectionMode;
+                  const isAudio = visual.kind === "audio";
 
                   return (
                     <div
@@ -2501,6 +2502,17 @@ export default function ProcessInbox(props: { token: string }) {
 
                         {isQueueMode ? (
                           <div className="fileActions">
+                            {isAudio ? (
+                              <Button
+                                data-testid={`manual-listen-${noteId}`}
+                                variant="secondary"
+                                onClick={() => openFocus(item)}
+                                disabled={!noteId}
+                                aria-label="Слушать"
+                              >
+                                Слушать
+                              </Button>
+                            ) : null}
                             <Button
                               data-testid={`manual-resolve-${noteId}`}
                               onClick={() => (item.conflict_reason || item.needs_review ? openResolve(item) : openFocus(item))}
