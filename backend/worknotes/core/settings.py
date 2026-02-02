@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     pdf_cache_max_total_bytes: int = 100_000_000
     text_max_edit_bytes: int = 2_000_000
 
+    # Telegram batch import
+    tg_batch_max_files: int = 30
+    tg_batch_window_seconds: int = 4
+    tg_batch_media_window_seconds: int = 2
+
     # Background processing (Celery)
     celery_broker_url: str = "redis://localhost:6379/0"
     celery_result_backend: str = "redis://localhost:6379/0"
