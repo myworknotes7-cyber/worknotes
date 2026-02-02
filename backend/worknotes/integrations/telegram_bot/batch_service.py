@@ -38,6 +38,7 @@ class BatchImportService:
         self.media_groups: dict[str, list[FilePayload]] = defaultdict(list)
         self.media_timers: dict[str, asyncio.Handle] = {}
         self.seen_file_ids: dict[int, set[str]] = defaultdict(set)
+        self.user_locks: dict[int, asyncio.Lock] = {}
 
     async def start_upload_session(self, user_id: int) -> None:
         self.active_flags[user_id] = True
@@ -52,6 +53,13 @@ class BatchImportService:
     def is_active(self, user_id: int) -> bool:
         return bool(self.active_flags.get(user_id))
 
+    def _get_lock(self, user_id: int) -> asyncio.Lock:
+        lock = self.user_locks.get(user_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self.user_locks[user_id] = lock
+        return lock
+
     async def handle_file(
         self,
         user_id: int,
@@ -59,56 +67,56 @@ class BatchImportService:
         *,
         media_group_id: Optional[str] = None,
     ) -> bool:
-        if not self.active_flags.get(user_id):
-            return False
+        async with self._get_lock(user_id):
+            if not self.active_flags.get(user_id):
+                return False
 
-        fid = (file.get("file_id") or "").strip()
-        if fid:
-            if fid in self.seen_file_ids[user_id]:
+            fid = (file.get("file_id") or "").strip()
+            if fid:
+                if fid in self.seen_file_ids[user_id]:
+                    return True
+                self.seen_file_ids[user_id].add(fid)
+
+            if media_group_id:
+                group = self.media_groups[media_group_id]
+                group.append(file)
+
+                if len(group) > self.max_batch:
+                    log_kv(
+                        logger,
+                        "tg_batch_reject_limit",
+                        user_id=user_id,
+                        count=len(group),
+                        max_batch=self.max_batch,
+                        media_group_id=media_group_id,
+                    )
+                    metrics.increment("tg_batch_errors_total", reason="limit", source="telegram")
+                    await self._reject_too_many(user_id)
+                    self.media_groups.pop(media_group_id, None)
+                    self._clear_media_timer(media_group_id)
+                    self._cleanup_user(user_id)
+                    return True
+
+                self._schedule_media_flush(media_group_id, user_id)
                 return True
-            self.seen_file_ids[user_id].add(fid)
 
-        if media_group_id:
-            group = self.media_groups[media_group_id]
-            group.append(file)
-
-            if len(group) > self.max_batch:
+            self.batches[user_id].append(file)
+            if len(self.batches[user_id]) > self.max_batch:
                 log_kv(
                     logger,
                     "tg_batch_reject_limit",
                     user_id=user_id,
-                    count=len(group),
+                    count=len(self.batches[user_id]),
                     max_batch=self.max_batch,
-                    media_group_id=media_group_id,
                 )
                 metrics.increment("tg_batch_errors_total", reason="limit", source="telegram")
                 await self._reject_too_many(user_id)
-                self.media_groups.pop(media_group_id, None)
-                self._clear_media_timer(media_group_id)
+                self.batches[user_id] = []
                 self._cleanup_user(user_id)
                 return True
 
-            self._schedule_media_flush(media_group_id, user_id)
+            self._schedule_user_flush(user_id)
             return True
-
-        self.batches[user_id].append(file)
-        if len(self.batches[user_id]) > self.max_batch:
-            log_kv(
-                logger,
-                "tg_batch_reject_limit",
-                user_id=user_id,
-                count=len(self.batches[user_id]),
-                max_batch=self.max_batch,
-            )
-            metrics.increment("tg_batch_errors_total", reason="limit", source="telegram")
-            await self._reject_too_many(user_id)
-            self.batches[user_id] = []
-            self._cleanup_user(user_id)
-            return True
-
-        self._schedule_user_flush(user_id)
-        return True
-
     async def _reject_too_many(self, user_id: int) -> None:
         await self.send_message(user_id, "🚫 Слишком много файлов. Максимум 30.")
 
@@ -127,18 +135,19 @@ class BatchImportService:
         )
 
     async def _flush_user(self, user_id: int) -> None:
-        files = self.batches.pop(user_id, [])
-        batch_id = uuid.uuid4().hex
-        await self._flush_batch(user_id, files, batch_id=batch_id)
-        self._cleanup_user(user_id)
+        async with self._get_lock(user_id):
+            files = self.batches.pop(user_id, [])
+            batch_id = uuid.uuid4().hex
+            await self._flush_batch(user_id, files, batch_id=batch_id)
+            self._cleanup_user(user_id)
 
     async def _flush_media_group(self, media_group_id: str, user_id: int) -> None:
-        files = self.media_groups.pop(media_group_id, [])
-        batch_id = uuid.uuid4().hex
-        await self._flush_batch(user_id, files, batch_id=batch_id, media_group_id=media_group_id)
-        self._clear_media_timer(media_group_id)
-        self._cleanup_user(user_id)
-
+        async with self._get_lock(user_id):
+            files = self.media_groups.pop(media_group_id, [])
+            batch_id = uuid.uuid4().hex
+            await self._flush_batch(user_id, files, batch_id=batch_id, media_group_id=media_group_id)
+            self._clear_media_timer(media_group_id)
+            self._cleanup_user(user_id)
     async def _flush_batch(
         self,
         user_id: int,
@@ -210,4 +219,5 @@ class BatchImportService:
         self._clear_user_timer(user_id)
         self.active_flags.pop(user_id, None)
         self.seen_file_ids.pop(user_id, None)
+        self.user_locks.pop(user_id, None)
         self.batches.pop(user_id, None)
