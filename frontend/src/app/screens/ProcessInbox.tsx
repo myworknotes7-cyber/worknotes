@@ -2470,15 +2470,10 @@ export default function ProcessInbox(props: { token: string }) {
         </SideSheet>
 
         <div className="relative">
-          {!selectionBarHidden ? (
+          {!selectionBarHidden && hasSelection ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
               <Card className="selectionCard">
-                {!hasSelection ? (
-                  <div className="row items-center justify-center small muted" data-testid="selection-hint">
-                    Выберите файлы для действий
-                  </div>
-                ) : (
-                  <div className="selectionActions" data-testid="selection-actionbar">
+                <div className="selectionActions" data-testid="selection-actionbar">
                     <div data-testid="selection-count" className="flex items-center gap-2">
                       Выбрано:
                       <span className="pillAccent">{selectedIds.length}</span>
@@ -2555,7 +2550,6 @@ export default function ProcessInbox(props: { token: string }) {
                       <Trash2 size={14} strokeWidth={1.5} className="text-current" />
                     </Button>
                   </div>
-                )}
               </Card>
             </div>
           ) : null}
@@ -3284,6 +3278,7 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
 
 
 
