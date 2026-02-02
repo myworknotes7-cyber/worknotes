@@ -20,8 +20,6 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url
 ).toString();
-// Avoid worker issues in test/dev environments.
-pdfjs.disableWorker = true;
 
 const SAVE_DEBOUNCE_MS = 900;
 
@@ -55,6 +53,7 @@ export default function DocumentViewer(props: { token: string }) {
   const pdfOptions = useMemo(() => {
     return {
       httpHeaders: props.token ? { Authorization: `Bearer ${props.token}` } : undefined,
+      disableWorker: import.meta.env.MODE === "test",
       disableRange: true,
       disableStream: true,
     };

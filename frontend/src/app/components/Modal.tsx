@@ -32,7 +32,7 @@ export default function Modal({
 
   const sheetClass = cn(
     "sheet",
-    align === "center" ? "rounded-[18px]" : null,
+    align === "center" ? "rounded-[16px]" : null,
     contentClassName
   );
 
