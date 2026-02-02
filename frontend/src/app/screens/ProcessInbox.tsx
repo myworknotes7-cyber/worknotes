@@ -2713,28 +2713,6 @@ export default function ProcessInbox(props: { token: string }) {
                 </div>
               ) : null}
             </Card>
-                {focusAudioStatus === "error" ? (
-                  <div className="small text-[var(--danger)] mb-2">
-                    {focusAudioError || "Не удалось загрузить аудио."}
-                  </div>
-                ) : null}
-                <audio
-                  controls
-                  preload="metadata"
-                  src={focusAudioSrc}
-                  className="w-full"
-                  onLoadStart={() => setFocusAudioStatus("loading")}
-                  onCanPlay={() => setFocusAudioStatus("ready")}
-                  onError={() => {
-                    setFocusAudioStatus("error");
-                    setFocusAudioError("?? Аудио?? Аудио???? Аудио.");
-                  }}
-                />
-                <div className="row mt-2">
-                  <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">Аудио??/Аудио??</a>
-                </div>
-              </Card>
-            ) : null}
           </>
         )}
 
