@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -450,11 +450,12 @@ function AudioPlayer(props: {
   hasNext?: boolean;
   onPrev?: () => void;
   onNext?: () => void;
+  autoPlay?: boolean;
   onLoadStart?: () => void;
   onCanPlay?: () => void;
   onError?: () => void;
 }) {
-  const { src, hasPrev, hasNext, onPrev, onNext, onLoadStart, onCanPlay, onError } = props;
+  const { src, hasPrev, hasNext, onPrev, onNext, autoPlay, onLoadStart, onCanPlay, onError } = props;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -470,6 +471,21 @@ function AudioPlayer(props: {
     setCurrent(0);
     setDuration(0);
   }, [src]);
+
+  useEffect(() => {
+    if (!autoPlay) return;
+    const audio = audioRef.current;
+    if (!audio) return;
+    const play = async () => {
+      try {
+        await audio.play();
+        setPlaying(true);
+      } catch {
+        setPlaying(false);
+      }
+    };
+    void play();
+  }, [autoPlay, src]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -704,6 +720,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusAudioStatusMulti, setFocusAudioStatusMulti] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [focusAudioErrorMulti, setFocusAudioErrorMulti] = useState<string | null>(null);
   const [focusAudioIndex, setFocusAudioIndex] = useState(0);
+  const [focusInlineAudioId, setFocusInlineAudioId] = useState<number | null>(null);
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusSelectionMode, setFocusSelectionMode] = useState(false);
@@ -1415,6 +1432,10 @@ export default function ProcessInbox(props: { token: string }) {
   useEffect(() => {
     if (!selectedIds.length) setSelectionBarHidden(false);
   }, [selectedIds.length]);
+
+  useEffect(() => {
+    setFocusInlineAudioId(null);
+  }, [focusIds.join(",")]);
 
   const syncFocusSelection = useCallback(
     (nextSelectedIds: number[]) => {
@@ -2837,63 +2858,86 @@ export default function ProcessInbox(props: { token: string }) {
             <Card className="p-2 mt-2.5">
               <div className="col overscroll-contain gap-2 max-h-[260px] overflow-y-auto" data-testid="focus-selected-list">
                 {focusDisplayItems.length ? (
-                  focusDisplayItems.map((entry) => (
-                    <div key={entry.id} className="row gap-2.5 items-center" data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
-                      <Checkbox
-                        checked={!!selected[entry.id]}
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                        aria-label={`АудиоАудио???? ${entry.title || "Аудио???"}`}
-                      />
-                      <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                      <div className="col gap-0.5 min-w-0">
-                        <div className="font-semibold truncate">{entry.title || "Файл"}</div>
-                        {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
+                  focusDisplayItems.map((entry) => {
+                    const isAudio = entry.visual.kind === "audio";
+                    const inlineOpen = focusInlineAudioId === entry.id;
+                    const inlineSrc = entry.id ? `/api/files/${entry.id}/download` : "";
+                    const toggleInline = (event: MouseEvent<HTMLElement>) => {
+                      if (!isAudio) return;
+                      event.stopPropagation();
+                      setFocusInlineAudioId((prev) => (prev === entry.id ? null : entry.id));
+                      setFocusAudioStatusMulti("idle");
+                      setFocusAudioErrorMulti(null);
+                    };
+                    return (
+                      <div key={entry.id} className="col gap-2">
+                        <div
+                          className="row gap-2.5 items-center"
+                          data-testid={`focus-selected-item-${entry.id}`}
+                          onClick={(event) => {
+                            if (isAudio) {
+                              toggleInline(event);
+                              return;
+                            }
+                            setSelectedFor(entry.id, !selected[entry.id]);
+                          }}
+                        >
+                          <Checkbox
+                            checked={!!selected[entry.id]}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
+                            aria-label={`\u0410\u0443\u0434\u0438\u043e\u0410\u0443\u0434\u0438\u043e???? ${entry.title || "\u0410\u0443\u0434\u0438\u043e???"}`}
+                          />
+                          {isAudio ? (
+                            <button type="button" className="inline-flex items-center" onClick={toggleInline} aria-label="\u0421\u043b\u0443\u0448\u0430\u0442\u044c">
+                              <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                            </button>
+                          ) : (
+                            <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                          )}
+                          <div className="col gap-0.5 min-w-0">
+                            {isAudio ? (
+                              <button type="button" className="font-semibold truncate text-left" onClick={toggleInline}>
+                                {entry.title || "\u0424\u0430\u0439\u043b"}
+                              </button>
+                            ) : (
+                              <div className="font-semibold truncate">{entry.title || "\u0424\u0430\u0439\u043b"}</div>
+                            )}
+                            {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
+                          </div>
+                        </div>
+                        {isAudio && inlineOpen ? (
+                          <div className="pl-9">
+                            {focusAudioStatusMulti === "loading" ? (
+                              <div className="small muted mb-2">\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u0430\u0443\u0434\u0438\u043e...</div>
+                            ) : null}
+                            {focusAudioStatusMulti === "error" ? (
+                              <div className="small text-[var(--danger)] mb-2">
+                                {focusAudioErrorMulti || "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0430\u0443\u0434\u0438\u043e."}
+                              </div>
+                            ) : null}
+                            <AudioPlayer
+                              src={inlineSrc}
+                              autoPlay
+                              onLoadStart={() => setFocusAudioStatusMulti("loading")}
+                              onCanPlay={() => setFocusAudioStatusMulti("ready")}
+                              onError={() => {
+                                setFocusAudioStatusMulti("error");
+                                setFocusAudioErrorMulti(null);
+                              }}
+                            />
+                          </div>
+                        ) : null}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
-                  <div className="small muted">Нет файлов</div>
+                  <div className="small muted">{"\u041d\u0435\u0442 \u0444\u0430\u0439\u043b\u043e\u0432"}</div>
                 )}
               </div>
             </Card>
-            {focusAudioIds.length > 1 ? (
-              <Card className="p-3 mt-2.5" data-testid="focus-audio-player-multi" aria-busy={focusAudioStatusMulti === "loading"}>
-                {focusAudioStatusMulti === "loading" ? (
-                  <div className="small muted mb-2">Загрузка аудио...</div>
-                ) : null}
-                {focusAudioStatusMulti === "error" ? (
-                  <div className="small text-[var(--danger)] mb-2">
-                    {focusAudioErrorMulti || "Не удалось загрузить аудио."}
-                  </div>
-                ) : null}
-                <AudioPlayer
-                  src={focusAudioMultiSrc}
-                  hasPrev={focusAudioIndex > 0}
-                  hasNext={focusAudioIndex < focusAudioIds.length - 1}
-                  onPrev={() => setFocusAudioIndex((prev) => Math.max(0, prev - 1))}
-                  onNext={() => setFocusAudioIndex((prev) => Math.min(focusAudioIds.length - 1, prev + 1))}
-                  onLoadStart={() => setFocusAudioStatusMulti("loading")}
-                  onCanPlay={() => setFocusAudioStatusMulti("ready")}
-                  onError={() => {
-                    setFocusAudioStatusMulti("error");
-                    setFocusAudioErrorMulti(null);
-                  }}
-                />
-                <div className="row mt-2">
-                  <div className="small muted">{focusAudioIndex + 1} / {focusAudioIds.length}</div>
-                  <a href={focusAudioMultiSrc} target="_blank" rel="noreferrer" className="small muted underline ml-auto">
-                    Открыть/Скачать
-                  </a>
-                </div>
-              </Card>
-            ) : null}
-            <div className="small muted mt-2">
-              Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
-            </div>
-            <div className="small muted mt-1">
-              Источники: {focusAggregate.sources.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
-            </div>
+            <div className="small muted mt-2">{"\u0422\u0438\u043f\u044b:"} {focusAggregate.types.map((entry) => `${entry.label} \u00d7${entry.count}`).join(", ") || "-"}</div>
+            <div className="small muted mt-1">{"\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u0438:"} {focusAggregate.sources.map((entry) => `${entry.label} \u00d7${entry.count}`).join(", ") || "-"}</div>
           </>
         ) : (
           <>
@@ -2905,23 +2949,22 @@ export default function ProcessInbox(props: { token: string }) {
                 {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
                 <div className="col gap-1 min-w-0">
                   <div className="font-semibold truncate" data-testid="focus-file-name">
-                    {focusDisplayTitle || "Файл"}
+                    {focusDisplayTitle || "\u0424\u0430\u0439\u043b"}
                   </div>
-                  <div className="small">Тип: {focusDisplayType || "-"}</div>
-                  <div className="small">Источник: {focusDisplaySource || "-"}</div>
+                  <div className="small">{"\u0422\u0438\u043f:"} {focusDisplayType || "-"}</div>
+                  <div className="small">{"\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a:"} {focusDisplaySource || "-"}</div>
                 </div>
               </div>
               {focusAudioEligible ? (
                 <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-audio-player" aria-busy={focusAudioStatus === "loading"}>
                   {focusAudioStatus === "loading" ? (
-                    <div className="small muted mb-2">Загрузка аудио...</div>
+                    <div className="small muted mb-2">{"\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u0430\u0443\u0434\u0438\u043e..."}</div>
                   ) : null}
                   {focusAudioStatus === "error" ? (
                     <div className="small text-[var(--danger)] mb-2">
-                      {focusAudioError || "Не удалось загрузить аудио."}
+                      {focusAudioError || "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0430\u0443\u0434\u0438\u043e."}
                     </div>
                   ) : null}
-                  
                   <AudioPlayer
                     src={focusAudioSrc}
                     onLoadStart={() => setFocusAudioStatus("loading")}
@@ -2933,7 +2976,7 @@ export default function ProcessInbox(props: { token: string }) {
                   />
                   <div className="row mt-2">
                     <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">
-                      Открыть/Скачать
+                      {"\u041e\u0442\u043a\u0440\u044b\u0442\u044c/\u0421\u043a\u0430\u0447\u0430\u0442\u044c"}
                     </a>
                   </div>
                 </div>
@@ -3278,6 +3321,12 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
+
+
+
+
+
 
 
 
