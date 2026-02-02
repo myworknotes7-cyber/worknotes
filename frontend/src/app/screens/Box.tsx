@@ -560,6 +560,9 @@ export default function Box(props: { token: string }) {
 
         {items.length ? (
           <div>
+            <div className="small muted mb-1.5">
+              Показано {items.length} из {total}
+            </div>
             <Button
               data-testid="notes-load-more"
               onClick={async () => {

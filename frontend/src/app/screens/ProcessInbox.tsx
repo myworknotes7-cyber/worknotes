@@ -540,6 +540,7 @@ export default function ProcessInbox(props: { token: string }) {
 
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
+  const [inboxTotal, setInboxTotal] = useState<number | null>(null);
 
   useEffect(() => {
     setDraftShowIgnored(showIgnored);
@@ -691,8 +692,10 @@ export default function ProcessInbox(props: { token: string }) {
       try {
         const inboxRes = await listNotes({ status: "inbox", page: 1, page_size: 200 }, props.token);
         setInboxItems(inboxRes.items ?? []);
+        setInboxTotal(typeof inboxRes.total === "number" ? inboxRes.total : null);
       } catch {
         setInboxItems([]);
+        setInboxTotal(null);
       }
 
       const allowed = new Set(
@@ -2501,8 +2504,13 @@ export default function ProcessInbox(props: { token: string }) {
           ))}
         </div>
 
-        {!loading && !error && hasMorePreview ? (
+        {!loading && !error && (hasMorePreview || previewItems.length) ? (
           <div className="mt-2">
+            <div className="small muted mb-1.5">
+              {search
+                ? `Показано ${filteredItems.length}`
+                : `Показано ${previewItems.length}${inboxTotal != null ? ` из ${inboxTotal}` : ""}`}
+            </div>
             <Button
               data-testid="manual-load-more"
               onClick={() => void loadMorePreview()}
