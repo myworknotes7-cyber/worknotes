@@ -447,66 +447,66 @@ async def resolve_autosort_apply(
 
 async def undo_autosort_run(user_id: int, run_id: str | None) -> dict:
     async with SessionLocal() as s:
-        if run_id:
-            res = await s.execute(select(AutoSortRun).where(AutoSortRun.user_id == user_id, AutoSortRun.id == run_id))
-            run = res.scalar_one_or_none()
-        else:
-            res = await s.execute(
-                select(AutoSortRun)
-                .where(AutoSortRun.user_id == user_id)
-                .order_by(AutoSortRun.created_at.desc())
-                .limit(1)
-            )
-            run = res.scalar_one_or_none()
+        async with s.begin():
+            if run_id:
+                res = await s.execute(select(AutoSortRun).where(AutoSortRun.user_id == user_id, AutoSortRun.id == run_id))
+                run = res.scalar_one_or_none()
+            else:
+                res = await s.execute(
+                    select(AutoSortRun)
+                    .where(AutoSortRun.user_id == user_id)
+                    .order_by(AutoSortRun.created_at.desc())
+                    .limit(1)
+                )
+                run = res.scalar_one_or_none()
 
-        if not run:
-            return {"undone_count": 0, "by_tag": {}}
+            if not run:
+                return {"undone_count": 0, "by_tag": {}}
 
-        items = list((run.payload or {}).get("items") or [])
-        by_tag: dict[str, int] = defaultdict(int)
-        removed_notes = 0
+            items = list((run.payload or {}).get("items") or [])
+            by_tag: dict[str, int] = defaultdict(int)
+            removed_notes = 0
 
-        for item in items:
-            note_id = int(item.get("note_id") or 0)
-            if not note_id:
-                continue
+            for item in items:
+                note_id = int(item.get("note_id") or 0)
+                if not note_id:
+                    continue
 
-            res_note = await s.execute(
-                select(Note)
-                .where(Note.user_id == user_id, Note.id == note_id)
-                .options(selectinload(Note.tags))
-            )
-            note = res_note.scalar_one_or_none()
-            if not note:
-                continue
+                res_note = await s.execute(
+                    select(Note)
+                    .where(Note.user_id == user_id, Note.id == note_id)
+                    .options(selectinload(Note.tags))
+                )
+                note = res_note.scalar_one_or_none()
+                if not note:
+                    continue
 
-            changed = False
-            tags_to_remove = _tags_to_apply(item.get("tags_added") or [])
-            if tags_to_remove and note.tags:
-                remaining = []
-                removed_any = False
-                for tag in note.tags:
-                    norm = _normalize_tag(tag.name)
-                    if norm and norm in tags_to_remove:
-                        by_tag[norm] += 1
-                        removed_any = True
-                    else:
-                        remaining.append(tag)
-                note.tags = remaining
-                if removed_any:
+                changed = False
+                tags_to_remove = _tags_to_apply(item.get("tags_added") or [])
+                if tags_to_remove and note.tags:
+                    remaining = []
+                    removed_any = False
+                    for tag in note.tags:
+                        norm = _normalize_tag(tag.name)
+                        if norm and norm in tags_to_remove:
+                            by_tag[norm] += 1
+                            removed_any = True
+                        else:
+                            remaining.append(tag)
+                    note.tags = remaining
+                    if removed_any:
+                        changed = True
+
+                primary_domain = item.get("primary_domain")
+                primary_norm = normalize_domain(primary_domain) if primary_domain else ""
+                if primary_norm and note.domain == primary_norm:
+                    note.domain = None
                     changed = True
 
-            primary_domain = item.get("primary_domain")
-            primary_norm = normalize_domain(primary_domain) if primary_domain else ""
-            if primary_norm and note.domain == primary_norm:
-                note.domain = None
-                changed = True
+                if changed:
+                    removed_notes += 1
 
-            if changed:
-                removed_notes += 1
-
-        await s.commit()
-        return {"undone_count": removed_notes, "by_tag": dict(by_tag)}
+            return {"undone_count": removed_notes, "by_tag": dict(by_tag)}
 
 
 async def quick_apply_autosort(user_id: int) -> dict:

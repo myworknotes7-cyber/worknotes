@@ -108,6 +108,7 @@ def isolate_db(request, test_db_url):
         from sqlalchemy import text
         if os.getenv("PYTEST_DEBUG_DB") == "1":
             print("DB setup start", test_db_url, flush=True)
+        # Ensure init_db uses the same engine as test setup.
         if str(session_module.engine.url) != test_db_url:
             await session_module.engine.dispose()
             new_engine = create_async_engine(
@@ -117,6 +118,7 @@ def isolate_db(request, test_db_url):
             )
             session_module.engine = new_engine
             session_module.SessionLocal.configure(bind=new_engine)
+        init_db_module.engine = session_module.engine
 
         async with session_module.engine.begin() as conn:
             await conn.run_sync(models_module.Base.metadata.drop_all)
