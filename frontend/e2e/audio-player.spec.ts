@@ -24,15 +24,15 @@ async function fetchToken(request, label: string) {
   return JSON.parse(body) as { access_token: string };
 }
 
-test("listen opens audio player in focus", async ({ page, request }) => {
-  const tokenJson = await fetchToken(request, "audio-player");
+async function runAudioPlayerFlow(page, request, label: string) {
+  const tokenJson = await fetchToken(request, label);
   const token = tokenJson.access_token as string;
 
   await page.addInitScript(({ token }) => {
     localStorage.setItem("worknotes_token", token);
   }, { token });
 
-  const seed = await devSeedE2E(request, token, "audio-player");
+  const seed = await devSeedE2E(request, token, label);
   expect(seed.manual_queue.ids.length).toBeGreaterThan(0);
 
   let audioId: number | null = null;
@@ -64,4 +64,24 @@ test("listen opens audio player in focus", async ({ page, request }) => {
 
   const audio = page.locator("[data-testid='focus-audio-player'] audio");
   await expect(audio).toHaveAttribute("src", `/api/files/${audioId}/download`);
+}
+
+test("listen opens audio player in focus (tg webapp)", async ({ page, request }) => {
+  await runAudioPlayerFlow(page, request, "audio-player-tg");
+});
+
+test("listen opens audio player in focus (browser)", async ({ page, request }) => {
+  await page.unroute("https://telegram.org/js/telegram-web-app.js");
+  await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
+    route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: "",
+    });
+  });
+  await page.addInitScript(() => {
+    delete (window as any).Telegram;
+  });
+
+  await runAudioPlayerFlow(page, request, "audio-player-web");
 });
