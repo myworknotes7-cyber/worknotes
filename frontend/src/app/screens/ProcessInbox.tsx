@@ -2258,86 +2258,92 @@ export default function ProcessInbox(props: { token: string }) {
         </SideSheet>
 
         <div className="relative">
-          {!selectionBarHidden && hasSelection ? (
+          {!selectionBarHidden ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
               <Card className="selectionCard">
-                <div className="selectionActions" data-testid="selection-actionbar">
-                  <div data-testid="selection-count" className="flex items-center gap-2">
-                    Выбрано:
-                    <span className="pillAccent">{selectedIds.length}</span>
+                {!hasSelection ? (
+                  <div className="row items-center justify-center small muted" data-testid="selection-hint">
+                    Выберите файлы для действий
                   </div>
-                  {actionBusy ? <div className="small muted">Обрабатывается...</div> : null}
-                  <Button
-                    data-testid="action-selectall"
-                    variant="ghost"
-                    title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                    onClick={allVisibleSelected ? clearSelection : selectAllVisible}
-                    disabled={actionBusy || !filteredItems.length}
-                    aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                  >
-                    <Check size={14} strokeWidth={1.5} className="text-current" />
-                  </Button>
-                  <Button
-                    data-testid="action-clear-selection"
-                    variant="ghost"
-                    title="Снять выделение"
-                    onClick={clearSelection}
-                    disabled={actionBusy}
-                    aria-label="Снять выделение"
-                  >
-                    <X size={14} strokeWidth={1.5} className="text-current" />
-                  </Button>
-                  <Button
-                    data-testid="selection-tag"
-                    variant="ghost"
-                    title="Тег"
-                    onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                    disabled={actionBusy}
-                    aria-label="Тег"
-                  >
-                    <Tag size={14} strokeWidth={1.5} className="text-current" />
-                  </Button>
-                  <Button
-                    data-testid="action-focus"
-                    variant="primary"
-                    title={focusActionLabel}
-                    onClick={() => openFocusIds(selectedIds, undefined, true)}
-                    disabled={actionBusy || !focusEnabled}
-                    aria-label={focusActionLabel}
-                  >
-                    <Eye size={14} strokeWidth={1.5} className="text-current" />
-                  </Button>
-                  <Button
-                    data-testid="selection-archive"
-                    variant="ghost"
-                    title="Архив"
-                    onClick={() => openArchiveConfirm(selectedIds)}
-                    disabled={actionBusy}
-                    aria-label="Архив"
-                  >
-                    <Archive size={14} strokeWidth={1.5} className="text-current" />
-                  </Button>
-                  <Button
-                    data-testid="selection-ignore"
-                    variant="ghost"
-                    title="Игнор"
-                    onClick={() => void applyBulkIgnore(selectedIds)}
-                    disabled={actionBusy}
-                    aria-label="Игнор"
-                  >
-                    <Ban size={14} strokeWidth={1.5} className="text-current" />
-                  </Button>
-                  <Button
-                    data-testid="selection-delete"
-                    variant="ghost"
-                    title="Удалить"
-                    onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                    disabled={actionBusy}
-                    aria-label="Удалить"
-                  >
-                    <Trash2 size={14} strokeWidth={1.5} className="text-current" />
-                  </Button>
-                </div>
+                ) : (
+                  <div className="selectionActions" data-testid="selection-actionbar">
+                    <div data-testid="selection-count" className="flex items-center gap-2">
+                      Выбрано:
+                      <span className="pillAccent">{selectedIds.length}</span>
+                    </div>
+                    {actionBusy ? <div className="small muted">Обрабатывается...</div> : null}
+                    <Button
+                      data-testid="action-selectall"
+                      variant="ghost"
+                      title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                      onClick={allVisibleSelected ? clearSelection : selectAllVisible}
+                      disabled={actionBusy || !filteredItems.length}
+                      aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                    >
+                      <Check size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="action-clear-selection"
+                      variant="ghost"
+                      title="Снять выделение"
+                      onClick={clearSelection}
+                      disabled={actionBusy}
+                      aria-label="Снять выделение"
+                    >
+                      <X size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-tag"
+                      variant="ghost"
+                      title="Тег"
+                      onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                      disabled={actionBusy}
+                      aria-label="Тег"
+                    >
+                      <Tag size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="action-focus"
+                      variant="primary"
+                      title={focusActionLabel}
+                      onClick={() => openFocusIds(selectedIds, undefined, true)}
+                      disabled={actionBusy || !focusEnabled}
+                      aria-label={focusActionLabel}
+                    >
+                      <Eye size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-archive"
+                      variant="ghost"
+                      title="Архив"
+                      onClick={() => openArchiveConfirm(selectedIds)}
+                      disabled={actionBusy}
+                      aria-label="Архив"
+                    >
+                      <Archive size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-ignore"
+                      variant="ghost"
+                      title="Игнор"
+                      onClick={() => void applyBulkIgnore(selectedIds)}
+                      disabled={actionBusy}
+                      aria-label="Игнор"
+                    >
+                      <Ban size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                    <Button
+                      data-testid="selection-delete"
+                      variant="ghost"
+                      title="Удалить"
+                      onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+                      disabled={actionBusy}
+                      aria-label="Удалить"
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} className="text-current" />
+                    </Button>
+                  </div>
+                )}
               </Card>
             </div>
           ) : null}
@@ -2426,8 +2432,8 @@ export default function ProcessInbox(props: { token: string }) {
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
                   const isActive = activeId === noteId;
-                  const isQueueMode = mode !== "focus";
                   const isSelectionMode = hasSelection;
+                  const isQueueMode = mode !== "focus" && !isSelectionMode;
 
                   return (
                     <div
