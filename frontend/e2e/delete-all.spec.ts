@@ -44,8 +44,7 @@ test("delete all data removes all notes counters", async ({ page, request }) => 
   await expect(page.getByTestId("tile-inbox")).toBeVisible();
 
   // open settings
-  await page.getByTestId("settings-open").click();
-  await page.getByRole("menuitem", { name: /Настройки/ }).click();
+  await page.goto("/#/settings");
   await expect(page).toHaveURL(/#\/settings/);
 
   const deleteRespPromise = page.waitForResponse((resp) =>

@@ -50,17 +50,17 @@ test("Resolve single -> Unsorted -> item removed", async ({ page, request }) => 
 
   await expect(page.getByTestId("resolve-modal")).toBeVisible();
 
-  const applyToggle = page.getByTestId("resolve-apply-system-tags");
-  await expect(applyToggle).toBeVisible();
-  await expect(applyToggle).toBeChecked();
-  await applyToggle.setChecked(false);
-  await expect(applyToggle).not.toBeChecked();
-
   const domainSelect = page.getByTestId("resolve-domain-select");
   await expect(domainSelect).toBeEnabled();
   await domainSelect.selectOption({ value: "unsorted" }).catch(async () => {
     await domainSelect.selectOption({ label: /Без\s*сортировки|Unsorted/i });
   });
+
+  const applyToggle = page.getByTestId("resolve-apply-system-tags");
+  await expect(applyToggle).toBeVisible();
+  await expect(applyToggle).toBeChecked();
+  await applyToggle.setChecked(false);
+  await expect(applyToggle).not.toBeChecked();
 
   const applyBtn = page.getByTestId("resolve-apply-button");
   await expect(applyBtn).toBeEnabled();

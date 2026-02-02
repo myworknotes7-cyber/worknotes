@@ -48,8 +48,9 @@ test("Select all / clear selection", async ({ page, request }) => {
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).toBeChecked();
 
   await page.getByTestId("action-selectall").click();
-  await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
-  await expect(page.getByTestId("selection-hint")).toHaveCount(0);
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+  await expect(page.getByTestId("selection-hint")).toBeVisible();
+  await expect(page.getByTestId("selection-actionbar")).toHaveCount(0);
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).not.toBeChecked();
 });
 

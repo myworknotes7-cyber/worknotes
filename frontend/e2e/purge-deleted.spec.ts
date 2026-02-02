@@ -67,8 +67,7 @@ test("purge deleted removes notes from trash", async ({ page, request }) => {
     .toBeGreaterThan(0);
 
   // open settings and purge
-  await page.getByTestId("settings-open").click();
-  await page.getByRole("menuitem", { name: /Настройки/ }).click();
+  await page.goto("/#/settings");
   await expect(page).toHaveURL(/#\/settings/);
 
   const purgeRespPromise = page.waitForResponse((resp) =>

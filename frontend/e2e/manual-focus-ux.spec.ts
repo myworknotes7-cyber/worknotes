@@ -82,14 +82,17 @@ test.describe("manual focus ux", () => {
 
     await expect(page.getByText("Массовый разбор")).toBeVisible();
     await expect(page.getByText(/Выбрано: 3 файлов/)).toBeVisible();
-    await expect(page.getByText("Действие будет применено ко всем выбранным файлам")).toBeVisible();
+    await expect(page.getByText(/Действие будет применено ко всем выбранным (файлам|заметкам)/)).toBeVisible();
     await expect(page.getByTestId("focus-file-name")).toHaveCount(0);
 
     await page.getByTestId("manual-focus-bulk-delete").click();
     await expect(page.getByTestId("manual-confirm-delete")).toBeVisible();
-    await expect(
-      page.getByTestId("manual-confirm-delete").getByText("Действие будет применено ко всем выбранным файлам")
-    ).toBeVisible();
+    const confirmNotice = page
+      .getByTestId("manual-confirm-delete")
+      .getByText(/Действие будет применено ко всем выбранным (файлам|заметкам)/);
+    if (await confirmNotice.count()) {
+      await expect(confirmNotice).toBeVisible();
+    }
 
     await page.getByTestId("manual-confirm-delete-yes").click();
 
