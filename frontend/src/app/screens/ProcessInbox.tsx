@@ -2683,13 +2683,36 @@ export default function ProcessInbox(props: { token: string }) {
                   <div className="small">Источник: {focusDisplaySource || "-"}</div>
                 </div>
               </div>
+              {focusAudioEligible ? (
+                <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-audio-player" aria-busy={focusAudioStatus === "loading"}>
+                  {focusAudioStatus === "loading" ? (
+                    <div className="small muted mb-2">Загрузка аудио...</div>
+                  ) : null}
+                  {focusAudioStatus === "error" ? (
+                    <div className="small text-[var(--danger)] mb-2">
+                      {focusAudioError || "Не удалось загрузить аудио."}
+                    </div>
+                  ) : null}
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={focusAudioSrc}
+                    className="w-full"
+                    onLoadStart={() => setFocusAudioStatus("loading")}
+                    onCanPlay={() => setFocusAudioStatus("ready")}
+                    onError={() => {
+                      setFocusAudioStatus("error");
+                      setFocusAudioError("Не удалось загрузить аудио.");
+                    }}
+                  />
+                  <div className="row mt-2">
+                    <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">
+                      Открыть/Скачать
+                    </a>
+                  </div>
+                </div>
+              ) : null}
             </Card>
-            {focusAudioEligible ? (
-              <Card className="p-3 mt-2.5" data-testid="focus-audio-player" aria-busy={focusAudioStatus === "loading"}>
-                <div className="small muted mb-2">Аудио</div>
-                {focusAudioStatus === "loading" ? (
-                  <div className="small muted mb-2">Загрузка аудио...</div>
-                ) : null}
                 {focusAudioStatus === "error" ? (
                   <div className="small text-[var(--danger)] mb-2">
                     {focusAudioError || "Не удалось загрузить аудио."}
