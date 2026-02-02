@@ -30,9 +30,14 @@ import {
   Image as ImageIcon,
   Link2,
   Music2,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   Tag,
   Trash2,
+  Volume2,
   Video,
   X,
 } from "lucide-react";
@@ -297,6 +302,14 @@ function formatShortDate(value: string | null | undefined): string {
     minute: "2-digit",
   });
 }
+function formatPlayerTime(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return "0:00";
+  const total = Math.floor(value);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
 
 function getSourceLabel(item: PreviewItem | null, note: NoteItem | null): string {
   const primary = (item?.primary_domain ?? "").trim();
@@ -429,6 +442,175 @@ function getSeedInfo(rawTitle: string): { type: string; icon: ReactNode } | null
     return { type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
   }
   return { type: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+}
+
+function AudioPlayer(props: {
+  src: string;
+  hasPrev?: boolean;
+  hasNext?: boolean;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onLoadStart?: () => void;
+  onCanPlay?: () => void;
+  onError?: () => void;
+}) {
+  const { src, hasPrev, hasNext, onPrev, onNext, onLoadStart, onCanPlay, onError } = props;
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.pause();
+    setPlaying(false);
+    setCurrent(0);
+    setDuration(0);
+  }, [src]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    function handleTime() {
+      setCurrent(audio.currentTime || 0);
+    }
+    function handleMeta() {
+      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    }
+    function handleEnded() {
+      setPlaying(false);
+    }
+    function handleVolume() {
+      setVolume(audio.volume);
+      setMuted(audio.muted);
+    }
+    audio.addEventListener("timeupdate", handleTime);
+    audio.addEventListener("loadedmetadata", handleMeta);
+    audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("volumechange", handleVolume);
+    return () => {
+      audio.removeEventListener("timeupdate", handleTime);
+      audio.removeEventListener("loadedmetadata", handleMeta);
+      audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("volumechange", handleVolume);
+    };
+  }, []);
+
+  async function togglePlay() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try {
+        await audio.play();
+        setPlaying(true);
+      } catch {
+        setPlaying(false);
+      }
+    } else {
+      audio.pause();
+      setPlaying(false);
+    }
+  }
+
+  function updateSeek(next: number) {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(next)) return;
+    audio.currentTime = next;
+    setCurrent(next);
+  }
+
+  function updateVolume(next: number) {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(next)) return;
+    audio.volume = Math.min(1, Math.max(0, next));
+    if (audio.volume == 0) audio.muted = true;
+    else audio.muted = false;
+  }
+
+  function toggleMute() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = !audio.muted;
+    setMuted(audio.muted);
+  }
+
+  return (
+    <div className="flex flex-nowrap items-center gap-1 rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface2)] px-2 py-1 w-full max-w-full">
+      <button
+        type="button"
+        className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
+        onClick={hasPrev ? onPrev : undefined}
+        disabled={!hasPrev}
+        aria-label="\u041f\u0440\u0435\u0434\u044b\u0434\u0443\u0449\u0438\u0439 \u0442\u0440\u0435\u043a"
+      >
+        <SkipBack size={13} strokeWidth={1.7} className="text-[var(--text)]" />
+      </button>
+      <button
+        type="button"
+        className="h-7 w-7 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
+        onClick={togglePlay}
+        aria-label={playing ? "\u041f\u0430\u0443\u0437\u0430" : "\u0421\u043b\u0443\u0448\u0430\u0442\u044c"}
+      >
+        {playing ? <Pause size={15} strokeWidth={1.7} /> : <Play size={15} strokeWidth={1.7} />}
+      </button>
+      <div className={`flex items-center gap-0.5 shrink-0 ${playing ? "" : "opacity-40"}`} aria-hidden="true">
+        <span className={`h-1.5 w-0.5 rounded-full bg-[var(--muted)] ${playing ? "animate-pulse" : ""}`} style={{ animationDelay: "0ms" }} />
+        <span className={`h-2.5 w-0.5 rounded-full bg-[var(--muted)] ${playing ? "animate-pulse" : ""}`} style={{ animationDelay: "120ms" }} />
+        <span className={`h-1.5 w-0.5 rounded-full bg-[var(--muted)] ${playing ? "animate-pulse" : ""}`} style={{ animationDelay: "240ms" }} />
+      </div>
+      <div className="text-[10px] tabular-nums min-w-[44px] shrink-0 whitespace-nowrap">
+        -{formatPlayerTime(Math.max(0, duration - current))}
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(0.1, duration || 0)}
+        step={0.1}
+        value={Math.min(current, duration || 0)}
+        onChange={(e) => updateSeek(Number(e.target.value))}
+        className="flex-1 min-w-[64px] accent-[var(--accent)]"
+        aria-label="\u041f\u0440\u043e\u0433\u0440\u0435\u0441\u0441"
+      />
+      <button
+        type="button"
+        className={`h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center ${muted ? "opacity-60" : ""}`}
+        onClick={toggleMute}
+        aria-label={muted ? "\u0412\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0432\u0443\u043a" : "\u0412\u044b\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0432\u0443\u043a"}
+      >
+        <Volume2 size={13} strokeWidth={1.7} />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={muted ? 0 : volume}
+        onChange={(e) => updateVolume(Number(e.target.value))}
+        className="w-12 min-w-[36px] accent-[var(--accent)]"
+        aria-label="\u0413\u0440\u043e\u043c\u043a\u043e\u0441\u0442\u044c"
+      />
+      <button
+        type="button"
+        className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
+        onClick={hasNext ? onNext : undefined}
+        disabled={!hasNext}
+        aria-label="\u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0442\u0440\u0435\u043a"
+      >
+        <SkipForward size={13} strokeWidth={1.7} className="text-[var(--text)]" />
+      </button>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onLoadStart={onLoadStart}
+        onCanPlay={onCanPlay}
+        onError={onError}
+      />
+    </div>
+  );
 }
 
 function FileVisual(props: {
@@ -2671,7 +2853,7 @@ export default function ProcessInbox(props: { token: string }) {
                       />
                       <FileVisual visual={entry.visual} size={28} showThumb={false} />
                       <div className="col gap-0.5 min-w-0">
-                        <div className="font-semibold">{entry.title || "Файл"}</div>
+                        <div className="font-semibold truncate">{entry.title || "Файл"}</div>
                         {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
                       </div>
                     </div>
@@ -2691,36 +2873,19 @@ export default function ProcessInbox(props: { token: string }) {
                     {focusAudioErrorMulti || "Не удалось загрузить аудио."}
                   </div>
                 ) : null}
-                <div className="row items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setFocusAudioIndex((prev) => Math.max(0, prev - 1))}
-                    disabled={focusAudioIndex <= 0}
-                  >
-                    Назад
-                  </Button>
-                  <audio
-                    controls
-                    preload="metadata"
-                    src={focusAudioMultiSrc}
-                    className="flex-1"
-                    onLoadStart={() => setFocusAudioStatusMulti("loading")}
-                    onCanPlay={() => setFocusAudioStatusMulti("ready")}
-                    onError={() => {
-                      setFocusAudioStatusMulti("error");
-                      setFocusAudioErrorMulti("Не удалось загрузить аудио.");
-                    }}
-                  />
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setFocusAudioIndex((prev) => Math.min(focusAudioIds.length - 1, prev + 1))}
-                    disabled={focusAudioIndex >= focusAudioIds.length - 1}
-                  >
-                    Вперед
-                  </Button>
-                </div>
+                <AudioPlayer
+                  src={focusAudioMultiSrc}
+                  hasPrev={focusAudioIndex > 0}
+                  hasNext={focusAudioIndex < focusAudioIds.length - 1}
+                  onPrev={() => setFocusAudioIndex((prev) => Math.max(0, prev - 1))}
+                  onNext={() => setFocusAudioIndex((prev) => Math.min(focusAudioIds.length - 1, prev + 1))}
+                  onLoadStart={() => setFocusAudioStatusMulti("loading")}
+                  onCanPlay={() => setFocusAudioStatusMulti("ready")}
+                  onError={() => {
+                    setFocusAudioStatusMulti("error");
+                    setFocusAudioErrorMulti(null);
+                  }}
+                />
                 <div className="row mt-2">
                   <div className="small muted">{focusAudioIndex + 1} / {focusAudioIds.length}</div>
                   <a href={focusAudioMultiSrc} target="_blank" rel="noreferrer" className="small muted underline ml-auto">
@@ -2745,7 +2910,7 @@ export default function ProcessInbox(props: { token: string }) {
               <div className="row gap-2.5 items-center">
                 {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
                 <div className="col gap-1 min-w-0">
-                  <div className="font-semibold" data-testid="focus-file-name">
+                  <div className="font-semibold truncate" data-testid="focus-file-name">
                     {focusDisplayTitle || "Файл"}
                   </div>
                   <div className="small">Тип: {focusDisplayType || "-"}</div>
@@ -2762,16 +2927,14 @@ export default function ProcessInbox(props: { token: string }) {
                       {focusAudioError || "Не удалось загрузить аудио."}
                     </div>
                   ) : null}
-                  <audio
-                    controls
-                    preload="metadata"
+                  
+                  <AudioPlayer
                     src={focusAudioSrc}
-                    className="w-full"
                     onLoadStart={() => setFocusAudioStatus("loading")}
                     onCanPlay={() => setFocusAudioStatus("ready")}
                     onError={() => {
                       setFocusAudioStatus("error");
-                      setFocusAudioError("Не удалось загрузить аудио.");
+                      setFocusAudioError(null);
                     }}
                   />
                   <div className="row mt-2">
@@ -3121,6 +3284,8 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
+
 
 
 
