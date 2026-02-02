@@ -517,6 +517,8 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusPressedAction, setFocusPressedAction] = useState<string | null>(null);
   const [focusPulseIds, setFocusPulseIds] = useState<Record<number, true>>({});
   const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
+  const [focusAudioStatus, setFocusAudioStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [focusAudioError, setFocusAudioError] = useState<string | null>(null);
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusSelectionMode, setFocusSelectionMode] = useState(false);
@@ -724,7 +726,7 @@ export default function ProcessInbox(props: { token: string }) {
       setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
       return mergedItems;
     } catch (e: any) {
-      setError(e?.message ?? "???? ?????????????? ?????????????????? ???????????? ??????????????");
+      setError(e?.message ?? "???? АудиоАудио???? АудиоАудиоАудио??? АудиоАудио?? АудиоАудио????");
       return [] as PreviewItem[];
     } finally {
       setLoading(false);
@@ -2101,6 +2103,11 @@ export default function ProcessInbox(props: { token: string }) {
     };
   }, [focusId, focusSingle, props.token]);
 
+  useEffect(() => {
+    setFocusAudioStatus("idle");
+    setFocusAudioError(null);
+  }, [focusId, focusAudioEligible]);
+
   function focusArchive() {
     if (!focusId) return;
     openArchiveConfirm([focusId]);
@@ -2639,7 +2646,7 @@ export default function ProcessInbox(props: { token: string }) {
                         checked={!!selected[entry.id]}
                         onClick={(event) => event.stopPropagation()}
                         onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                        aria-label={`?????????????? ${entry.title || "????????"}`}
+                        aria-label={`АудиоАудио???? ${entry.title || "Аудио???"}`}
                       />
                       <FileVisual visual={entry.visual} size={28} showThumb={false} />
                       <div className="col gap-0.5 min-w-0">
@@ -2678,11 +2685,30 @@ export default function ProcessInbox(props: { token: string }) {
               </div>
             </Card>
             {focusAudioEligible ? (
-              <Card className="p-3 mt-2.5" data-testid="focus-audio-player">
+              <Card className="p-3 mt-2.5" data-testid="focus-audio-player" aria-busy={focusAudioStatus === "loading"}>
                 <div className="small muted mb-2">Аудио</div>
-                <audio controls preload="metadata" src={focusAudioSrc} className="w-full" />
+                {focusAudioStatus === "loading" ? (
+                  <div className="small muted mb-2">Загрузка аудио...</div>
+                ) : null}
+                {focusAudioStatus === "error" ? (
+                  <div className="small text-[var(--danger)] mb-2">
+                    {focusAudioError || "Не удалось загрузить аудио."}
+                  </div>
+                ) : null}
+                <audio
+                  controls
+                  preload="metadata"
+                  src={focusAudioSrc}
+                  className="w-full"
+                  onLoadStart={() => setFocusAudioStatus("loading")}
+                  onCanPlay={() => setFocusAudioStatus("ready")}
+                  onError={() => {
+                    setFocusAudioStatus("error");
+                    setFocusAudioError("?? Аудио?? Аудио???? Аудио.");
+                  }}
+                />
                 <div className="row mt-2">
-                  <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">Открыть/Скачать</a>
+                  <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">Аудио??/Аудио??</a>
                 </div>
               </Card>
             ) : null}
@@ -2832,7 +2858,7 @@ export default function ProcessInbox(props: { token: string }) {
 
       {createRuleOpen ? (
         <Modal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
-          <div className="font-bold mb-2">?????????????? ??????????????</div>
+          <div className="font-bold mb-2">АудиоАудио???? АудиоАудио????</div>
           <div className="col gap-2">
             <label className="row gap-2">
               <Radio
@@ -2840,7 +2866,7 @@ export default function ProcessInbox(props: { token: string }) {
                 checked={createRuleMode === "domain"}
                 onChange={() => setCreateRuleMode("domain")}
               />
-              ???? ????????????
+              ???? АудиоАудио??
             </label>
             <label className="row gap-2">
               <Radio
@@ -2848,7 +2874,7 @@ export default function ProcessInbox(props: { token: string }) {
                 checked={createRuleMode === "type"}
                 onChange={() => setCreateRuleMode("type")}
               />
-              ???? ???????? ??????????
+              ???? Аудио??? АудиоАудио
             </label>
             <label className="row gap-2">
               <Radio
@@ -2856,18 +2882,18 @@ export default function ProcessInbox(props: { token: string }) {
                 checked={createRuleMode === "extension"}
                 onChange={() => setCreateRuleMode("extension")}
               />
-              ???? ????????????????????
+              ???? АудиоАудиоАудиоАудио
             </label>
           </div>
           {createRuleMode === "domain" ? (
             <div className="col gap-2.5 mt-3">
-              <div className="small">??????????</div>
+              <div className="small">АудиоАудио</div>
               <Input
                 placeholder="example.com"
                 value={createRuleDomain}
                 onChange={(e) => setCreateRuleDomain(e.target.value)}
               />
-              <div className="small">??????</div>
+              <div className="small">Аудио?</div>
               <Input
                 placeholder="#tag"
                 value={createRuleTag}
@@ -2877,14 +2903,14 @@ export default function ProcessInbox(props: { token: string }) {
           ) : (
             <div className="col gap-2.5 mt-3">
               <div className="small">
-                {createRuleMode === "type" ? "?????? ??????????" : "????????????????????"}
+                {createRuleMode === "type" ? "Аудио? АудиоАудио" : "АудиоАудиоАудиоАудио"}
               </div>
               <Input
-                placeholder={createRuleMode === "type" ? "image/* ?????? audio/*" : ".pdf"}
+                placeholder={createRuleMode === "type" ? "image/* Аудио? audio/*" : ".pdf"}
                 value={createRuleFileKind}
                 onChange={(e) => setCreateRuleFileKind(e.target.value)}
               />
-              <div className="small">??????????</div>
+              <div className="small">АудиоАудио</div>
               {domains.length ? (
                 <Select
                   value={createRuleDomain}
@@ -2892,14 +2918,14 @@ export default function ProcessInbox(props: { token: string }) {
                 >
                   {domains.map((opt) => (
                     <option key={opt} value={opt}>
-                      {opt === "unsorted" ? "????????????????" : opt}
+                      {opt === "unsorted" ? "АудиоАудиоАудио?" : opt}
                     </option>
                   ))}
                 </Select>
               ) : (
-                <div className="small">?????? ?????????????????? ??????????????</div>
+                <div className="small">Аудио? АудиоАудиоАудио??? АудиоАудио????</div>
               )}
-              <div className="small">??????</div>
+              <div className="small">Аудио?</div>
               <Input
                 placeholder="#tag"
                 value={createRuleTag}
@@ -2909,10 +2935,10 @@ export default function ProcessInbox(props: { token: string }) {
           )}
           <div className="row gap-2.5 mt-3">
             <Button variant="secondary" onClick={closeCreateRule}>
-              ????????????
+              АудиоАудио??
             </Button>
             <Button onClick={() => void submitCreateRule()} disabled={createRuleBusy}>
-              {createRuleBusy ? "????????????????????..." : "??????????????"}
+              {createRuleBusy ? "АудиоАудиоАудиоАудио..." : "АудиоАудио????"}
             </Button>
           </div>
         </Modal>
@@ -2926,11 +2952,11 @@ export default function ProcessInbox(props: { token: string }) {
           testId="manual-confirm-delete"
         >
           <div className="font-bold mb-2">
-            {confirmDelete.noteIds.length > 1 ? "?????????????? ?????????????????? ???????????" : "?????????????? ?????????"}
+            {confirmDelete.noteIds.length > 1 ? "АудиоАудио???? АудиоАудиоАудио??? АудиоАудио?" : "АудиоАудио???? Аудио????"}
           </div>
           {confirmDelete.noteIds.length > 1 ? (
             <div className="small mb-2">
-              ???????????????? ?????????? ?????????????????? ???? ???????? ?????????????????? ????????????
+              АудиоАудиоАудио? АудиоАудио АудиоАудиоАудио??? ???? Аудио??? АудиоАудиоАудио??? АудиоАудио??
             </div>
           ) : null}
           <div className="row mt-3">
@@ -2940,7 +2966,7 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
               disabled={actionBusy}
             >
-              ????????????
+              АудиоАудио??
             </Button>
             <Button
               data-testid="manual-confirm-delete-yes"
@@ -2949,7 +2975,7 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
               disabled={actionBusy}
             >
-              ??????????????
+              АудиоАудио????
             </Button>
           </div>
         </Modal>
@@ -2985,7 +3011,7 @@ export default function ProcessInbox(props: { token: string }) {
           align="top"
           testId="manual-tag-modal"
         >
-          <div className="font-bold mb-2">???????????????? ??????</div>
+          <div className="font-bold mb-2">АудиоАудиоАудио? Аудио?</div>
           <Input
             data-testid="manual-tag-input"
             placeholder="#tag"
@@ -2999,7 +3025,7 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => setTagModal({ open: false, noteIds: [] })}
               disabled={actionBusy}
             >
-              ????????????
+              АудиоАудио??
             </Button>
             <Button
               data-testid="manual-tag-apply"
@@ -3008,7 +3034,7 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => void applyBulkTag(tagModal.noteIds)}
               disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
             >
-              ??????????????????
+              АудиоАудиоАудио???
             </Button>
           </div>
         </Modal>
