@@ -83,3 +83,31 @@ async def test_duplicate_file_kind_rule_returns_409(app):
 
         r2 = await client.post("/api/me/file_kind_rules", headers=headers, json=payload)
         assert r2.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_conflicting_file_kind_rule_returns_409(app):
+    user_id = await _seed_user_id()
+    headers = _auth_headers(user_id)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        base_payload = {
+            "file_kind": ".pdf",
+            "action": "move_to_domain",
+            "target_id": "docs",
+        }
+        r1 = await client.post("/api/me/file_kind_rules", headers=headers, json=base_payload)
+        assert r1.status_code == 200
+
+        conflict_payload = {
+            "file_kind": ".pdf",
+            "action": "delete",
+            "target_id": "trash",
+        }
+        r2 = await client.post("/api/me/file_kind_rules", headers=headers, json=conflict_payload)
+        assert r2.status_code == 409
+        body = r2.json()
+        detail = body.get("detail") if isinstance(body, dict) else None
+        assert isinstance(detail, str)
+        assert detail.startswith("RULE_CONFLICT")

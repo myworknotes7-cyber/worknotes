@@ -649,7 +649,7 @@ async def api_create_file_kind_rule(body: FileKindRuleIn, user_id: int = Depends
         rule = await create_file_kind_rule(user_id, body.file_kind, body.action, body.target_id)
     except ValueError as e:
         detail = str(e)
-        if detail == "RULE_EXISTS":
+        if detail == "RULE_EXISTS" or detail.startswith("RULE_CONFLICT"):
             raise HTTPException(status_code=409, detail=detail)
         raise HTTPException(status_code=400, detail=detail)
     return FileKindRuleOut(

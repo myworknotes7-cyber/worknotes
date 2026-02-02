@@ -89,6 +89,21 @@ async def create_rule(user_id: int, file_kind: str, action: str, target_id: str)
     if not target:
         raise ValueError("target_id required")
     async with SessionLocal() as s:
+        existing_kind = await s.execute(
+            select(FileKindRule).where(
+                FileKindRule.user_id == user_id,
+                FileKindRule.file_kind == kind,
+            )
+        )
+        existing_row = existing_kind.scalar_one_or_none()
+        if existing_row:
+            if (
+                existing_row.action == act
+                and existing_row.target_id == target
+            ):
+                raise ValueError("RULE_EXISTS")
+            raise ValueError(f"RULE_CONFLICT:{kind}")
+
         existing = await s.execute(
             select(FileKindRule).where(
                 FileKindRule.user_id == user_id,
