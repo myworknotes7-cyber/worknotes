@@ -95,6 +95,23 @@ export default function Home(props: { token: string }) {
 
   const { showToast, clearToast } = useAutoProcessToast();
 
+  function startTelegramImport() {
+    const tg = (window as any)?.Telegram?.WebApp;
+    if (!tg?.sendData) {
+      setToastMsg("Откройте приложение внутри Telegram.");
+      setToastOpen(true);
+      return;
+    }
+    try {
+      tg.sendData(JSON.stringify({ action: "start_upload_session" }));
+      setToastMsg("Откройте чат с ботом и отправьте файлы.");
+      setToastOpen(true);
+    } catch {
+      setToastMsg("Не удалось запустить импорт.");
+      setToastOpen(true);
+    }
+  }
+
   const [autoProgress, setAutoProgress] = useState<number | null>(null);
 
   const progressTimer = useRef<number | null>(null);
@@ -525,6 +542,14 @@ export default function Home(props: { token: string }) {
 
                 Разобрать вручную
 
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full h-11"
+                onClick={startTelegramImport}
+                data-testid="telegram-import"
+              >
+                📎 Загрузить из Telegram
               </Button>
 
               <Button
