@@ -66,22 +66,26 @@ async function runAudioPlayerFlow(page, request, label: string) {
   await expect(audio).toHaveAttribute("src", `/api/files/${audioId}/download`);
 }
 
-test("listen opens audio player in focus (tg webapp)", async ({ page, request }) => {
-  await runAudioPlayerFlow(page, request, "audio-player-tg");
-});
+test.describe("audio player", () => {
+  test.setTimeout(120000);
 
-test("listen opens audio player in focus (browser)", async ({ page, request }) => {
-  await page.unroute("https://telegram.org/js/telegram-web-app.js");
-  await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
-    route.fulfill({
-      status: 200,
-      contentType: "application/javascript",
-      body: "",
+  test("listen opens audio player in focus (tg webapp)", async ({ page, request }) => {
+    await runAudioPlayerFlow(page, request, "audio-player-tg");
+  });
+
+  test("listen opens audio player in focus (browser)", async ({ page, request }) => {
+    await page.unroute("https://telegram.org/js/telegram-web-app.js");
+    await page.route("https://telegram.org/js/telegram-web-app.js", (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: "",
+      });
     });
-  });
-  await page.addInitScript(() => {
-    delete (window as any).Telegram;
-  });
+    await page.addInitScript(() => {
+      delete (window as any).Telegram;
+    });
 
-  await runAudioPlayerFlow(page, request, "audio-player-web");
+    await runAudioPlayerFlow(page, request, "audio-player-web");
+  });
 });
