@@ -56,6 +56,7 @@ frontend/test-results/
 *.db-shm
 *.db-wal
 .dev/state.json
+backend/data/pdf_cache/
 
 # --- Coverage ---
 coverage/

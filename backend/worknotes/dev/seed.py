@@ -810,6 +810,15 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
             "text",
             f"{E2E_MARKER} MQ_ITEM_2 simple note for manual queue",
         )
+        mq_audio = await _create_note(
+            s,
+            user_id,
+            "audio",
+            f"{E2E_MARKER} MQ_AUDIO_1 seed",
+        )
+        mq_audio.file_id = "tg_audio_1"
+        mq_audio.file_name = "sample.wav"
+        mq_audio.mime = "audio/wav"
         await _create_note(
             s,
             user_id,
@@ -912,7 +921,7 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
 
         return {
             "manual_queue": {
-                "ids": [int(mq_primary.id), int(mq_secondary.id)],
+                "ids": [int(mq_primary.id), int(mq_secondary.id), int(mq_audio.id)],
                 "primary_domain": "e2e-primary.example",
                 "primary_id": int(mq_primary.id),
             },

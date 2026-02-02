@@ -18,5 +18,10 @@
     "path": "files/big.txt",
     "mime": "text/plain",
     "file_name": "big.txt"
+  },
+  "tg_audio_1": {
+    "path": "files/sample.wav",
+    "mime": "audio/wav",
+    "file_name": "sample.wav"
   }
 }
