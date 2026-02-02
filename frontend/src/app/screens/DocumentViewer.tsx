@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import ObsidianEditor from "../components/editor/ObsidianEditor";
@@ -20,8 +20,6 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url
 ).toString();
-// Avoid worker issues in test/dev environments.
-pdfjs.disableWorker = true;
 
 const SAVE_DEBOUNCE_MS = 900;
 
@@ -55,6 +53,7 @@ export default function DocumentViewer(props: { token: string }) {
   const pdfOptions = useMemo(() => {
     return {
       httpHeaders: props.token ? { Authorization: `Bearer ${props.token}` } : undefined,
+      disableWorker: import.meta.env.MODE === "test",
       disableRange: true,
       disableStream: true,
     };
@@ -160,26 +159,26 @@ export default function DocumentViewer(props: { token: string }) {
         </Card>
       ) : docError ? (
         <Card className="p-4">
-          <div className="small" style={{ color: "#b85b00" }}>
+          <div className="small text-[var(--warn-strong)]">
             {docError}
           </div>
         </Card>
       ) : doc?.kind === "pdf" ? (
-        <div className="col" style={{ gap: 12 }}>
+        <div className="col gap-3">
           <Card className="p-3">
-            <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
+            <div className="row items-center justify-between">
               <div className="small muted">
                 {pdfPages ? `Страница ${pdfPage} из ${pdfPages}` : "Загрузка PDF..."}
               </div>
-              <div className="row" style={{ gap: 8 }}>
+              <div className="row gap-2">
                 <Button size="sm" variant="secondary" onClick={() => setPdfPage((p) => Math.max(1, p - 1))} disabled={!canPrev}>
-                  ←
+                  &lt;
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setPdfPage((p) => p + 1)} disabled={!canNext}>
-                  →
+                  &gt;
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setPdfScale((s) => Math.max(0.7, s - 0.1))}>
-                  −
+                  ?
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setPdfScale((s) => Math.min(2.0, s + 0.1))}>
                   +
@@ -188,9 +187,9 @@ export default function DocumentViewer(props: { token: string }) {
             </div>
           </Card>
 
-          <Card className="p-3" style={{ overflow: "auto" }}>
+          <Card className="p-3 overflow-auto">
             {pdfError ? (
-              <div className="small" style={{ color: "#b85b00" }}>
+              <div className="small text-[var(--warn-strong)]">
                 {pdfError}
               </div>
             ) : (
@@ -216,7 +215,7 @@ export default function DocumentViewer(props: { token: string }) {
           </Card>
         </div>
       ) : doc?.kind === "text" ? (
-        <div className="col" style={{ gap: 12 }}>
+        <div className="col gap-3">
           {!contentState ? (
             <Card className="p-4">
               <div className="small muted">Загрузка содержимого...</div>
@@ -224,15 +223,14 @@ export default function DocumentViewer(props: { token: string }) {
           ) : contentState.mode === "readonly" ? (
             <>
               <Card
-                className="p-3"
+                className="p-3 border-[var(--warn-border)]"
                 data-testid="readonly-banner"
-                style={{ borderColor: "rgba(244,183,64,0.45)" }}
               >
-                <div className="small" style={{ color: "#f4b740" }}>
+                <div className="small text-[var(--warn)]">
                   Файл слишком большой для редактирования
                 </div>
                 {contentState.size_bytes ? (
-                  <div className="small muted" style={{ marginTop: 6 }}>
+                  <div className="small muted mt-1.5">
                     Размер: {Math.round(contentState.size_bytes / 1024)} KB
                   </div>
                 ) : null}
@@ -243,7 +241,7 @@ export default function DocumentViewer(props: { token: string }) {
             </>
           ) : (
             <>
-              <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
+              <div className="row items-center justify-between">
                 <div className="small muted">Редактор</div>
                 <div className="small" data-testid="save-status">
                   {statusLabel}

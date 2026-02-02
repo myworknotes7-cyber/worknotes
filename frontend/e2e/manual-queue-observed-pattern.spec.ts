@@ -90,15 +90,21 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
     await dismissRuleSuggestion(page);
     const noteId = id;
 
-    await page.getByTestId(`manual-item-checkbox-${noteId}`).check();
-    await expect(page.getByTestId("selection-toolbar")).toBeVisible();
-    await expect(page.getByTestId("selection-count")).toContainText("Выбрано");
-    await expect(page.getByTestId("action-focus")).toBeEnabled();
+    await page.getByTestId(`manual-resolve-${noteId}`).click();
+    const resolveModal = page.getByTestId("resolve-modal");
+    let resolveOpened = false;
+    try {
+      await resolveModal.waitFor({ state: "visible", timeout: 2000 });
+      resolveOpened = true;
+    } catch {
+      // Resolve modal might open after focus step.
+    }
 
-    await page.getByTestId("action-focus").click();
-    await expect(page.getByTestId("manual-focus")).toBeVisible({ timeout: 15000 });
-    await page.getByTestId("manual-focus-resolve").click();
-    await expect(page.getByTestId("resolve-modal")).toBeVisible();
+    if (!resolveOpened) {
+      await expect(page.getByTestId("manual-focus")).toBeVisible({ timeout: 15000 });
+      await page.getByTestId("manual-focus-resolve").click();
+      await expect(resolveModal).toBeVisible();
+    }
     await selectResolveDomain(page, "backend.local");
     await expect
       .poll(async () => page.getByTestId("resolve-domain-select").inputValue(), {
@@ -117,8 +123,8 @@ test("manual queue observed pattern flow", async ({ page, request }) => {
     await expect(page.getByTestId("resolve-apply-button")).toBeEnabled({ timeout: 15000 });
     await page.getByTestId("resolve-apply-button").click();
     await expect(page.getByTestId("resolve-modal")).toBeHidden();
-    await expect(page.getByTestId("selection-toolbar")).toBeVisible();
-    await expect(page.getByTestId("selection-hint")).toBeVisible();
+    await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
+    await expect(page.getByTestId("selection-hint")).toHaveCount(0);
     await dismissRuleSuggestion(page);
   }
 

@@ -68,7 +68,7 @@ test.describe("manual selection toolbar", () => {
     await page.getByTestId(`manual-item-checkbox-${firstId}`).check();
 
     await expect(page.getByTestId("selection-hint")).toHaveCount(0);
-    await expect(page.getByTestId("selection-count")).toContainText("Выбрано: 1");
+    await expect(page.getByTestId("selection-count")).toContainText(/Выбрано:\s*1/);
     await expect(page.getByTestId("action-focus")).toBeVisible();
     await expect(page.getByTestId("selection-tag")).toBeVisible();
     await expect(page.getByTestId("selection-archive")).toBeVisible();

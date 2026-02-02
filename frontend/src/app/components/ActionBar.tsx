@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { Button } from "../../ui/primitives";
 
 export default function ActionBar(props: {
@@ -9,20 +8,18 @@ export default function ActionBar(props: {
   busy?: boolean;
 }) {
   const disabled = !!props.busy;
-  const btnStyle: CSSProperties = { flex: 1 };
-
   return (
-    <div className="row">
-      <Button variant="secondary" style={btnStyle} onClick={props.onTag} disabled={disabled}>
+    <div className="row gap-2">
+      <Button variant="secondary" className="flex-1" onClick={props.onTag} disabled={disabled}>
         Тег
       </Button>
-      <Button variant="secondary" style={btnStyle} onClick={props.onPin} disabled={disabled}>
+      <Button variant="secondary" className="flex-1" onClick={props.onPin} disabled={disabled}>
         Pin
       </Button>
-      <Button variant="secondary" style={btnStyle} onClick={props.onArchive} disabled={disabled}>
+      <Button variant="secondary" className="flex-1" onClick={props.onArchive} disabled={disabled}>
         Архив
       </Button>
-      <Button variant="secondary" style={btnStyle} onClick={props.onDelete} disabled={disabled}>
+      <Button variant="secondary" className="flex-1" onClick={props.onDelete} disabled={disabled}>
         Удалить
       </Button>
     </div>

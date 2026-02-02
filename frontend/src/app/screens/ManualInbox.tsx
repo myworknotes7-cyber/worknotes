@@ -4,7 +4,7 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import { ignoreAutoSort, previewAutoSort, resolveAutoSortApply } from "../api/inbox";
 import { DomainRule, listDomains, listDomainRules } from "../api/domains";
-import { Button, Card, Input } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import ToastUndo from "../components/ToastUndo";
 
@@ -298,7 +298,7 @@ export default function ManualInbox({ token }: { token: string }) {
     <AppShell
       title="Ручной разбор"
       right={
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row gap-2">
           <Button variant="secondary" onClick={() => void loadPreview()} disabled={loading}>
             Обновить
           </Button>
@@ -308,15 +308,15 @@ export default function ManualInbox({ token }: { token: string }) {
       backFallback="/"
     >
       <div className="col">
-        <div className="row" style={{ gap: 10, alignItems: "center" }}>
+        <div className="row gap-2.5 items-center">
           <Input
             data-testid="manual-search"
             placeholder="Поиск в ручной очереди"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
+          <label className="small flex items-center gap-2">
+            <Checkbox checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
             Показывать пропущенные
           </label>
         </div>
@@ -330,12 +330,12 @@ export default function ManualInbox({ token }: { token: string }) {
           <EmptyState title="Очередь пуста" hint={search ? "Нет совпадений по запросу." : "Нет задач для ручной обработки."} />
         ) : null}
 
-        <div className="col" style={{ marginTop: 12 }}>
+        <div className="col mt-3">
           {grouped.map((group) => (
             <Card key={group.key} className="p-3" data-testid={`manual-group-${group.key}`}>
-              <div style={{ fontWeight: 700 }}>{group.label}</div>
+              <div className="font-semibold">{group.label}</div>
 
-              <div className="col" style={{ marginTop: 10 }}>
+              <div className="col mt-2.5">
                 {group.items.map((item) => {
                   const noteId = item.note_id ?? 0;
                   const tags = item.tags_to_add?.length ? item.tags_to_add.join(" ") : "-";
@@ -352,27 +352,27 @@ export default function ManualInbox({ token }: { token: string }) {
                   const canIgnore = !!noteId && !ignoreBusyId;
 
                   return (
-                    <div key={noteId} className="row" style={{ gap: 10, alignItems: "flex-start" }} data-testid={`manual-item-${noteId}`}>
-                      <div style={{ flex: 1 }}>
+                    <div key={noteId} className="row gap-2.5 items-start" data-testid={`manual-item-${noteId}`}>
+                      <div className="flex-1">
                         <div>
                           <b>#{noteId}</b> {item.primary_domain ? `· ${item.primary_domain}` : ""}
                         </div>
-                        <div className="small muted" style={{ marginTop: 4 }}>Теги: {tags}</div>
+                        <div className="small muted mt-1">Теги: {tags}</div>
                         {ruleModeLabel ? (
-                          <div className="small muted" style={{ marginTop: 4 }}>
+                          <div className="small muted mt-1">
                             Режим правила: {ruleModeLabel}
                           </div>
                         ) : null}
-                        {url ? <div className="small muted" style={{ marginTop: 4, wordBreak: "break-all" }}>{url}</div> : null}
+                        {url ? <div className="small muted mt-1 break-all">{url}</div> : null}
 
                         {item.needs_review ? (
-                          <div className="small" style={{ marginTop: 6, color: "#b85b00" }}>Нужна проверка</div>
+                          <div className="small mt-1.5 text-[var(--warn-strong)]">Нужна проверка</div>
                         ) : null}
                         {isIgnored ? (
-                          <div className="small muted" style={{ marginTop: 6 }}>пропущено</div>
+                          <div className="small muted mt-1.5">пропущено</div>
                         ) : null}
 
-                        <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
+                        <div className="row mt-2 gap-2 flex-wrap">
                           <Button data-testid={`manual-resolve-${noteId}`} onClick={() => openResolve(item)} disabled={!noteId}>
                             Разрулить
                           </Button>
@@ -387,7 +387,7 @@ export default function ManualInbox({ token }: { token: string }) {
                         </div>
 
                         {showDiagnostics ? (
-                          <div className="small muted" style={{ marginTop: 8 }}>
+                          <div className="small muted mt-2">
                             {confidenceValue ? <div>confidence: {confidenceValue}</div> : null}
                             {conflictReason ? <div>reason: {conflictReason}</div> : null}
                             {explanations.length ? <div>explanations: {explanations.join("; ")}</div> : null}
@@ -435,3 +435,4 @@ export default function ManualInbox({ token }: { token: string }) {
     </AppShell>
   );
 }
+

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { Button } from "../../ui/primitives";
 
 type SideSheetVariant = "right" | "bottom";
 
@@ -104,15 +105,16 @@ export default function SideSheet(props: SideSheetProps) {
         ) : null}
         <div className="mb-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[15px] font-bold">{header ?? title}</div>
-          <button
-            type="button"
-            className="btnGhost h-8 w-8 justify-center px-0"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 justify-center px-0"
             onClick={onClose}
             aria-label={closeLabel ?? "Закрыть"}
             data-testid={closeTestId}
           >
             <X size={18} strokeWidth={1.5} />
-          </button>
+          </Button>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain pr-0.5">{children}</div>
       </div>

@@ -1,14 +1,15 @@
 import re
 from datetime import date, datetime, time, timedelta
-from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column
+from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column, case
 from sqlalchemy.orm import selectinload
 
-from worknotes.db.models import Note, Tag, DomainRule
+from worknotes.db.models import Note, Tag, DomainRule, note_tags
 from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules, BoxesSummary, NotesPage
 from worknotes.services.user_service import get_user_rules
-from worknotes.services.domain_service import match_rule
+from worknotes.services.domain_service import list_rules
 from worknotes.services.domain_service import SYSTEM_UNSORTED_SLUG
+from worknotes.services.rule_matcher import match_note
 from worknotes.services.file_kind_rule_service import file_kind_from_note, find_rule as find_file_kind_rule
 from worknotes.services.observed_patterns_service import record_observed_pattern
 
@@ -54,6 +55,7 @@ BOX_TO_SYS_TAG = {
     "doc": "#doc",
     "linkfile": "#linkfile",
 }
+ACTIVE_STATUSES = ("active", "processing")
 
 def _infer_type(message_type: str, text: str | None) -> str:
     if message_type in {"photo","document","voice","audio","video"}:
@@ -139,13 +141,12 @@ async def _apply_file_kind_rule(s, user_id: int, note: Note) -> None:
 
 async def _domain_suggestion(user_id: int, note: Note) -> tuple[str | None, str | None, str | None]:
     """Return (mode, tag_name, matched_domain) if rule matches note's url."""
-    url = _first_url(note.text)
-    if not url:
+    rules = await list_rules(user_id)
+    matched = match_note(note, rules)
+    if not matched:
         return None, None, None
-    rule = await match_rule(user_id, url)
-    if not rule:
-        return None, None, None
-    return rule.mode, rule.tag_name, rule.domain
+    rule = matched.rule
+    return getattr(rule, "mode", None), getattr(rule, "tag_name", None), getattr(rule, "domain", None)
 
 async def _apply_auto_rules_to_note(user_id: int, note: Note) -> str | None:
     rules_dict = await get_user_rules(user_id)
@@ -171,15 +172,25 @@ async def create_note(
     file_name: str | None = None,
     mime: str | None = None,
 ) -> Note:
+    from worknotes.tasks.file_processing import enqueue_file_processing
+
+    inferred_type = _infer_type(message_type, text)
+    needs_processing = bool(
+        file_id
+        and mime
+        and mime.startswith("text/")
+        and inferred_type in {"document", "audio", "video", "photo", "voice"}
+        and not (text or "").strip()
+    )
     async with SessionLocal() as s:
         note = Note(
             user_id=user_id,
-            type=_infer_type(message_type, text),
+            type=inferred_type,
             text=text,
             file_id=file_id,
             file_name=file_name,
             mime=mime,
-            status="active",
+            status="processing" if needs_processing else "active",
         )
         s.add(note)
         await s.flush()
@@ -187,7 +198,7 @@ async def create_note(
         # Observed-pattern rule can auto-move or delete notes by file kind
         await _apply_file_kind_rule(s, user_id, note)
 
-        if note.status != "active":
+        if note.status == "deleted":
             await s.commit()
             await s.refresh(note)
             return note
@@ -205,10 +216,71 @@ async def create_note(
 
         await s.commit()
         await s.refresh(note)
-        return note
+        note_id = note.id
+
+    if needs_processing and note.status == "processing":
+        await enqueue_file_processing(note_id)
+        async with SessionLocal() as s:
+            res = await s.execute(
+                select(Note)
+                .where(Note.id == note_id, Note.user_id == user_id)
+                .options(selectinload(Note.tags))
+            )
+            return res.scalar_one()
+
+    return note
+
+async def apply_matching_for_note(note_id: int) -> dict:
+    async with SessionLocal() as s:
+        res = await s.execute(
+            select(Note)
+            .where(Note.id == note_id)
+            .options(selectinload(Note.tags))
+        )
+        note = res.scalar_one_or_none()
+        if not note:
+            raise ValueError("NOTE_NOT_FOUND")
+
+        user_id = note.user_id
+        await _apply_file_kind_rule(s, user_id, note)
+        if note.status not in ACTIVE_STATUSES:
+            await s.commit()
+            await s.refresh(note)
+            return {
+                "note_id": note.id,
+                "status": note.status,
+                "applied_tags": [],
+                "matched_domain": None,
+                "match_mode": None,
+            }
+
+        dom_mode, dom_tag, dom_domain = await _domain_suggestion(user_id, note)
+        applied_tags: list[str] = []
+        if dom_mode == "auto" and dom_tag:
+            tag = await _get_or_create_tag(s, user_id, dom_tag)
+            if all(t.id != tag.id for t in note.tags):
+                note.tags.append(tag)
+                applied_tags.append(tag.name)
+
+        sys_tag = await _apply_auto_rules_to_note(user_id, note)
+        if sys_tag:
+            tag = await _get_or_create_tag(s, user_id, sys_tag)
+            if all(t.id != tag.id for t in note.tags):
+                note.tags.append(tag)
+                applied_tags.append(tag.name)
+
+        await s.commit()
+        await s.refresh(note)
+        return {
+            "note_id": note.id,
+            "status": note.status,
+            "applied_tags": applied_tags,
+            "matched_domain": dom_domain,
+            "match_mode": dom_mode,
+        }
 
 def _active_filter():
-    return (Note.status == "active")
+    return Note.status.in_(ACTIVE_STATUSES)
 
 async def inbox_count(user_id: int) -> int:
     async with SessionLocal() as s:
@@ -407,6 +479,12 @@ import asyncio
 
 def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: str | None = None):
     from worknotes.schemas import NoteOut
+    content_status = None
+    if note.file_id and note.type in {"document", "audio", "video", "photo", "voice"}:
+        if note.status == "processing":
+            content_status = "processing"
+        else:
+            content_status = "ready" if (note.text or "").strip() else None
     return NoteOut(
         id=note.id,
         type=note.type,  # type: ignore
@@ -420,30 +498,50 @@ def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: 
         tags=[t.name for t in (note.tags or [])],
         suggested_tag=suggested_tag,
         suggested_domain=suggested_domain,
+        content_status=content_status,
     )
 
 async def boxes_summary(user_id: int) -> BoxesSummary:
     async with SessionLocal() as s:
-        # base queries
-        inbox_q = select(func.count()).select_from(Note).where(Note.user_id==user_id, Note.status=="active", ~Note.tags.any())
-        archived_q = select(func.count()).select_from(Note).where(Note.user_id==user_id, Note.status=="archived")
-        deleted_q = select(func.count()).select_from(Note).where(Note.user_id==user_id, Note.status=="deleted")
-
-        def sys_count(tag_name: str) -> "select":
-            return select(func.count()).select_from(Note).where(
-                Note.user_id==user_id,
-                Note.status=="active",
-                Note.tags.any(Tag.name == tag_name),
+        inbox_expr = func.sum(
+            case(
+                (Note.status.in_(ACTIVE_STATUSES), case((~Note.tags.any(), 1), else_=0)),
+                else_=0,
             )
+        )
+        archived_expr = func.sum(case((Note.status == "archived", 1), else_=0))
+        deleted_expr = func.sum(case((Note.status == "deleted", 1), else_=0))
 
-        inbox = int((await s.execute(inbox_q)).scalar_one())
-        archived = int((await s.execute(archived_q)).scalar_one())
-        deleted = int((await s.execute(deleted_q)).scalar_one())
-        video = int((await s.execute(sys_count("#video"))).scalar_one())
-        audio = int((await s.execute(sys_count("#audio"))).scalar_one())
-        photo = int((await s.execute(sys_count("#photo"))).scalar_one())
-        doc = int((await s.execute(sys_count("#doc"))).scalar_one())
-        linkfile = int((await s.execute(sys_count("#linkfile"))).scalar_one())
+        base_counts = await s.execute(
+            select(
+                inbox_expr.label("inbox"),
+                archived_expr.label("archived"),
+                deleted_expr.label("deleted"),
+            ).where(Note.user_id == user_id)
+        )
+        row = base_counts.first()
+        inbox = int(row.inbox or 0)
+        archived = int(row.archived or 0)
+        deleted = int(row.deleted or 0)
+
+        sys_tags = ["#video", "#audio", "#photo", "#doc", "#linkfile"]
+        tag_rows = await s.execute(
+            select(Tag.name, func.count(func.distinct(Note.id)))
+            .select_from(Note)
+            .join(note_tags, note_tags.c.note_id == Note.id)
+            .join(Tag, Tag.id == note_tags.c.tag_id)
+            .where(Note.user_id == user_id, _active_filter(), Tag.name.in_(sys_tags))
+            .group_by(Tag.name)
+        )
+        tag_counts = {name: 0 for name in sys_tags}
+        for name, cnt in tag_rows.all():
+            tag_counts[str(name)] = int(cnt or 0)
+
+        video = tag_counts["#video"]
+        audio = tag_counts["#audio"]
+        photo = tag_counts["#photo"]
+        doc = tag_counts["#doc"]
+        linkfile = tag_counts["#linkfile"]
 
         return BoxesSummary(
             inbox=inbox, video=video, audio=audio, photo=photo, doc=doc, linkfile=linkfile, archived=archived, deleted=deleted
@@ -457,11 +555,11 @@ async def list_notes_by_box(user_id: int, box: str, limit: int, offset: int) -> 
         base = select(Note).options(selectinload(Note.tags)).where(Note.user_id == user_id)
 
         if box == "inbox":
-            filt = (Note.status=="active") & (~Note.tags.any())
+            filt = _active_filter() & (~Note.tags.any())
             q = base.where(filt).order_by(Note.created_at.desc())
         elif box in BOX_TO_SYS_TAG:
             tag_name = BOX_TO_SYS_TAG[box]
-            q = base.where(Note.status=="active", Note.tags.any(Tag.name == tag_name)).order_by(Note.created_at.desc())
+            q = base.where(_active_filter(), Note.tags.any(Tag.name == tag_name)).order_by(Note.created_at.desc())
         elif box == "archived":
             q = base.where(Note.status=="archived").order_by(Note.created_at.desc())
         elif box == "deleted":
@@ -486,7 +584,7 @@ async def list_notes_by_tag(user_id: int, tag_name: str, limit: int, offset: int
             .options(selectinload(Note.tags))
             .where(
                 Note.user_id == user_id,
-                Note.status == "active",
+                _active_filter(),
                 Note.tags.any(Tag.name == tag_name),
             )
             .order_by(Note.created_at.desc())
@@ -585,8 +683,10 @@ async def list_notes_filtered(
             # Global scope: do not constrain by Note.status and do not apply "inbox" rules.
             pass
         elif status_l == "inbox":
-            filters.extend([Note.status == "active", ~Note.tags.any()])
-        elif status_l in ("active", "archived", "deleted"):
+            filters.extend([_active_filter(), ~Note.tags.any()])
+        elif status_l == "active":
+            filters.append(_active_filter())
+        elif status_l in ("archived", "deleted"):
             filters.append(Note.status == status_l)
         else:
             raise ValueError("invalid status")
@@ -596,16 +696,16 @@ async def list_notes_filtered(
             # Global scope for /box/all
             pass
         elif box_l in ("inbox", "active"):
-            filters.extend([Note.status == "active", ~Note.tags.any()])
+            filters.extend([_active_filter(), ~Note.tags.any()])
         elif box_l in SYSTEM_TAGS:
             tag_name_sys = SYSTEM_TAGS[box_l]
-            filters.extend([Note.status == "active", Note.tags.any(Tag.name == tag_name_sys)])
+            filters.extend([_active_filter(), Note.tags.any(Tag.name == tag_name_sys)])
         elif box_l == "archived":
             filters.append(Note.status == "archived")
         elif box_l == "deleted":
             filters.append(Note.status == "deleted")
         else:
-            filters.extend([Note.status == "active", ~Note.tags.any()])
+            filters.extend([_active_filter(), ~Note.tags.any()])
 
     # tags filter (ANY)
     if tag_names:

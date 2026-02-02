@@ -1,4 +1,4 @@
-﻿import { render, screen } from "@testing-library/react";
+﻿import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -95,12 +95,13 @@ test("selection toolbar stays non-modal while selecting", async () => {
   expect(screen.getByTestId("manual-item-checkbox-102")).toBeChecked();
 });
 
-test("selection toolbar shows hint when empty", async () => {
+test("selection toolbar hidden when empty", async () => {
   mockPreview([111, 112]);
   renderProcess();
 
-  expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
-  expect(screen.getByTestId("selection-hint")).toBeInTheDocument();
+  await waitFor(() => {
+    expect(screen.queryByTestId("selection-toolbar")).toBeNull();
+  });
   expect(screen.queryByTestId("action-focus")).toBeNull();
 });
 
@@ -115,3 +116,4 @@ test("focus action stays enabled when multiple selected", async () => {
   expect(await screen.findByTestId("selection-toolbar")).toBeInTheDocument();
   expect(screen.getByTestId("action-focus")).toBeEnabled();
 });
+

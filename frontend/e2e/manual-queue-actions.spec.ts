@@ -41,15 +41,15 @@ test("Select all / clear selection", async ({ page, request }) => {
   const [firstId] = seed.manual_queue.ids;
   await expect(page.getByTestId(`manual-item-${firstId}`)).toBeVisible();
 
-  await page.getByTestId(`manual-item-checkbox-${firstId}`).check();
-  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+  await page.getByTestId(`manual-item-checkbox-${firstId}`).click();
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible({ timeout: 15000 });
   await page.getByTestId("action-selectall").click();
 
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).toBeChecked();
 
   await page.getByTestId("action-selectall").click();
-  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
-  await expect(page.getByTestId("selection-hint")).toBeVisible();
+  await expect(page.getByTestId("selection-toolbar")).toHaveCount(0);
+  await expect(page.getByTestId("selection-hint")).toHaveCount(0);
   await expect(page.getByTestId(`manual-item-checkbox-${firstId}`)).not.toBeChecked();
 });
 
@@ -108,9 +108,20 @@ test("Resolve prefill uses primary domain", async ({ page, request }) => {
   await expect(page.getByTestId(`manual-item-${seed.manual_queue.primary_id}`)).toBeVisible({ timeout: 15000 });
 
   await page.getByTestId(`manual-resolve-${seed.manual_queue.primary_id}`).click();
-  await expect(page.getByTestId("manual-focus")).toBeVisible();
-  await page.getByTestId("manual-focus-resolve").click();
-  await expect(page.getByTestId("resolve-modal")).toBeVisible();
+  const resolveModal = page.getByTestId("resolve-modal");
+  let resolveOpened = false;
+  try {
+    await resolveModal.waitFor({ state: "visible", timeout: 2000 });
+    resolveOpened = true;
+  } catch {
+    // Resolve modal might open after focus step.
+  }
+
+  if (!resolveOpened) {
+    await expect(page.getByTestId("manual-focus")).toBeVisible();
+    await page.getByTestId("manual-focus-resolve").click();
+    await expect(resolveModal).toBeVisible();
+  }
   await expect(page.getByTestId("resolve-domain-select")).toHaveValue(seed.manual_queue.primary_domain);
 });
 

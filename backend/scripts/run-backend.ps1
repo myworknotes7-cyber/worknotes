@@ -11,4 +11,5 @@ if (!(Test-Path ".\.venv\Scripts\Activate.ps1")) {
 }
 
 . .\.venv\Scripts\Activate.ps1
+alembic upgrade head
 uvicorn worknotes.api_main:app --reload --host 127.0.0.1 --port 8000

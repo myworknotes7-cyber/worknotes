@@ -42,9 +42,11 @@ test("focus mode opens from list and ignore updates list", async ({ page, reques
   expect(testId).toBeTruthy();
   const noteId = (testId ?? "").replace("manual-item-", "");
 
-  await page.getByTestId(`manual-resolve-${noteId}`).click();
-  await expect(page.getByText("Ручной разбор")).toBeVisible();
-  await expect(page.getByText("Выберите, что сделать с файлом")).toBeVisible();
+  await page.getByTestId(`manual-item-checkbox-${noteId}`).check();
+  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
+  await page.getByTestId("action-focus").click();
+  await expect(page.getByTestId("manual-focus")).toBeVisible();
+  await expect(page.getByTestId("manual-focus-ignore")).toBeVisible();
 
   await page.getByTestId("manual-focus-ignore").click();
 

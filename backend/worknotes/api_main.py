@@ -39,7 +39,7 @@ from worknotes.services.domain_service import (
     normalize_domain,
     SYSTEM_UNSORTED_SLUG,
 )
-from worknotes.services.domain_service import match_rule
+from worknotes.services.domain_service import list_rules as list_domain_rules
 from worknotes.services.file_kind_rule_service import create_rule as create_file_kind_rule
 from worknotes.services.billing_service import (
     get_subscription_out, is_pro,
@@ -91,9 +91,8 @@ from worknotes.services.autosort_service import (
     undo_autosort_run,
     quick_apply_autosort,
 )
+from worknotes.services.rule_matcher import match_note
 
-import re
-URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 
 
 
@@ -108,7 +107,7 @@ app = FastAPI(title="WorkNotes API", version="0.4.0")
 
 @app.on_event("startup")
 async def _startup():
-    # For MVP we rely on create_all (SQLite-friendly). If you switch to Postgres, you can re-enable Alembic.
+    # Schema is expected to be migrated via Alembic before startup.
     await init_db()
     try:
         app.state.file_source = build_file_source()
@@ -179,9 +178,12 @@ async def dev_token(tg_user_id: int = Query(default=0)):
     if not settings.dev_mode:
         raise HTTPException(status_code=404, detail="Not found")
     tg_id = int(tg_user_id) if tg_user_id else 999000111
-    u = await get_or_create_user_by_tg(tg_id, "ru")
-    token = issue_jwt(u.id)
-    return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
+    try:
+        u = await get_or_create_user_by_tg(tg_id, "ru")
+        token = issue_jwt(u.id)
+        return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"DEV_TOKEN_FAILED: {e}")
 
 @app.post("/api/dev/seed", response_model=SeedStats)
 async def dev_seed(
@@ -587,7 +589,10 @@ async def api_create_domain_rule(body: DomainRuleIn, user_id: int = Depends(curr
             is_pinned=body.is_pinned,
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = str(e)
+        if detail == "RULE_EXISTS" or detail.startswith("RULE_CONFLICT"):
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
     return DomainRuleOut(
         id=r.id,
         domain=r.domain,
@@ -619,7 +624,10 @@ async def api_update_domain_rule(rule_id: int, body: DomainRuleIn, user_id: int 
     try:
         r = await update_domain_rule(user_id, rule_id, body.model_dump())
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = str(e)
+        if detail == "RULE_EXISTS" or detail.startswith("RULE_CONFLICT"):
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
     return DomainRuleOut(
         id=r.id,
         domain=r.domain,
@@ -640,7 +648,10 @@ async def api_create_file_kind_rule(body: FileKindRuleIn, user_id: int = Depends
     try:
         rule = await create_file_kind_rule(user_id, body.file_kind, body.action, body.target_id)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = str(e)
+        if detail == "RULE_EXISTS" or detail.startswith("RULE_CONFLICT"):
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
     return FileKindRuleOut(
         id=rule.id,
         file_kind=rule.file_kind,
@@ -678,7 +689,7 @@ async def api_pinned_domains(user_id: int = Depends(current_user_id)):
         for r in pinned[:20]:
             q = select(func.count()).select_from(Note).where(
                 Note.user_id==user_id,
-                Note.status=="active",
+                Note.status.in_(("active", "processing")),
                 Note.tags.any(Tag.name == r.tag_name),
             )
             cnt = int((await s.execute(q)).scalar_one())
@@ -745,15 +756,14 @@ async def api_inbox_next(exclude: str | None = None, user_id: int = Depends(curr
         suggested_tag = None
         suggested_domain = None
         # показываем предложение только в инбоксе (нет тегов) и если правило режима suggest совпало
-        url = None
         if note.text:
-            mm = URL_RE.search(note.text)
-            url = mm.group(0) if mm else None
-        if url:
-            rule = await match_rule(user_id, url)
-            if rule and rule.mode == "suggest":
-                suggested_tag = rule.tag_name
-                suggested_domain = rule.domain
+            rules = await list_domain_rules(user_id)
+            matched = match_note(note, rules)
+            if matched:
+                rule = matched.rule
+                if getattr(rule, "mode", None) == "suggest":
+                    suggested_tag = getattr(rule, "tag_name", None)
+                    suggested_domain = getattr(rule, "domain", None)
         return InboxNextResponse(note=note_to_out(note, suggested_tag=suggested_tag, suggested_domain=suggested_domain), remaining_count=remaining)
     return InboxNextResponse(note=None, remaining_count=remaining)
 
@@ -765,7 +775,13 @@ async def api_inbox_auto_sort_preview(
 ):
     payload = body or AutoSortPreviewBody()
     use_include_ignored = include_ignored if include_ignored is not None else payload.include_ignored
-    return await create_autosort_plan(user_id, payload.include_tagged, payload.limit, use_include_ignored)
+    return await create_autosort_plan(
+        user_id,
+        payload.include_tagged,
+        payload.limit,
+        use_include_ignored,
+        payload.offset,
+    )
 
 
 @app.post("/api/inbox/auto_sort/apply", response_model=AutoSortApplyResponse)

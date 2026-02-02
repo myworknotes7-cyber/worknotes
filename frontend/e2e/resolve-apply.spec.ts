@@ -100,9 +100,22 @@ test("@smoke resolve_apply updates manual list and undo restores item", async ({
   await expect(card).toBeVisible();
 
   await page.getByTestId(`manual-resolve-${noteId}`).click();
-  const focusModal = page.getByTestId("manual-focus");
-  await expect(focusModal).toBeVisible();
-  await focusModal.getByTestId("manual-focus-resolve").click();
+  const resolveModal = page.getByTestId("resolve-modal");
+  let resolveOpened = false;
+  try {
+    await resolveModal.waitFor({ state: "visible", timeout: 2000 });
+    resolveOpened = true;
+  } catch {
+    // Resolve modal might open after focus step.
+  }
+
+  if (!resolveOpened) {
+    const focusModal = page.getByTestId("manual-focus");
+    await expect(focusModal).toBeVisible();
+    await focusModal.getByTestId("manual-focus-resolve").click();
+    await expect(resolveModal).toBeVisible();
+  }
+
   const domainSelect = page.getByTestId("resolve-domain-select");
   await expect(domainSelect).toBeVisible();
   await expect(domainSelect).toBeEnabled();

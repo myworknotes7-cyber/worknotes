@@ -43,10 +43,9 @@ test.describe("manual focus ux", () => {
     expect(testId).toBeTruthy();
     const noteId = (testId ?? "").replace("manual-item-", "");
 
-    await page.getByTestId(`manual-resolve-${noteId}`).click();
-
-    await expect(page.getByText("Ручной разбор")).toBeVisible();
-    await expect(page.getByText("Выберите, что сделать с файлом")).toBeVisible();
+    await page.getByTestId(`manual-item-checkbox-${noteId}`).check();
+    await page.getByTestId("action-focus").click();
+    await expect(page.getByTestId("manual-focus")).toBeVisible();
 
     await expect(page.getByTestId("manual-focus-resolve")).toBeVisible();
     await expect(page.getByTestId("focus-create-rule")).toBeVisible();
@@ -128,8 +127,7 @@ test.describe("manual focus ux", () => {
     await expect(page.getByTestId("focus-subtitle")).toHaveText(/Выбрано: 2 файлов/);
 
     await page.getByTestId(/focus-selected-item-/).first().click({ force: true });
-    await expect(page.getByText("Ручной разбор")).toBeVisible();
-    await expect(page.getByText("Выберите, что сделать с файлом")).toBeVisible();
+    await expect(page.getByTestId("manual-focus-resolve")).toBeVisible();
 
     await page.getByTestId("manual-focus-close").click();
     await expect(page.getByTestId("manual-focus")).toHaveCount(0);

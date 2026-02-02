@@ -14,6 +14,7 @@ branch_labels = None
 depends_on = None
 
 def upgrade():
+    dialect = op.get_context().dialect.name
     op.create_table(
         "domain_rules",
         sa.Column("id", sa.Integer, primary_key=True),
@@ -23,12 +24,24 @@ def upgrade():
         sa.Column("tag_name", sa.String(64), nullable=False),
         sa.Column("include_subdomains", sa.Boolean, nullable=False, server_default=sa.text("true")),
         sa.Column("is_pinned", sa.Boolean, nullable=False, server_default=sa.text("true")),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
     )
     op.create_index("ix_domain_rules_user_domain", "domain_rules", ["user_id", "domain"])
-    op.create_unique_constraint("uq_domain_rules_user_domain", "domain_rules", ["user_id", "domain"])
+    if dialect == "sqlite":
+        op.create_index(
+            "uq_domain_rules_user_domain",
+            "domain_rules",
+            ["user_id", "domain"],
+            unique=True,
+        )
+    else:
+        op.create_unique_constraint("uq_domain_rules_user_domain", "domain_rules", ["user_id", "domain"])
 
 def downgrade():
-    op.drop_constraint("uq_domain_rules_user_domain", "domain_rules", type_="unique")
+    dialect = op.get_context().dialect.name
+    if dialect == "sqlite":
+        op.drop_index("uq_domain_rules_user_domain", table_name="domain_rules")
+    else:
+        op.drop_constraint("uq_domain_rules_user_domain", "domain_rules", type_="unique")
     op.drop_index("ix_domain_rules_user_domain", table_name="domain_rules")
     op.drop_table("domain_rules")

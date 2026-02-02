@@ -1,31 +1,65 @@
 services:
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: worknotes
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: worknotes
+    ports:
+      - "5432:5432"
+    volumes:
+      - worknotes_pg:/var/lib/postgresql/data
+
   api:
     build:
       context: ./backend
-    command: ["bash", "-lc", "python -m worknotes.api_main"]
+    command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.api_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       CORS_ALLOW_ORIGINS: "http://localhost:5173"
       DEV_MODE: "1"
-    volumes:
-      - worknotes_data:/data
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
+    depends_on:
+      - postgres
+      - redis
     ports:
       - "8000:8000"
 
   bot:
     build:
       context: ./backend
-    command: ["python", "-m", "worknotes.bot_main"]
+    command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.bot_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       MINIAPP_URL: "http://localhost:5173"
       DEV_MODE: "1"
-    volumes:
-      - worknotes_data:/data
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
     depends_on:
       - api
+      - postgres
+      - redis
+
+  celery:
+    build:
+      context: ./backend
+    command: ["bash", "-lc", "celery -A worknotes.celery_app worker -l info"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
+    depends_on:
+      - postgres
+      - redis
 
 volumes:
-  worknotes_data:
+  worknotes_pg:

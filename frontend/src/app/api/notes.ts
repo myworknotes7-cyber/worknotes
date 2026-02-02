@@ -14,6 +14,7 @@ export type NoteItem = {
   tags: string[];
   suggested_tag: string | null;
   suggested_domain: string | null;
+  content_status?: "processing" | "ready" | null;
 };
 
 export type NotesListResponse = {

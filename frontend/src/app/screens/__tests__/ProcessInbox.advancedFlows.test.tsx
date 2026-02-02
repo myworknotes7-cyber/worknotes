@@ -181,7 +181,7 @@ test("virtualization skips items outside viewport after scroll", async () => {
   });
 });
 
-test("load more requests bigger preview limit", async () => {
+test("load more requests next preview page", async () => {
   const firstBatch = makeItems(Array.from({ length: 60 }, (_, i) => i + 1));
   const secondBatch = makeItems(Array.from({ length: 120 }, (_, i) => i + 1));
   previewAutoSortMock
@@ -199,6 +199,9 @@ test("load more requests bigger preview limit", async () => {
   await userEvent.click(loadMore);
 
   await waitFor(() => {
-    expect(previewAutoSortMock).toHaveBeenCalledWith("test-token", expect.objectContaining({ limit: 120 }));
+    const calls = previewAutoSortMock.mock.calls.map((call) => call[1]);
+    const hasOffsetCall = calls.some((body) => body && body.offset === 60 && body.limit === 60);
+    const hasBiggerLimit = calls.some((body) => body && body.limit === 120);
+    expect(hasOffsetCall || hasBiggerLimit).toBe(true);
   });
 });

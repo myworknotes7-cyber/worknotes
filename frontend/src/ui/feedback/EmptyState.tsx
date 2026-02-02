@@ -9,15 +9,15 @@ export default function EmptyState(props: {
   disabled?: boolean;
 }) {
   return (
-    <Card style={{ padding: 12 }}>
-      <div style={{ fontWeight: 800 }}>{props.title}</div>
+    <Card className="p-3">
+      <div className="font-semibold">{props.title}</div>
       {props.hint ? (
-        <div className="small muted" style={{ marginTop: 6 }}>
+        <div className="small muted mt-1.5">
           {props.hint}
         </div>
       ) : null}
       {props.actionLabel && props.onAction ? (
-        <Button style={{ marginTop: 10 }} onClick={props.onAction} disabled={props.disabled}>
+        <Button className="mt-2.5" onClick={props.onAction} disabled={props.disabled}>
           {props.actionLabel}
         </Button>
       ) : null}

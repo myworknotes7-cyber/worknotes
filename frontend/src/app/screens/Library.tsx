@@ -1,9 +1,9 @@
-﻿import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
 import SideSheet from "../components/SideSheet";
-import { Input } from "../../ui/primitives";
+import { Checkbox, Input, Radio } from "../../ui/primitives";
 import { Code2, FileText, Headphones, Image as ImageIcon, Link2, Video } from "lucide-react";
 
 type StatusFilter = "all" | "inbox" | "archived" | "deleted";
@@ -42,6 +42,30 @@ const ITEMS: LibraryItem[] = [
   { id: "5", title: "Конспект главы 3", time: "16:02", status: "archived", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
   { id: "6", title: "Черновик скрипта", time: "10:11", status: "deleted", type: "code", icon: <Code2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
   { id: "7", title: "Демо-видео", time: "14:33", status: "archived", type: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
+];
+
+const PROGRESS_WIDTHS = [
+  "w-[0%]",
+  "w-[5%]",
+  "w-[10%]",
+  "w-[15%]",
+  "w-[20%]",
+  "w-[25%]",
+  "w-[30%]",
+  "w-[35%]",
+  "w-[40%]",
+  "w-[45%]",
+  "w-[50%]",
+  "w-[55%]",
+  "w-[60%]",
+  "w-[65%]",
+  "w-[70%]",
+  "w-[75%]",
+  "w-[80%]",
+  "w-[85%]",
+  "w-[90%]",
+  "w-[95%]",
+  "w-[100%]",
 ];
 
 export default function Library() {
@@ -174,6 +198,12 @@ export default function Library() {
     ...activeTypeLabels,
   ].filter(Boolean) as string[];
 
+  const progressIndex = Math.min(
+    PROGRESS_WIDTHS.length - 1,
+    Math.max(0, Math.round(progressValue / 5))
+  );
+  const progressWidth = PROGRESS_WIDTHS[progressIndex];
+
   return (
     <AppShell title="Библиотека" back backFallback="/" right={<SettingsMenu />}>
       <div className="flex flex-col gap-6">
@@ -184,7 +214,7 @@ export default function Library() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Поиск по библиотеке"
-          className="bg-white/5 text-white placeholder:text-white/40 border-white/10 shadow-none focus-visible:ring-white/20"
+          className="bg-[var(--control-bg)] text-[var(--text)] placeholder:text-[var(--muted2)] border-[var(--control-border)] shadow-none focus-visible:(shadow-[var(--ring)] border-[var(--control-border-focus)])"
         />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -204,7 +234,7 @@ export default function Library() {
                 }
               }}
             >
-              {pill} ×
+              {pill} ?
             </button>
           ))}
           {activePills.length ? (
@@ -218,7 +248,7 @@ export default function Library() {
             onClick={() => setFiltersOpen(true)}
             aria-expanded={filtersOpen}
           >
-            Фильтры ▾
+            Фильтры ?
           </button>
         </div>
 
@@ -232,7 +262,7 @@ export default function Library() {
 
           {filtersApplying ? (
             <div className="wn-progress">
-              <div className="wn-progress-bar" style={{ width: `${progressValue}%` }} />
+              <div className={`wn-progress-bar ${progressWidth}`} />
             </div>
           ) : null}
 
@@ -243,7 +273,7 @@ export default function Library() {
                   <span className="text-sm">{item.icon}</span>
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{item.title}</span>
-                    <span className="text-xs text-white/40">{item.type}</span>
+                    <span className="text-xs text-[var(--muted2)]">{item.type}</span>
                   </div>
                 </div>
                 <span className="wn-muted text-xs">{item.time}</span>
@@ -251,7 +281,7 @@ export default function Library() {
             ))}
 
             {!filteredItems.length ? (
-              <div className="rounded-lg border border-white/10 p-4 text-sm text-white/50">
+              <div className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--muted)]">
                 Ничего не найдено.
               </div>
             ) : null}
@@ -259,19 +289,17 @@ export default function Library() {
         </div>
 
         <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Фильтры">
-          <div className="col" style={{ gap: 16 }}>
+          <div className="col gap-4">
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Статус</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Статус</div>
               <div className="mt-2 flex flex-col gap-2">
                 {STATUS_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
-                    <input
-                      type="radio"
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
+                    <Radio
                       name="status"
                       value={opt.value}
                       checked={draftStatus === opt.value}
                       onChange={() => setDraftStatus(opt.value)}
-                      className="accent-white"
                     />
                     {opt.label}
                   </label>
@@ -280,15 +308,13 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Тип</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Тип</div>
               <div className="mt-2 flex flex-col gap-2">
                 {TYPE_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
-                    <input
-                      type="checkbox"
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
+                    <Checkbox
                       checked={draftTypes[opt.value]}
                       onChange={() => toggleDraftType(opt.value)}
-                      className="accent-white"
                     />
                     {opt.label}
                   </label>
@@ -297,11 +323,11 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Домены</div>
-              <div className="mt-2 text-sm text-white/50">Секция будет доступна позже.</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Домены</div>
+              <div className="mt-2 text-sm text-[var(--muted)]">Секция будет доступна позже.</div>
             </div>
 
-            <div className="row" style={{ gap: 10, marginTop: 8 }}>
+            <div className="row gap-2.5 mt-2">
               <button type="button" className="pill" onClick={resetFilters} disabled={filtersApplying}>
                 Сбросить всё
               </button>
@@ -315,5 +341,4 @@ export default function Library() {
     </AppShell>
   );
 }
-
 

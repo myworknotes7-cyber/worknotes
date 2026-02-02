@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Tag, listTags } from "../api/tags";
+import Modal from "./Modal";
 import { Button, Input } from "../../ui/primitives";
 
 type Tab = "recent" | "all";
@@ -71,35 +72,15 @@ export default function TagPickerSheet(props: {
   if (!props.open) return null;
 
   const createName = q.trim() ? (q.trim().startsWith("#") ? q.trim() : `#${q.trim()}`) : "";
+  const loadMoreMuted = allOffset >= allTotal;
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/25 backdrop-blur-[10px]"
-      onClick={props.onClose}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="w-full max-w-[560px] rounded-t-[18px] border border-[var(--border)] bg-[var(--surface)] p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] shadow-[var(--shadow)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontWeight: 800 }}>Тег</div>
-          <Button
-            variant="ghost"
-            onClick={props.onClose}
-            aria-label="Закрыть"
-            className="h-9 w-10 justify-center px-0"
-            style={{ border: "none", boxShadow: "none" }}
-          >
-            ✕
-          </Button>
-        </div>
+    <Modal open={props.open} onClose={props.onClose} title="\u0422\u0435\u0433" showClose>
 
-        <div className="row" style={{ marginTop: 10 }}>
+        <div className="row mt-2.5">
           <Button
             variant={tab === "recent" ? "primary" : "secondary"}
-            style={{ flex: 1 }}
+            className="flex-1"
             onClick={() => setTab("recent")}
             disabled={busy}
           >
@@ -107,7 +88,7 @@ export default function TagPickerSheet(props: {
           </Button>
           <Button
             variant={tab === "all" ? "primary" : "secondary"}
-            style={{ flex: 1 }}
+            className="flex-1"
             onClick={() => setTab("all")}
             disabled={busy}
           >
@@ -115,7 +96,7 @@ export default function TagPickerSheet(props: {
           </Button>
         </div>
 
-        <div style={{ marginTop: 10 }}>
+        <div className="mt-2.5">
           <Input
             placeholder="Найти или создать тег…"
             value={q}
@@ -125,10 +106,8 @@ export default function TagPickerSheet(props: {
 
         {tab === "recent" ? (
           <>
-            <div className="small" style={{ marginTop: 12 }}>
-              Недавние
-            </div>
-            <div className="chips" style={{ marginTop: 8 }}>
+            <div className="small mt-3">Недавние</div>
+            <div className="chips mt-2">
               {filteredRecent.map((t) => (
                 <button key={t.id} className="chip" onClick={() => props.onPick(t.name)}>
                   {t.name}
@@ -143,14 +122,14 @@ export default function TagPickerSheet(props: {
           </>
         ) : (
           <>
-            <div className="row" style={{ marginTop: 10, alignItems: "center" }}>
-              <Button variant="secondary" style={{ flex: 1 }} onClick={reloadAll} disabled={busy}>
+            <div className="row mt-2.5 items-center">
+              <Button variant="secondary" className="flex-1" onClick={reloadAll} disabled={busy}>
                 Искать
               </Button>
               <div className="pill">Всего: {allTotal}</div>
             </div>
 
-            <div className="chips" style={{ marginTop: 10 }}>
+            <div className="chips mt-2.5">
               {all.map((t) => (
                 <button key={t.id} className="chip" onClick={() => props.onPick(t.name)}>
                   {t.name}
@@ -163,9 +142,9 @@ export default function TagPickerSheet(props: {
               ) : null}
             </div>
 
-            <div style={{ marginTop: 10 }}>
+            <div className="mt-2.5">
               <Button
-                style={{ width: "100%", opacity: allOffset < allTotal ? 1 : 0.5 }}
+                className={`w-full ${loadMoreMuted ? "opacity-50" : ""}`.trim()}
                 onClick={loadMore}
                 disabled={busy || allOffset >= allTotal}
               >
@@ -174,7 +153,6 @@ export default function TagPickerSheet(props: {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

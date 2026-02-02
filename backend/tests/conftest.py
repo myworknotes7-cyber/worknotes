@@ -58,7 +58,23 @@ def _initial_db_url() -> str:
     return _BASE_DB_URL
 
 
+def _run_migrations(db_url: str) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    backend_root = Path(__file__).resolve().parents[1]
+    config_path = backend_root / "alembic.ini"
+    cfg = Config(str(config_path))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", db_url)
+    command.upgrade(cfg, "head")
+
+
 os.environ["DATABASE_URL"] = _initial_db_url()
+os.environ["DISABLE_FTS"] = "1"
+os.environ.setdefault("CELERY_ALWAYS_EAGER", "1")
+os.environ.setdefault("CELERY_SKIP_PROCESSING", "0")
+
 
 def pytest_collection_modifyitems(config, items):
     if os.getenv("RUN_TELEGRAM_TESTS") == "1":
@@ -77,27 +93,50 @@ def test_db_url(tmp_path) -> str:
     return url
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def isolate_db(test_db_url):
-    import worknotes.db.models as models_module
-    import worknotes.db.session as session_module
-    import worknotes.db.init_db as init_db_module
-    from sqlalchemy.ext.asyncio import create_async_engine
+@pytest.fixture(autouse=True)
+def isolate_db(request, test_db_url):
+    path = str(getattr(request.node, "fspath", "")).lower()
+    if path.endswith("test_autosort_engine.py") or path.endswith("test_autosort_preview_modes.py"):
+        yield
+        return
+    async def _setup():
+        import worknotes.db.models as models_module
+        import worknotes.db.session as session_module
+        import worknotes.db.init_db as init_db_module
+        from sqlalchemy.ext.asyncio import create_async_engine
+        from sqlalchemy import text
+        if os.getenv("PYTEST_DEBUG_DB") == "1":
+            print("DB setup start", test_db_url, flush=True)
+        # Ensure init_db uses the same engine as test setup.
+        if str(session_module.engine.url) != test_db_url:
+            await session_module.engine.dispose()
+            new_engine = create_async_engine(
+                test_db_url,
+                pool_pre_ping=True,
+                connect_args=session_module._connect_args,
+            )
+            session_module.engine = new_engine
+            session_module.SessionLocal.configure(bind=new_engine)
+        init_db_module.engine = session_module.engine
 
-    if str(session_module.engine.url) != test_db_url:
-        await session_module.engine.dispose()
-        new_engine = create_async_engine(
-            test_db_url,
-            pool_pre_ping=True,
-            connect_args=session_module._connect_args,
-        )
-        session_module.engine = new_engine
-        session_module.SessionLocal.configure(bind=new_engine)
+        async with session_module.engine.begin() as conn:
+            await conn.run_sync(models_module.Base.metadata.drop_all)
 
-    async with session_module.engine.begin() as conn:
-        await conn.run_sync(models_module.Base.metadata.drop_all)
+        await asyncio.to_thread(_run_migrations, test_db_url)
+        async with session_module.engine.begin() as conn:
+            res = await conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table' AND name='notes'")
+            )
+            if res.scalar_one_or_none() is None:
+                raise RuntimeError("DB schema missing. Run `alembic upgrade head` before running tests.")
 
-    await init_db_module.init_db()
+        if os.getenv("PYTEST_DEBUG_DB") == "1":
+            print("DB init_db start", flush=True)
+        await init_db_module.init_db()
+        if os.getenv("PYTEST_DEBUG_DB") == "1":
+            print("DB setup done", flush=True)
+
+    asyncio.run(_setup())
     yield
 
 

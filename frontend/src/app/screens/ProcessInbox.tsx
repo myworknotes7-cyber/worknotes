@@ -4,12 +4,14 @@ import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
+import Modal from "../components/Modal";
 import SideSheet from "../components/SideSheet";
 import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../api/domains";
 import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../api/notes";
 import { addTag, removeTag } from "../api/tags";
 import { createFileKindRule } from "../api/fileKindRules";
+import { HttpError } from "../api/http";
 import {
   acceptObservedPattern,
   dismissObservedPattern,
@@ -34,7 +36,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { Button, Card, Input } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input, Radio, Select, Spacer } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 
@@ -437,16 +439,23 @@ function FileVisual(props: {
   thumbTestId?: string;
 }) {
   const { visual, size, showThumb, iconTestId = "file-icon", thumbTestId = "file-thumb" } = props;
-  const style = { width: size, height: size };
+  const sizeClass =
+    size >= 56
+      ? "h-14 w-14"
+      : size >= 36
+        ? "h-9 w-9"
+        : size >= 32
+          ? "h-8 w-8"
+          : "h-7 w-7";
   if (showThumb && visual.kind === "image" && visual.thumbUrl) {
     return (
-      <div className="fileThumb" data-testid={thumbTestId} style={style}>
+      <div className={`fileThumb ${sizeClass}`} data-testid={thumbTestId}>
         <img src={visual.thumbUrl} alt="" className="h-full w-full object-cover" />
       </div>
     );
   }
   return (
-    <div className="fileIcon" data-testid={iconTestId} style={style}>
+    <div className={`fileIcon ${sizeClass}`} data-testid={iconTestId}>
       {visual.icon}
     </div>
   );
@@ -464,7 +473,7 @@ export default function ProcessInbox(props: { token: string }) {
   const [draftShowIgnored, setDraftShowIgnored] = useState(false);
   const [draftSortMode, setDraftSortMode] = useState<SortMode>("newest");
   const [search, setSearch] = useState("");
-  const [previewLimit, setPreviewLimit] = useState(PREVIEW_PAGE_SIZE);
+  const [hasMorePreview, setHasMorePreview] = useState(true);
   const [selected, setSelected] = useState<Record<number, true>>({});
   const [activeId, setActiveId] = useState<number | null>(null);
   const [selectionBarHidden, setSelectionBarHidden] = useState(false);
@@ -531,6 +540,8 @@ export default function ProcessInbox(props: { token: string }) {
 
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
+  const [inboxTotal, setInboxTotal] = useState<number | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setDraftShowIgnored(showIgnored);
@@ -638,29 +649,58 @@ export default function ProcessInbox(props: { token: string }) {
     saveRuleSuggestionCounts(counts);
   }
 
-  async function loadPreview(limitOverride?: number) {
-    if (!props.token) return;
+  function mergePreviewItems(prev: PreviewItem[], next: PreviewItem[]): PreviewItem[] {
+    if (!prev.length) return next.slice();
+    if (!next.length) return prev.slice();
+    const merged = prev.slice();
+    const indexById = new Map<number, number>();
+    prev.forEach((item, idx) => {
+      if (item.note_id != null) indexById.set(item.note_id, idx);
+    });
+    for (const item of next) {
+      const id = item.note_id;
+      if (id != null && indexById.has(id)) {
+        merged[indexById.get(id)!] = item;
+      } else {
+        merged.push(item);
+        if (id != null) indexById.set(id, merged.length - 1);
+      }
+    }
+    return merged;
+  }
+
+  async function loadPreview(options?: { limit?: number; offset?: number; append?: boolean }) {
+    if (!props.token) return [] as PreviewItem[];
     setLoading(true);
     setError(null);
     try {
-      const limit = limitOverride ?? previewLimit;
+      const limit = options?.limit ?? Math.max(previewItems.length, PREVIEW_PAGE_SIZE);
+      const offset = options?.offset ?? 0;
+      const append = options?.append ?? false;
       const [res, suggestion] = await Promise.all([
-        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored, limit }),
+        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored, limit, offset }),
         getObservedPatternSuggestion(props.token).catch(() => null),
       ]);
       const items = (res?.items ?? []) as PreviewItem[];
-      setPreviewItems(items);
+      let mergedItems = items;
+      setPreviewItems((prev) => {
+        mergedItems = append ? mergePreviewItems(prev, items) : items;
+        return mergedItems;
+      });
+      setHasMorePreview(items.length >= limit && mergedItems.length < PREVIEW_MAX_LIMIT);
       setObservedSuggestion(suggestion);
 
       try {
         const inboxRes = await listNotes({ status: "inbox", page: 1, page_size: 200 }, props.token);
         setInboxItems(inboxRes.items ?? []);
+        setInboxTotal(typeof inboxRes.total === "number" ? inboxRes.total : null);
       } catch {
         setInboxItems([]);
+        setInboxTotal(null);
       }
 
       const allowed = new Set(
-        items.filter(isManualCandidate).map((item) => item.note_id).filter((id): id is number => Boolean(id))
+        mergedItems.filter(isManualCandidate).map((item) => item.note_id).filter((id): id is number => Boolean(id))
       );
       setSelected((prev) => {
         const next: Record<number, true> = {};
@@ -682,16 +722,18 @@ export default function ProcessInbox(props: { token: string }) {
         return next;
       });
       setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
+      return mergedItems;
     } catch (e: any) {
-      setError(e?.message ?? "Не удалось загрузить ручную очередь");
+      setError(e?.message ?? "???? ?????????????? ?????????????????? ???????????? ??????????????");
+      return [] as PreviewItem[];
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    setPreviewLimit(PREVIEW_PAGE_SIZE);
-    void loadPreview(PREVIEW_PAGE_SIZE);
+    setHasMorePreview(true);
+    void loadPreview({ limit: PREVIEW_PAGE_SIZE, offset: 0, append: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.token, showIgnored]);
 
@@ -832,6 +874,19 @@ export default function ProcessInbox(props: { token: string }) {
       closeCreateRule();
       void loadDomains();
     } catch (e: any) {
+      if (e instanceof HttpError && e.status === 409) {
+        if (
+          e.detail === "RULE_EXISTS" ||
+          e.detail === "RULE_DUPLICATE" ||
+          e.detail?.startsWith("RULE_CONFLICT")
+        ) {
+          const msg = "Похожее правило уже существует.";
+          showToast(msg);
+          setCreateRuleError(msg);
+          return;
+        }
+        return;
+      }
       setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
     } finally {
       setCreateRuleBusy(false);
@@ -1109,11 +1164,11 @@ export default function ProcessInbox(props: { token: string }) {
     .filter((n) => Number.isFinite(n));
   const hasSelection = selectedIds.length > 0;
   const focusOpen = focusIds.length > 0;
-  const mode: "queue" | "selection" | "focus" = focusOpen ? "focus" : hasSelection ? "selection" : "queue";
+  const mode: "queue" | "focus" = focusOpen ? "focus" : "queue";
   const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
   const focusEnabled = selectedIds.length >= 1;
   const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
-  const rowHeight = mode === "queue" ? 150 : 56;
+  const rowHeight = mode === "focus" ? 56 : 150;
 
   useEffect(() => {
     if (!Object.keys(selected).length) return;
@@ -1203,6 +1258,23 @@ export default function ProcessInbox(props: { token: string }) {
     syncFocusSelection(selectedIds);
   }, [selectedIds, syncFocusSelection]);
 
+  useEffect(() => {
+    if (!hasMorePreview || loadMoreBusy || loading) return;
+    const el = loadMoreRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !loadMoreBusy) {
+          void loadMorePreview();
+        }
+      },
+      { rootMargin: "240px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMorePreview, loadMoreBusy, loading, previewItems.length]);
+
+
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
     if (!focusId) return null;
@@ -1256,7 +1328,7 @@ export default function ProcessInbox(props: { token: string }) {
     if (!listRef.current) return;
     const rect = listRef.current.getBoundingClientRect();
     setListOffsetTop(rect.top + (window.scrollY || 0));
-  }, [grouped.length, previewItems.length, search]);
+  }, [grouped.length, previewItems.length, search, hasSelection]);
 
   useEffect(() => {
     if (domainsStatus !== "ready") return;
@@ -1552,13 +1624,16 @@ export default function ProcessInbox(props: { token: string }) {
   }
 
   async function loadMorePreview() {
-    if (loadMoreBusy) return;
-    const next = Math.min(previewLimit + PREVIEW_PAGE_STEP, PREVIEW_MAX_LIMIT);
-    if (next <= previewLimit) return;
+    if (loadMoreBusy || !hasMorePreview) return;
+    if (previewItems.length >= PREVIEW_MAX_LIMIT) return;
     setLoadMoreBusy(true);
     try {
-      setPreviewLimit(next);
-      await loadPreview(next);
+      const prevCount = previewItems.length;
+      const merged = await loadPreview({ limit: PREVIEW_PAGE_STEP, offset: prevCount, append: true });
+      if (merged.length <= prevCount) {
+        const nextLimit = Math.min(prevCount + PREVIEW_PAGE_STEP, PREVIEW_MAX_LIMIT);
+        await loadPreview({ limit: nextLimit, offset: 0, append: false });
+      }
     } finally {
       setLoadMoreBusy(false);
     }
@@ -2096,10 +2171,10 @@ export default function ProcessInbox(props: { token: string }) {
       <div className="col" data-testid="manual-queue">
         {observedSuggestion ? (
           <Card className="p-3" data-testid="observed-pattern-banner">
-            <div style={{ fontWeight: 700 }}>
+            <div className="font-semibold">
               Вы {observedSuggestion.count} раз перемещали файлы {observedSuggestion.file_kind} в "{observedSuggestion.target.title}".
             </div>
-            <div className="row" style={{ gap: 10, marginTop: 10 }}>
+            <div className="row gap-2.5 mt-2.5">
               <Button
                 data-testid="observed-pattern-accept"
                 onClick={onAcceptObserved}
@@ -2126,7 +2201,7 @@ export default function ProcessInbox(props: { token: string }) {
             </div>
           </Card>
         ) : null}
-        <div className="row" style={{ gap: 10, alignItems: "center" }}>
+        <div className="row gap-2.5 items-center">
           <Input
             data-testid="manual-search"
             placeholder="Поиск по очереди"
@@ -2142,32 +2217,28 @@ export default function ProcessInbox(props: { token: string }) {
         </div>
 
         <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
-          <div className="col" style={{ gap: 16 }}>
+          <div className="col gap-4">
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Показ</div>
-              <label className="mt-2 flex items-center gap-2 text-sm text-white/80">
-                <input
-                  type="checkbox"
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Показ</div>
+              <label className="mt-2 flex items-center gap-2 text-sm text-[var(--text)]">
+                <Checkbox
                   checked={draftShowIgnored}
                   onChange={(e) => setDraftShowIgnored(e.target.checked)}
-                  className="accent-white"
                 />
                 Показывать игнор
               </label>
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-white/40">Сортировка</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Сортировка</div>
               <div className="mt-2 flex flex-col gap-2">
                 {SORT_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm text-white/80">
-                    <input
-                      type="radio"
+                  <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
+                    <Radio
                       name="process-sort"
                       value={opt.value}
                       checked={draftSortMode === opt.value}
                       onChange={() => setDraftSortMode(opt.value)}
-                      className="accent-white"
                     />
                     {opt.label}
                   </label>
@@ -2175,7 +2246,7 @@ export default function ProcessInbox(props: { token: string }) {
               </div>
             </div>
 
-            <div className="row" style={{ gap: 10, marginTop: 8 }}>
+            <div className="row gap-2.5 mt-2">
               <Button variant="secondary" onClick={resetProcessFilters}>
                 Сбросить всё
               </Button>
@@ -2186,165 +2257,159 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </SideSheet>
 
-        {!selectionBarHidden ? (
-          <div className="selectionOverlay" data-testid="selection-toolbar">
-            <Card className="p-3 selectionCard">
-              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }} data-testid="selection-actionbar">
-                {hasSelection ? (
-                  <>
-                    <div data-testid="selection-count" className="flex items-center gap-2">
-                      Выбрано:
-                      <span className="pillAccent">{selectedIds.length}</span>
-                    </div>
-                    <Button
-                      data-testid="action-selectall"
-                      variant="ghost"
-                      title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                      onClick={allVisibleSelected ? clearSelection : selectAllVisible}
-                      disabled={actionBusy || !filteredItems.length}
-                      aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                    >
-                      <Check size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="action-clear-selection"
-                      variant="ghost"
-                      title="Снять выделение"
-                      onClick={clearSelection}
-                      disabled={actionBusy}
-                      aria-label="Снять выделение"
-                    >
-                      <X size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-tag"
-                      variant="ghost"
-                      title="Тег"
-                      onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                      disabled={actionBusy}
-                      aria-label="Тег"
-                    >
-                      <Tag size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="action-focus"
-                      variant="primary"
-                      title={focusActionLabel}
-                      onClick={() => openFocusIds(selectedIds, undefined, true)}
-                      disabled={actionBusy || !focusEnabled}
-                      aria-label={focusActionLabel}
-                    >
-                      <Eye size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-archive"
-                      variant="ghost"
-                      title="Архив"
-                      onClick={() => openArchiveConfirm(selectedIds)}
-                      disabled={actionBusy}
-                      aria-label="Архив"
-                    >
-                      <Archive size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-ignore"
-                      variant="ghost"
-                      title="Игнор"
-                      onClick={() => void applyBulkIgnore(selectedIds)}
-                      disabled={actionBusy}
-                      aria-label="Игнор"
-                    >
-                      <Ban size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-delete"
-                      variant="ghost"
-                      title="Удалить"
-                      onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                      disabled={actionBusy}
-                      aria-label="Удалить"
-                    >
-                      <Trash2 size={14} strokeWidth={1.5} className="text-current" />
-                    </Button>
-                  </>
-                ) : (
-                  <div className="small muted" data-testid="selection-hint">
-                    Выберите файлы для действий
+        <div className="relative">
+          {!selectionBarHidden && hasSelection ? (
+            <div className="selectionOverlay" data-testid="selection-toolbar">
+              <Card className="selectionCard">
+                <div className="selectionActions" data-testid="selection-actionbar">
+                  <div data-testid="selection-count" className="flex items-center gap-2">
+                    Выбрано:
+                    <span className="pillAccent">{selectedIds.length}</span>
                   </div>
-                )}
+                  {actionBusy ? <div className="small muted">Обрабатывается...</div> : null}
+                  <Button
+                    data-testid="action-selectall"
+                    variant="ghost"
+                    title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                    onClick={allVisibleSelected ? clearSelection : selectAllVisible}
+                    disabled={actionBusy || !filteredItems.length}
+                    aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                  >
+                    <Check size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="action-clear-selection"
+                    variant="ghost"
+                    title="Снять выделение"
+                    onClick={clearSelection}
+                    disabled={actionBusy}
+                    aria-label="Снять выделение"
+                  >
+                    <X size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-tag"
+                    variant="ghost"
+                    title="Тег"
+                    onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                    disabled={actionBusy}
+                    aria-label="Тег"
+                  >
+                    <Tag size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="action-focus"
+                    variant="primary"
+                    title={focusActionLabel}
+                    onClick={() => openFocusIds(selectedIds, undefined, true)}
+                    disabled={actionBusy || !focusEnabled}
+                    aria-label={focusActionLabel}
+                  >
+                    <Eye size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-archive"
+                    variant="ghost"
+                    title="Архив"
+                    onClick={() => openArchiveConfirm(selectedIds)}
+                    disabled={actionBusy}
+                    aria-label="Архив"
+                  >
+                    <Archive size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-ignore"
+                    variant="ghost"
+                    title="Игнор"
+                    onClick={() => void applyBulkIgnore(selectedIds)}
+                    disabled={actionBusy}
+                    aria-label="Игнор"
+                  >
+                    <Ban size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                  <Button
+                    data-testid="selection-delete"
+                    variant="ghost"
+                    title="Удалить"
+                    onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+                    disabled={actionBusy}
+                    aria-label="Удалить"
+                  >
+                    <Trash2 size={14} strokeWidth={1.5} className="text-current" />
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          ) : null}
+
+          <div className={hasSelection ? "selectionSpacer" : undefined}>
+          {resolveReport ? (
+            <Card className="p-3 mt-2.5" data-testid="resolve-report">
+              <div className="font-semibold">Ошибки разбора</div>
+              <details className="mt-2">
+                <summary className="small">Показать ошибки</summary>
+                <div className="col gap-1 mt-1.5">
+                  {resolveReport.failed.map((entry) => (
+                    <div key={entry.id} className="small">
+                      #{entry.id}: {entry.error}
+                    </div>
+                  ))}
+                </div>
+              </details>
+              <div className="row mt-2.5">
+                <Button variant="secondary" onClick={() => setResolveReport(null)}>
+                  Закрыть
+                </Button>
               </div>
             </Card>
-          </div>
-        ) : null}
+          ) : null}
 
-        {resolveReport ? (
-          <Card className="p-3" style={{ marginTop: 10 }} data-testid="resolve-report">
-            <div style={{ fontWeight: 700 }}>Ошибки разбора</div>
-            <details style={{ marginTop: 8 }}>
-              <summary className="small">Показать ошибки</summary>
-              <div className="col" style={{ gap: 4, marginTop: 6 }}>
-                {resolveReport.failed.map((entry) => (
-                  <div key={entry.id} className="small">
-                    #{entry.id}: {entry.error}
-                  </div>
-                ))}
+          {bulkReport ? (
+            <Card className="p-3 mt-2.5" data-testid="bulk-report">
+              <div className="font-semibold">{bulkReport.title}</div>
+              <details className="mt-2">
+                <summary className="small">Показать ошибки</summary>
+                <div className="col gap-1 mt-1.5">
+                  {bulkReport.failed.map((entry) => (
+                    <div key={entry.id} className="small">
+                      #{entry.id}: {entry.error}
+                    </div>
+                  ))}
+                </div>
+              </details>
+              <div className="row mt-2.5">
+                <Button variant="secondary" onClick={() => setBulkReport(null)}>
+                  Закрыть
+                </Button>
               </div>
-            </details>
-            <div className="row" style={{ marginTop: 10 }}>
-              <Button variant="secondary" onClick={() => setResolveReport(null)}>
-                Закрыть
-              </Button>
-            </div>
-          </Card>
-        ) : null}
+            </Card>
+          ) : null}
 
-        {bulkReport ? (
-          <Card className="p-3" style={{ marginTop: 10 }} data-testid="bulk-report">
-            <div style={{ fontWeight: 700 }}>{bulkReport.title}</div>
-            <details style={{ marginTop: 8 }}>
-              <summary className="small">Показать ошибки</summary>
-              <div className="col" style={{ gap: 4, marginTop: 6 }}>
-                {bulkReport.failed.map((entry) => (
-                  <div key={entry.id} className="small">
-                    #{entry.id}: {entry.error}
-                  </div>
-                ))}
-              </div>
-            </details>
-            <div className="row" style={{ marginTop: 10 }}>
-              <Button variant="secondary" onClick={() => setBulkReport(null)}>
-                Закрыть
-              </Button>
-            </div>
-          </Card>
-        ) : null}
+          {loading ? <LoadingCard message="Загрузка ручной очереди..." /> : null}
+          {!loading && error ? (
+            <ErrorState title="Не удалось загрузить" message={error} actionLabel="Повторить" onAction={() => void loadPreview()} />
+          ) : null}
 
-        {loading ? <LoadingCard message="Загрузка ручной очереди..." /> : null}
-        {!loading && error ? (
-          <ErrorState title="Не удалось загрузить" message={error} actionLabel="Повторить" onAction={() => void loadPreview()} />
-        ) : null}
+          {!loading && !error && filteredItems.length === 0 ? (
+            <EmptyState
+              title="Ручная очередь пуста"
+              hint={search ? "Ничего не найдено по этому запросу." : "Нет оставшихся элементов."}
+            />
+          ) : null}
 
-        {!loading && !error && filteredItems.length === 0 ? (
-          <EmptyState
-            title="Ручная очередь пуста"
-            hint={search ? "Ничего не найдено по этому запросу." : "Нет оставшихся элементов."}
-          />
-        ) : null}
+          <div className="col mt-3" ref={listRef}>
+            {virtualGroups.map((group, index) => (
+              <Card
+                key={group.key}
+                data-testid={`manual-group-${group.key}`}
+                className={`p-3 ${index < virtualGroups.length - 1 ? "mb-3" : ""}`.trim()}
+              >
+                <div className="font-semibold">{group.label}</div>
 
-        <div className="col" style={{ marginTop: 12 }} ref={listRef}>
-          {virtualGroups.map((group, index) => (
-            <Card
-              key={group.key}
-              className="p-3"
-              data-testid={`manual-group-${group.key}`}
-              style={{ marginBottom: index < virtualGroups.length - 1 ? VIRTUAL_GROUP_GAP : 0 }}
-            >
-              <div style={{ fontWeight: 700 }}>{group.label}</div>
-
-              <div className="col" style={{ marginTop: 10 }}>
-                {group.topSpacer ? <div style={{ height: group.topSpacer }} /> : null}
-                {group.visibleItems.map((item) => {
-                  const noteId = item.note_id ?? 0;
+                <div className="col mt-2.5">
+                  {group.topSpacer ? <Spacer height={group.topSpacer} /> : null}
+                  {group.visibleItems.map((item) => {
+                    const noteId = item.note_id ?? 0;
                   const note = noteById.get(noteId) ?? null;
                   const label = getNoteLabel({ ...item, ...(note ?? {}), id: noteId });
                   const metaSource = getSourceLabel(item, note);
@@ -2354,24 +2419,24 @@ export default function ProcessInbox(props: { token: string }) {
                   const hasSuggestion = Boolean(suggestionTag) && hasHardSignal(item, note);
                   const statusLabel = hasSuggestion ? `→ ${suggestionTag}` : "Без правила";
                   const visual = getNoteVisual(item, note);
-                  const showThumb = mode === "queue" && visual.kind === "image";
+                  const showThumb = mode !== "focus" && visual.kind === "image";
                   const isIgnored = !!item.ignored;
+                  const isProcessing = note?.content_status === "processing";
                   const ignoreBusy = ignoreBusyId === noteId;
                   const canIgnore = !!noteId && !ignoreBusyId;
                   const checked = !!selected[noteId];
                   const isActive = activeId === noteId;
-                  const isQueueMode = mode === "queue";
-                  const isSelectionMode = mode === "selection";
+                  const isQueueMode = mode !== "focus";
+                  const isSelectionMode = hasSelection;
 
                   return (
                     <div
                       key={noteId}
-                      className="manualItem"
-                      style={{ padding: "4px 0" }}
+                      className="manualItem py-1"
                       data-testid={`manual-item-${noteId}`}
                       onClick={() => {
                         setActiveId(noteId);
-                        if (mode === "selection" && selectedIds.length > 1 && selectedIds.includes(noteId)) {
+                        if (isSelectionMode && selectedIds.length > 1 && selectedIds.includes(noteId)) {
                           openFocus(item);
                         }
                       }}
@@ -2380,8 +2445,7 @@ export default function ProcessInbox(props: { token: string }) {
                         className={`${isQueueMode ? "fileCard" : "fileRow"}${isActive ? " fileActive" : ""}`}
                         data-testid={isQueueMode ? "file-card" : "file-row"}
                       >
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={checked}
                           data-testid={`manual-item-checkbox-${noteId}`}
                           onClick={(event) => event.stopPropagation()}
@@ -2394,23 +2458,16 @@ export default function ProcessInbox(props: { token: string }) {
                             <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
                               {label}
                             </div>
-                            {(meta || statusLabel) ? (
+                            {meta ? (
                               <div className="fileMeta">
                                 {meta}
-                                {isSelectionMode ? (
-                                  <>
-                                    {meta ? " · " : null}
-                                    {hasSuggestion ? (
-                                      <span data-testid="file-status-suggestion">{statusLabel}</span>
-                                    ) : (
-                                      <span data-testid="file-status-norule">{statusLabel}</span>
-                                    )}
-                                  </>
-                                ) : null}
                               </div>
                             ) : null}
                             {isQueueMode ? (
                               <>
+                                {isProcessing ? (
+                                  <div className="fileNotice muted">Индексируется...</div>
+                                ) : null}
                                 {hasSuggestion ? (
                                   <div className="fileStatus" data-testid="file-status-suggestion">
                                     Предложение: {statusLabel}
@@ -2459,25 +2516,33 @@ export default function ProcessInbox(props: { token: string }) {
                     </div>
                   );
                 })}
-                {group.bottomSpacer ? <div style={{ height: group.bottomSpacer }} /> : null}
+                {group.bottomSpacer ? <Spacer height={group.bottomSpacer} /> : null}
               </div>
             </Card>
           ))}
         </div>
 
-        {!loading && !error && previewItems.length >= previewLimit && previewLimit < PREVIEW_MAX_LIMIT ? (
-          <div style={{ marginTop: 8 }}>
+        {!loading && !error && (hasMorePreview || previewItems.length) ? (
+          <div className="mt-2" ref={loadMoreRef}>
+            <div className="small muted mb-1.5">
+              {search
+                ? `Показано ${filteredItems.length}`
+                : `Показано ${previewItems.length}${inboxTotal != null ? ` из ${inboxTotal}` : ""}`}
+            </div>
             <Button
               data-testid="manual-load-more"
               onClick={() => void loadMorePreview()}
               disabled={loadMoreBusy}
               variant="secondary"
-              style={{ width: "100%" }}
+              className="w-full"
             >
               {loadMoreBusy ? "Загрузка..." : "Показать ещё"}
             </Button>
           </div>
         ) : null}
+        </div>
+      </div>
+
       </div>
 
       <ResolveModal
@@ -2531,7 +2596,7 @@ export default function ProcessInbox(props: { token: string }) {
             <div className="small" data-testid="focus-subtitle">
               Выбрано: {focusCount} файлов
             </div>
-            <div className="small muted" style={{ marginTop: 4 }}>
+            <div className="small muted mt-1">
               Действие будет применено ко всем выбранным файлам
             </div>
             <Button
@@ -2540,26 +2605,25 @@ export default function ProcessInbox(props: { token: string }) {
                 clearSelection();
                 closeFocus();
               }}
-              style={{ marginTop: 8, alignSelf: "flex-start" }}
+              className="mt-2 self-start"
               data-testid="focus-clear-selection"
             >
               Снять всё
             </Button>
-            <Card className="p-2" style={{ marginTop: 10 }}>
-              <div className="col overscroll-contain" style={{ gap: 8, maxHeight: 260, overflowY: "auto" }} data-testid="focus-selected-list">
+            <Card className="p-2 mt-2.5">
+              <div className="col overscroll-contain gap-2 max-h-[260px] overflow-y-auto" data-testid="focus-selected-list">
                 {focusDisplayItems.length ? (
                   focusDisplayItems.map((entry) => (
-                    <div key={entry.id} className="row" style={{ gap: 10, alignItems: "center" }} data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
-                      <input
-                        type="checkbox"
+                    <div key={entry.id} className="row gap-2.5 items-center" data-testid={`focus-selected-item-${entry.id}`} onClick={() => setSelectedFor(entry.id, !selected[entry.id])}>
+                      <Checkbox
                         checked={!!selected[entry.id]}
                         onClick={(event) => event.stopPropagation()}
                         onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                        aria-label={`Выбрать ${entry.title || "файл"}`}
+                        aria-label={`?????????????? ${entry.title || "????????"}`}
                       />
                       <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                      <div className="col" style={{ gap: 2, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600 }}>{entry.title || "Файл"}</div>
+                      <div className="col gap-0.5 min-w-0">
+                        <div className="font-semibold">{entry.title || "Файл"}</div>
                         {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
                       </div>
                     </div>
@@ -2569,10 +2633,10 @@ export default function ProcessInbox(props: { token: string }) {
                 )}
               </div>
             </Card>
-            <div className="small muted" style={{ marginTop: 8 }}>
+            <div className="small muted mt-2">
               Типы: {focusAggregate.types.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
             </div>
-            <div className="small muted" style={{ marginTop: 4 }}>
+            <div className="small muted mt-1">
               Источники: {focusAggregate.sources.map((entry) => `${entry.label} ×${entry.count}`).join(", ") || "-"}
             </div>
           </>
@@ -2581,11 +2645,11 @@ export default function ProcessInbox(props: { token: string }) {
             <div className="small" data-testid="focus-subtitle">
               {focusSubtitle}
             </div>
-            <Card className="p-3" style={{ marginTop: 10 }}>
-              <div className="row" style={{ gap: 10, alignItems: "center" }}>
+            <Card className="p-3 mt-2.5">
+              <div className="row gap-2.5 items-center">
                 {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
-                <div className="col" style={{ gap: 4, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700 }} data-testid="focus-file-name">
+                <div className="col gap-1 min-w-0">
+                  <div className="font-semibold" data-testid="focus-file-name">
                     {focusDisplayTitle || "Файл"}
                   </div>
                   <div className="small">Тип: {focusDisplayType || "-"}</div>
@@ -2596,7 +2660,7 @@ export default function ProcessInbox(props: { token: string }) {
           </>
         )}
 
-        <div className="flex flex-col gap-2" style={{ marginTop: 14 }} data-testid="focus-actions">
+        <div className="flex flex-col gap-2 mt-3.5" data-testid="focus-actions">
           {focusMulti ? (
             <>
               <Button
@@ -2660,7 +2724,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={focusActionBusy}
                 size="sm"
-                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
+                className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
               >
                 <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
               </Button>
@@ -2728,7 +2792,7 @@ export default function ProcessInbox(props: { token: string }) {
                 }}
                 disabled={!focusId || focusActionBusy}
                 size="sm"
-                className="w-full mt-1 border-[rgba(255,107,107,0.55)] text-[var(--danger)] hover:(bg-[rgba(255,107,107,0.18)] border-[rgba(255,107,107,0.85)])"
+                className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
               >
                 <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
               </Button>
@@ -2738,145 +2802,128 @@ export default function ProcessInbox(props: { token: string }) {
       </SideSheet>
 
       {createRuleOpen ? (
-        <div
-          className="sheetBackdrop sheetBackdropTop"
-          data-testid="manual-create-rule"
-          onClick={closeCreateRule}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Создать правило</div>
-            <div className="col" style={{ gap: 8 }}>
-              <label className="row" style={{ gap: 8 }}>
-                <input
-                  type="radio"
-                  name="create-rule-mode"
-                  checked={createRuleMode === "domain"}
-                  onChange={() => setCreateRuleMode("domain")}
-                />
-                По домену
-              </label>
-              <label className="row" style={{ gap: 8 }}>
-                <input
-                  type="radio"
-                  name="create-rule-mode"
-                  checked={createRuleMode === "type"}
-                  onChange={() => setCreateRuleMode("type")}
-                />
-                По типу файла
-              </label>
-              <label className="row" style={{ gap: 8 }}>
-                <input
-                  type="radio"
-                  name="create-rule-mode"
-                  checked={createRuleMode === "extension"}
-                  onChange={() => setCreateRuleMode("extension")}
-                />
-                По расширению
-              </label>
+        <Modal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
+          <div className="font-bold mb-2">?????????????? ??????????????</div>
+          <div className="col gap-2">
+            <label className="row gap-2">
+              <Radio
+                name="create-rule-mode"
+                checked={createRuleMode === "domain"}
+                onChange={() => setCreateRuleMode("domain")}
+              />
+              ???? ????????????
+            </label>
+            <label className="row gap-2">
+              <Radio
+                name="create-rule-mode"
+                checked={createRuleMode === "type"}
+                onChange={() => setCreateRuleMode("type")}
+              />
+              ???? ???????? ??????????
+            </label>
+            <label className="row gap-2">
+              <Radio
+                name="create-rule-mode"
+                checked={createRuleMode === "extension"}
+                onChange={() => setCreateRuleMode("extension")}
+              />
+              ???? ????????????????????
+            </label>
+          </div>
+          {createRuleMode === "domain" ? (
+            <div className="col gap-2.5 mt-3">
+              <div className="small">??????????</div>
+              <Input
+                placeholder="example.com"
+                value={createRuleDomain}
+                onChange={(e) => setCreateRuleDomain(e.target.value)}
+              />
+              <div className="small">??????</div>
+              <Input
+                placeholder="#tag"
+                value={createRuleTag}
+                onChange={(e) => setCreateRuleTag(e.target.value)}
+              />
             </div>
-
-            {createRuleMode === "domain" ? (
-              <div className="col" style={{ gap: 10, marginTop: 12 }}>
-                <div className="small">Домен</div>
-                <Input
-                  placeholder="example.com"
+          ) : (
+            <div className="col gap-2.5 mt-3">
+              <div className="small">
+                {createRuleMode === "type" ? "?????? ??????????" : "????????????????????"}
+              </div>
+              <Input
+                placeholder={createRuleMode === "type" ? "image/* ?????? audio/*" : ".pdf"}
+                value={createRuleFileKind}
+                onChange={(e) => setCreateRuleFileKind(e.target.value)}
+              />
+              <div className="small">??????????</div>
+              {domains.length ? (
+                <Select
                   value={createRuleDomain}
                   onChange={(e) => setCreateRuleDomain(e.target.value)}
-                />
-                <div className="small">Тег</div>
-                <Input
-                  placeholder="#tag"
-                  value={createRuleTag}
-                  onChange={(e) => setCreateRuleTag(e.target.value)}
-                />
-              </div>
-            ) : (
-              <div className="col" style={{ gap: 10, marginTop: 12 }}>
-                <div className="small">
-                  {createRuleMode === "type" ? "Тип файла" : "Расширение"}
-                </div>
-                <Input
-                  placeholder={createRuleMode === "type" ? "image/* или audio/*" : ".pdf"}
-                  value={createRuleFileKind}
-                  onChange={(e) => setCreateRuleFileKind(e.target.value)}
-                />
-                <div className="small">Папка</div>
-                {domains.length ? (
-                  <select
-                    className="input h-11"
-                    value={createRuleTarget}
-                    onChange={(e) => setCreateRuleTarget(e.target.value)}
-                  >
-                    {domains.map((domain) => (
-                      <option key={domain} value={domain}>
-                        {domain}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <Input
-                    placeholder="domain"
-                    value={createRuleTarget}
-                    onChange={(e) => setCreateRuleTarget(e.target.value)}
-                  />
-                )}
-              </div>
-            )}
-
-            {createRuleError ? (
-              <div className="small" style={{ marginTop: 10, color: "#b85b00" }}>
-                {createRuleError}
-              </div>
-            ) : null}
-
-            <div className="row" style={{ marginTop: 12, gap: 8 }}>
-              <Button variant="secondary" onClick={closeCreateRule} disabled={createRuleBusy}>
-                <X size={16} strokeWidth={1.5} className="text-current opacity-90" />
-                Отмена
-              </Button>
-              <Button onClick={() => void applyCreateRule()} disabled={createRuleBusy}>
-                <Check size={16} strokeWidth={1.5} className="text-current opacity-90" />
-                Сохранить
-              </Button>
+                >
+                  {domains.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt === "unsorted" ? "????????????????" : opt}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <div className="small">?????? ?????????????????? ??????????????</div>
+              )}
+              <div className="small">??????</div>
+              <Input
+                placeholder="#tag"
+                value={createRuleTag}
+                onChange={(e) => setCreateRuleTag(e.target.value)}
+              />
             </div>
+          )}
+          <div className="row gap-2.5 mt-3">
+            <Button variant="secondary" onClick={closeCreateRule}>
+              ????????????
+            </Button>
+            <Button onClick={() => void submitCreateRule()} disabled={createRuleBusy}>
+              {createRuleBusy ? "????????????????????..." : "??????????????"}
+            </Button>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {confirmDelete.open ? (
-        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-confirm-delete" onClick={() => setConfirmDelete({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>
-              {confirmDelete.noteIds.length > 1 ? "Удалить выбранные файлы?" : "Удалить файл?"}
-            </div>
-            {confirmDelete.noteIds.length > 1 ? (
-              <div className="small" style={{ marginBottom: 8 }}>
-                Действие будет применено ко всем выбранным файлам
-              </div>
-            ) : null}
-            <div className="row" style={{ marginTop: 12 }}>
-              <Button
-                data-testid="manual-confirm-delete-no"
-                style={{ flex: 1 }}
-                onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
-                disabled={actionBusy}
-              >
-                Отмена
-              </Button>
-              <Button
-                data-testid="manual-confirm-delete-yes"
-                variant="primary"
-                style={{ flex: 1 }}
-                onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
-                disabled={actionBusy}
-              >
-                Удалить
-              </Button>
-            </div>
+        <Modal
+          open={confirmDelete.open}
+          onClose={() => setConfirmDelete({ open: false, noteIds: [] })}
+          align="top"
+          testId="manual-confirm-delete"
+        >
+          <div className="font-bold mb-2">
+            {confirmDelete.noteIds.length > 1 ? "?????????????? ?????????????????? ???????????" : "?????????????? ?????????"}
           </div>
-        </div>
+          {confirmDelete.noteIds.length > 1 ? (
+            <div className="small mb-2">
+              ???????????????? ?????????? ?????????????????? ???? ???????? ?????????????????? ????????????
+            </div>
+          ) : null}
+          <div className="row mt-3">
+            <Button
+              data-testid="manual-confirm-delete-no"
+              className="flex-1"
+              onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
+              disabled={actionBusy}
+            >
+              ????????????
+            </Button>
+            <Button
+              data-testid="manual-confirm-delete-yes"
+              variant="primary"
+              className="flex-1"
+              onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
+              disabled={actionBusy}
+            >
+              ??????????????
+            </Button>
+          </div>
+        </Modal>
       ) : null}
 
       <ConfirmSheet
@@ -2903,36 +2950,39 @@ export default function ProcessInbox(props: { token: string }) {
       />
 
       {tagModal.open ? (
-        <div className="sheetBackdrop sheetBackdropTop" data-testid="manual-tag-modal" onClick={() => setTagModal({ open: false, noteIds: [] })} role="dialog" aria-modal="true">
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontWeight: 800, marginBottom: 8 }}>Добавить тег</div>
-            <Input
-              data-testid="manual-tag-input"
-              placeholder="#tag"
-              value={tagValue}
-              onChange={(e) => setTagValue(e.target.value)}
-            />
-            <div className="row" style={{ marginTop: 12 }}>
-              <Button
-                data-testid="manual-tag-cancel"
-                style={{ flex: 1 }}
-                onClick={() => setTagModal({ open: false, noteIds: [] })}
-                disabled={actionBusy}
-              >
-                Отмена
-              </Button>
-              <Button
-                data-testid="manual-tag-apply"
-                variant="primary"
-                style={{ flex: 1 }}
-                onClick={() => void applyBulkTag(tagModal.noteIds)}
-                  disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
-              >
-                Применить
-              </Button>
-            </div>
+        <Modal
+          open={tagModal.open}
+          onClose={() => setTagModal({ open: false, noteIds: [] })}
+          align="top"
+          testId="manual-tag-modal"
+        >
+          <div className="font-bold mb-2">???????????????? ??????</div>
+          <Input
+            data-testid="manual-tag-input"
+            placeholder="#tag"
+            value={tagValue}
+            onChange={(e) => setTagValue(e.target.value)}
+          />
+          <div className="row mt-3">
+            <Button
+              data-testid="manual-tag-cancel"
+              className="flex-1"
+              onClick={() => setTagModal({ open: false, noteIds: [] })}
+              disabled={actionBusy}
+            >
+              ????????????
+            </Button>
+            <Button
+              data-testid="manual-tag-apply"
+              variant="primary"
+              className="flex-1"
+              onClick={() => void applyBulkTag(tagModal.noteIds)}
+              disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
+            >
+              ??????????????????
+            </Button>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       <ToastUndo
@@ -2946,6 +2996,8 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
+
 
 
 

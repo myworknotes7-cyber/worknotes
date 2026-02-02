@@ -14,14 +14,11 @@ export const workNotesTheme = EditorView.theme(
       letterSpacing: "0.2px",
     },
     ".cm-editor": {
-      backgroundColor: "rgba(20,26,34,0.95)",
-      backgroundImage:
-        "linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 100%)," +
-        "radial-gradient(circle at 15% 10%, rgba(255,255,255,0.04), transparent 40%)," +
-        "radial-gradient(circle at 85% 0%, rgba(255,255,255,0.03), transparent 45%)",
+      backgroundColor: "var(--editor-bg)",
+      backgroundImage: "var(--editor-sheen)",
       borderRadius: "14px",
-      border: "1px solid rgba(255,255,255,0.08)",
-      boxShadow: "0 10px 26px rgba(0,0,0,0.35)",
+      border: "1px solid var(--editor-border)",
+      boxShadow: "var(--editor-shadow)",
     },
     ".cm-scroller": {
       fontFamily:
@@ -47,7 +44,7 @@ export const workNotesTheme = EditorView.theme(
       display: "none",
     },
     ".cm-activeLine": {
-      backgroundColor: "rgba(255,255,255,0.02)",
+      backgroundColor: "var(--editor-active-line)",
     },
     ".cm-activeLineGutter": {
       backgroundColor: "transparent",
@@ -56,7 +53,7 @@ export const workNotesTheme = EditorView.theme(
       borderLeftColor: "var(--accent)",
     },
     ".cm-selectionBackground": {
-      backgroundColor: "rgba(90,167,255,0.25)",
+      backgroundColor: "var(--editor-selection)",
     },
     "&.cm-focused": {
       outline: "none",
@@ -69,12 +66,12 @@ export const workNotesTheme = EditorView.theme(
       borderBottom: "1px solid var(--glass-border)",
     },
     ".cm-searchMatch": {
-      backgroundColor: "rgba(244,183,64,0.28)",
-      border: "1px solid rgba(244,183,64,0.55)",
+      backgroundColor: "var(--editor-search)",
+      border: "1px solid var(--editor-search-border)",
     },
     ".cm-searchMatch.cm-searchMatch-selected": {
-      backgroundColor: "rgba(90,167,255,0.35)",
-      border: "1px solid rgba(90,167,255,0.55)",
+      backgroundColor: "var(--editor-search-selected)",
+      border: "1px solid var(--editor-search-selected-border)",
     },
   },
   { dark: true }
@@ -92,7 +89,7 @@ const highlightRules = [
   { tag: tags.link, color: "var(--accent)" },
   { tag: tags.url, color: "var(--accent)" },
   { tag: tags.monospace, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" },
-  { tag: tags.code, color: "var(--text)", backgroundColor: "rgba(255,255,255,0.06)" },
+  { tag: tags.code, color: "var(--text)", backgroundColor: "var(--code-bg)" },
   { tag: tags.keyword, color: "var(--accent)" },
   { tag: tags.list, color: "var(--text)" },
   { tag: tags.strikethrough, textDecoration: "line-through" },

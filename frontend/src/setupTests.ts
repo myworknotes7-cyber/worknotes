@@ -12,3 +12,19 @@ if (typeof window !== "undefined" && !window.matchMedia) {
     dispatchEvent: () => false,
   });
 }
+
+if (typeof window !== "undefined" && !(window as any).IntersectionObserver) {
+  class IntersectionObserverMock {
+    callback: IntersectionObserverCallback;
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+  }
+  (window as any).IntersectionObserver = IntersectionObserverMock;
+}

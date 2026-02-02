@@ -127,7 +127,7 @@ export default function AutoSort({ token }: { token: string }) {
   return (
     <AppShell title="Авторазбор" back backFallback="/">
       <div className="col">
-        <div className="row" style={{ gap: 10 }}>
+        <div className="row gap-2.5">
           <Button variant={section === "main" ? "primary" : "secondary"} onClick={() => setSection("main")}>
             Авторазбор
           </Button>
@@ -138,12 +138,12 @@ export default function AutoSort({ token }: { token: string }) {
 
         {section === "main" ? (
           <Card className="p-4">
-            <div style={{ fontWeight: 800 }}>Быстрый авторазбор</div>
-            <div className="small muted" style={{ marginTop: 6 }}>
+            <div className="font-bold">Быстрый авторазбор</div>
+            <div className="small muted mt-1.5">
               Один клик применяет все правила сразу. Предпросмотр доступен в ручной очереди.
             </div>
 
-            <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+            <div className="row gap-2 flex-wrap mt-3">
               <Button data-testid="autosort-run" variant="primary" onClick={onApplyAll} disabled={applyBusy}>
                 {applyBusy ? "Запускаем..." : "Авторазбор"}
               </Button>
@@ -151,7 +151,7 @@ export default function AutoSort({ token }: { token: string }) {
               {leftoversCount != null && leftoversCount > 0 ? (
                 <Button data-testid="autosort-open-manual" onClick={() => nav("/process")}>
                   Ручной разбор{" "}
-                  <span data-testid="autosort-leftovers-count" style={{ marginLeft: 6 }}>
+                  <span data-testid="autosort-leftovers-count" className="ml-1.5">
                     {leftoversCount}
                   </span>
                 </Button>
@@ -168,8 +168,8 @@ export default function AutoSort({ token }: { token: string }) {
           </Card>
         ) : (
           <Card className="p-4">
-            <div style={{ fontWeight: 800 }}>История</div>
-            <div className="small muted" style={{ marginTop: 6 }}>
+            <div className="font-bold">История</div>
+            <div className="small muted mt-1.5">
               {lastRunId ? `Последний запуск: ${lastRunId}` : "Последний запуск: -"}
             </div>
             <Button
@@ -177,7 +177,7 @@ export default function AutoSort({ token }: { token: string }) {
               variant="primary"
               onClick={onUndo}
               disabled={!lastRunId || undoBusy || !token}
-              style={{ marginTop: 12 }}
+              className="mt-3"
             >
               Откатить последний запуск
             </Button>

@@ -1,29 +1,58 @@
 services:
+  redis:
+    image: redis:7
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: worknotes
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: worknotes
+    volumes:
+      - worknotes_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+
   api:
     image: ${DOCKERHUB_USERNAME}/worknotes-backend:${BACKEND_IMAGE_TAG:-latest}
-    command: ["bash", "-lc", "python -m worknotes.api_main"]
+    command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.api_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       DEV_MODE: "0"
-    volumes:
-      - worknotes_data:/data
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
     ports:
       - "8000:8000"
     restart: unless-stopped
 
   bot:
     image: ${DOCKERHUB_USERNAME}/worknotes-backend:${BACKEND_IMAGE_TAG:-latest}
-    command: ["python", "-m", "worknotes.bot_main"]
+    command: ["bash", "-lc", "alembic upgrade head && python -m worknotes.bot_main"]
     env_file: .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:////data/worknotes.db
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
       DEV_MODE: "0"
-    volumes:
-      - worknotes_data:/data
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
     depends_on:
       - api
+      - postgres
+      - redis
+    restart: unless-stopped
+
+  celery:
+    image: ${DOCKERHUB_USERNAME}/worknotes-backend:${BACKEND_IMAGE_TAG:-latest}
+    command: ["bash", "-lc", "celery -A worknotes.celery_app worker -l info"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://worknotes:devpass@postgres:5432/worknotes
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
+    depends_on:
+      - postgres
+      - redis
     restart: unless-stopped
 
 volumes:
-  worknotes_data:
+  worknotes_pg:

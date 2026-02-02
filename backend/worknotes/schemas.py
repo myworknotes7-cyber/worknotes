@@ -155,6 +155,7 @@ class NoteOut(BaseModel):
     tags: list[str] = []
     suggested_tag: Optional[str] = None
     suggested_domain: Optional[str] = None
+    content_status: Optional[Literal["processing", "ready"]] = None
 
 class InboxNextResponse(BaseModel):
     note: Optional[NoteOut]
@@ -249,6 +250,7 @@ class AutoSortPreviewBody(BaseModel):
     include_tagged: bool = False
     include_ignored: bool = False
     limit: Optional[int] = None
+    offset: Optional[int] = None
 
 
 class AutoSortPreviewResponse(BaseModel):

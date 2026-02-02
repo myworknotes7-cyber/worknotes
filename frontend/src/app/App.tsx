@@ -18,7 +18,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="app-shell">
-        <div className="mx-auto max-w-[560px] px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))] text-center">
+        <div className="appShellInner text-center">
           Загрузка...
         </div>
       </div>
@@ -27,7 +27,7 @@ export default function App() {
   if (!token) {
     return (
       <div className="app-shell">
-        <div className="mx-auto max-w-[560px] px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))] text-center">
+        <div className="appShellInner text-center">
           Нужно войти
         </div>
       </div>

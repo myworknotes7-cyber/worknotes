@@ -1,27 +1,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import re
 import uuid
 from typing import Iterable, Sequence
-from urllib.parse import urlparse
 
 from worknotes.schemas import UserRules
+from worknotes.services.rule_matcher import (
+    DetectedUrl,
+    DETECTED_URLS_LIMIT,
+    extract_urls,
+    match_note,
+    match_rule_for_host,
+)
 
-
-URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
-URL_LEADING_PUNCT = "([{"
-URL_TRAILING_PUNCT = ".,)]}"
-URL_WRAP_PAIRS = {"(": ")", "[": "]", "{": "}"}
-
-DETECTED_URLS_LIMIT = 5
-
-DOMAIN_ALIASES = {
-    "youtu.be": "youtube.com",
-}
-ENABLE_HABR_RU_ALIAS = False
-if ENABLE_HABR_RU_ALIAS:
-    DOMAIN_ALIASES["habr.ru"] = "habr.com"
 
 SYSTEM_TAGS = {
     "video": "#video",
@@ -31,71 +22,6 @@ SYSTEM_TAGS = {
     "document": "#doc",
     "linkfile": "#linkfile",
 }
-
-
-@dataclass(frozen=True)
-class DetectedUrl:
-    url: str
-    raw_domain: str | None
-    domain: str | None
-    position: int
-    alias_applied: bool
-
-
-def _clean_url(raw: str) -> str:
-    url = (raw or "").strip()
-    if not url:
-        return ""
-    while url and url[0] in URL_WRAP_PAIRS and url[-1] == URL_WRAP_PAIRS[url[0]]:
-        url = url[1:-1].strip()
-    url = url.lstrip(URL_LEADING_PUNCT)
-    url = url.rstrip(URL_TRAILING_PUNCT)
-    return url
-
-
-def _raw_domain_from_url(url: str) -> str | None:
-    try:
-        parsed = urlparse(url)
-    except Exception:
-        return None
-    host = (parsed.hostname or "").lower()
-    if not host:
-        return None
-    if host.startswith("www."):
-        host = host[4:]
-    return host or None
-
-
-def _domain_from_url(url: str) -> tuple[str | None, str | None, bool]:
-    raw = _raw_domain_from_url(url)
-    if not raw:
-        return None, None, False
-    alias = DOMAIN_ALIASES.get(raw)
-    if alias:
-        return raw, alias, True
-    return raw, raw, False
-
-
-def extract_urls(text: str | None) -> list[DetectedUrl]:
-    if not text:
-        return []
-    out: list[DetectedUrl] = []
-    for match in URL_RE.finditer(text):
-        raw = match.group(0)
-        cleaned = _clean_url(raw)
-        if not cleaned:
-            continue
-        raw_domain, domain, alias_applied = _domain_from_url(cleaned)
-        out.append(
-            DetectedUrl(
-                url=cleaned,
-                raw_domain=raw_domain,
-                domain=domain,
-                position=match.start(),
-                alias_applied=alias_applied,
-            )
-        )
-    return out
 
 
 def _normalize_tag(name: str) -> str:
@@ -157,29 +83,6 @@ def _system_tag_for_note(note_type: str, text: str | None, rules: UserRules, det
         url = detected[0].url if detected else None
         if url and _url_has_ext(url, rules.link_file_exts):
             return SYSTEM_TAGS["linkfile"]
-    return None
-
-
-def _matches(rule_domain: str, host: str, include_subdomains: bool) -> bool:
-    if host == rule_domain:
-        return True
-    if include_subdomains and host.endswith("." + rule_domain):
-        return True
-    return False
-
-
-def match_rule_for_host(rules: Sequence[object], host: str | None):
-    if not host:
-        return None
-    ordered = sorted(
-        rules or [],
-        key=lambda r: len(getattr(r, "domain", "") or ""),
-        reverse=True,
-    )
-    for rule in ordered:
-        domain = getattr(rule, "domain", "")
-        if domain and _matches(domain, host, bool(getattr(rule, "include_subdomains", False))):
-            return rule
     return None
 
 
@@ -297,9 +200,10 @@ def build_autosort_plan(
         domains_norm = _dedupe_preserve(d.domain for d in limited_detected)
         stats = _domain_stats(limited_detected)
         primary_domain, reason, ambiguous = _select_primary_domain(limited_detected, stats)
+        note_match = match_note(note, rules, detected=limited_detected)
 
         domain_rules = {domain: match_rule_for_host(rules, domain) for domain in stats.keys()}
-        matched_rule = domain_rules.get(primary_domain) if primary_domain else None
+        matched_rule = note_match.rule if note_match else None
         has_rule_conflict = _rule_conflict(domain_rules)
         needs_review = ambiguous or has_rule_conflict
 

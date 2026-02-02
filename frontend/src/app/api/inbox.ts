@@ -12,6 +12,7 @@ export type Note = {
   tags: string[];
   suggested_tag?: string | null;
   suggested_domain?: string | null;
+  content_status?: "processing" | "ready" | null;
 };
 export type InboxNextResponse = { note: Note | null; remaining_count: number };
 export type AutoSortStats = { total: number; video: number; audio: number; photo: number; document: number; linkfile: number };
@@ -24,6 +25,7 @@ export type AutoSortPreviewBody = {
   include_tagged?: boolean;
   include_ignored?: boolean;
   limit?: number;
+  offset?: number;
 };
 export type AutoSortPreviewResponse = {
   plan_id: string;

@@ -25,6 +25,7 @@ build/
 .pytest_db/
 .pytest_logs/
 pytest-cache-files-*/
+.pytest-debug/
 .mypy_cache/
 .ruff_cache/
 .venv/

@@ -5,6 +5,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
+import { Button } from "../../../ui/primitives";
 import { wrapSelection } from "./wrapMarkdown";
 import { workNotesHighlight, workNotesTheme } from "./cmWorkNotesTheme";
 
@@ -109,83 +110,89 @@ export default function ObsidianEditor({
     <div data-testid={testId} data-mode={mode}>
       {!readonly ? (
         <div
-          className="row mb-2"
-          style={{
-            gap: 8,
-            flexWrap: "wrap",
-            padding: "8px 10px",
-            borderRadius: "12px",
-            border: "1px solid rgba(255,255,255,0.08)",
-            background:
-              "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)",
-            boxShadow: "0 8px 18px rgba(0,0,0,0.25)",
-          }}
+          className="row mb-2 flex-wrap gap-2 rounded-xl border border-[var(--glass-border)] bg-[var(--toolbar-sheen)] py-2 px-2.5 shadow-[var(--shadow-sm)]"
           data-testid="editor-toolbar"
         >
-          <button
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-bold"
             onClick={() => viewRef.current && wrapWithMarker(viewRef.current, "**")}
           >
             B
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-italic"
             onClick={() => viewRef.current && wrapWithMarker(viewRef.current, "_")}
           >
             I
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-strike"
             onClick={() => viewRef.current && wrapWithMarker(viewRef.current, "~~")}
           >
             S
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-code"
             onClick={() => viewRef.current && wrapWithMarker(viewRef.current, "`")}
           >
             &lt;/&gt;
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-checkbox"
             onClick={() => viewRef.current && insertLinePrefix(viewRef.current, "- [ ] ")}
           >
             [ ]
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-h1"
             onClick={() => viewRef.current && insertLinePrefix(viewRef.current, "# ")}
           >
             H1
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-h2"
             onClick={() => viewRef.current && insertLinePrefix(viewRef.current, "## ")}
           >
             H2
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btnSecondary h-8 px-3"
+            variant="secondary"
+            size="sm"
+            className="h-8 px-3"
             data-testid="toolbar-quote"
             onClick={() => viewRef.current && insertLinePrefix(viewRef.current, "> ")}
           >
             &gt;
-          </button>
+          </Button>
         </div>
       ) : null}
       <CodeMirror
