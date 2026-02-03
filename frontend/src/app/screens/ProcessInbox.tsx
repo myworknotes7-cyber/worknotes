@@ -687,9 +687,6 @@ function ImageViewer(props: {
     </div>
   );
 }
-    </div>
-  );
-}
 
 function FileVisual(props: {
   visual: { kind: string; icon: ReactNode; thumbUrl?: string };
