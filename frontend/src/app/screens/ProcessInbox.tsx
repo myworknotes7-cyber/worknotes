@@ -2545,9 +2545,24 @@ export default function ProcessInbox(props: { token: string }) {
                         <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
                           <FileVisual visual={visual} size={isQueueMode ? 56 : 36} showThumb={showThumb} />
                           <div className="fileMain">
-                            <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
-                              {label}
-                            </div>
+                            {visual.kind === "image" ? (
+                              <button
+                                type="button"
+                                className="fileTitle text-left"
+                                data-testid={`inbox-label-${noteId}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  const src = getImageSrc(noteId);
+                                  openImageModal(src, label);
+                                }}
+                              >
+                                {label}
+                              </button>
+                            ) : (
+                              <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
+                                {label}
+                              </div>
+                            )}
                             {meta ? (
                               <div className="fileMeta">
                                 {meta}
@@ -2740,7 +2755,14 @@ export default function ProcessInbox(props: { token: string }) {
                           )}
                           <div className="col gap-0.5 min-w-0">
                             {isImage ? (
-                              <button type="button" className="font-semibold text-left" onClick={toggleInline}>
+                              <button
+                                type="button"
+                                className="font-semibold text-left"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openImageModal(inlineImageSrc, entry.title);
+                                }}
+                              >
                                 {entry.title || "????????"}
                               </button>
                             ) : (
@@ -2782,9 +2804,20 @@ export default function ProcessInbox(props: { token: string }) {
               <div className="row gap-2.5 items-center">
                 {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
                 <div className="col gap-1 min-w-0">
-                  <div className="font-semibold" data-testid="focus-file-name">
-                    {focusDisplayTitle || "Файл"}
-                  </div>
+                  {focusImageEligible ? (
+                    <button
+                      type="button"
+                      className="font-semibold text-left"
+                      data-testid="focus-file-name"
+                      onClick={() => openImageModal(focusImageSrc, focusDisplayTitle)}
+                    >
+                      {focusDisplayTitle || "Файл"}
+                    </button>
+                  ) : (
+                    <div className="font-semibold" data-testid="focus-file-name">
+                      {focusDisplayTitle || "Файл"}
+                    </div>
+                  )}
                   <div className="small">Тип: {focusDisplayType || "-"}</div>
                   <div className="small">Источник: {focusDisplaySource || "-"}</div>
                 </div>

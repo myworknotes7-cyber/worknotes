@@ -52,7 +52,7 @@ test.describe("image viewer", () => {
     const img = viewer.locator("img");
     await expect(img).toHaveAttribute("src", `/api/files/${photoId}/download`);
 
-    await viewer.getByRole("button", { name: "Открыть изображение" }).click();
+    await page.getByTestId("focus-file-name").click();
     await expect(page.getByTestId("image-viewer-modal")).toBeVisible();
     await expect(page.getByTestId("image-viewer-modal").locator("img")).toHaveAttribute(
       "src",
