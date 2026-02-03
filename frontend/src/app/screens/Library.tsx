@@ -3,8 +3,21 @@ import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
 import SideSheet from "../components/SideSheet";
-import { Button, Card, Checkbox, Input, Radio } from "../../ui/primitives";
+import { Button, Card, Checkbox, Input, Radio, Select } from "../../ui/primitives";
 import { listNotes, type NoteItem } from "../api/notes";
+import {
+  createFolder,
+  listFolders,
+  moveNoteToFolder,
+  type NoteFolder,
+} from "../api/folders";
+import {
+  acceptObservedPattern,
+  dismissObservedPattern,
+  getObservedPatternSuggestion,
+  ignoreObservedPattern,
+  type ObservedPatternSuggestion,
+} from "../api/observedPatterns";
 import { HttpError } from "../api/http";
 
 type StatusFilter = "all" | "inbox" | "archived" | "deleted";
@@ -12,20 +25,21 @@ type StatusFilter = "all" | "inbox" | "archived" | "deleted";
 type ItemType = "video" | "audio" | "doc" | "photo" | "linkfile";
 
 type LibraryItem = NoteItem;
+type FolderFilter = "all" | "none" | number;
 
 const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
-  { value: "all", label: "Все" },
-  { value: "inbox", label: "Входящие" },
-  { value: "archived", label: "Архив" },
-  { value: "deleted", label: "Удалено" },
+  { value: "all", label: "Р’СЃРµ" },
+  { value: "inbox", label: "Р’С…РѕРґСЏС‰РёРµ" },
+  { value: "archived", label: "РђСЂС…РёРІ" },
+  { value: "deleted", label: "РЈРґР°Р»РµРЅРѕ" },
 ];
 
 const TYPE_OPTIONS: Array<{ value: ItemType; label: string }> = [
-  { value: "video", label: "Видео" },
-  { value: "audio", label: "Аудио" },
-  { value: "doc", label: "Документы" },
-  { value: "photo", label: "Фото" },
-  { value: "linkfile", label: "Ссылки/файлы" },
+  { value: "video", label: "Р’РёРґРµРѕ" },
+  { value: "audio", label: "РђСѓРґРёРѕ" },
+  { value: "doc", label: "Р”РѕРєСѓРјРµРЅС‚С‹" },
+  { value: "photo", label: "Р¤РѕС‚Рѕ" },
+  { value: "linkfile", label: "РЎСЃС‹Р»РєРё/С„Р°Р№Р»С‹" },
 ];
 
 const PAGE_SIZE = 30;
@@ -40,16 +54,16 @@ const TYPE_TAGS: Record<ItemType, string> = {
 
 function labelForType(note: NoteItem): string {
   const raw = (note.type || "").toLowerCase();
-  if (raw === "document") return "Документы";
-  if (raw === "photo") return "Фото";
-  if (raw === "video") return "Видео";
-  if (raw === "audio" || raw === "voice") return "Аудио";
-  if (raw === "link") return "Ссылки/файлы";
-  return raw || "Другое";
+  if (raw === "document") return "Р”РѕРєСѓРјРµРЅС‚С‹";
+  if (raw === "photo") return "Р¤РѕС‚Рѕ";
+  if (raw === "video") return "Р’РёРґРµРѕ";
+  if (raw === "audio" || raw === "voice") return "РђСѓРґРёРѕ";
+  if (raw === "link") return "РЎСЃС‹Р»РєРё/С„Р°Р№Р»С‹";
+  return raw || "Р”СЂСѓРіРѕРµ";
 }
 
 function titleForItem(note: NoteItem): string {
-  return note.file_name || note.text_preview || "Файл";
+  return note.file_name || note.text_preview || "Р¤Р°Р№Р»";
 }
 
 export default function Library(props: { token: string }) {
@@ -79,6 +93,15 @@ export default function Library(props: { token: string }) {
   });
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<LibraryItem | null>(null);
+  const [folders, setFolders] = useState<NoteFolder[]>([]);
+  const [folderFilter, setFolderFilter] = useState<FolderFilter>("all");
+  const [createFolderOpen, setCreateFolderOpen] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const [folderMatcherType, setFolderMatcherType] = useState<"domain" | "file_ext" | "mime">("domain");
+  const [folderMatcherValue, setFolderMatcherValue] = useState("");
+  const [moveNoteId, setMoveNoteId] = useState<number | null>(null);
+  const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
+  const [observedBusy, setObservedBusy] = useState(false);
 
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -134,6 +157,16 @@ export default function Library(props: { token: string }) {
     return activeTypes.map((t) => TYPE_TAGS[t]);
   }, [typeFilters]);
 
+  const folderOptions = useMemo(() => {
+    return [{ id: "none", name: "Р‘РµР· РїР°РїРєРё" }, ...folders.map((f) => ({ id: f.id, name: f.name }))];
+  }, [folders]);
+
+  function folderNameById(id?: number | null) {
+    if (!id) return "Р‘РµР· РїР°РїРєРё";
+    const match = folders.find((f) => f.id === id);
+    return match?.name ?? "Р‘РµР· РїР°РїРєРё";
+  }
+
   useEffect(() => {
     if (initialStatus !== status) {
       setStatus(initialStatus);
@@ -150,7 +183,36 @@ export default function Library(props: { token: string }) {
 
   useEffect(() => {
     setPage(1);
-  }, [status, query, filteredTags.join(",")]);
+  }, [status, query, filteredTags.join(","), folderFilter]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const list = await listFolders(props.token);
+        setFolders(list);
+      } catch {
+        setFolders([]);
+      }
+    })();
+  }, [props.token]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const suggestion = await getObservedPatternSuggestion(props.token);
+        if (!cancelled) {
+          if (suggestion?.action === "move_to_folder") setObservedSuggestion(suggestion);
+          else setObservedSuggestion(null);
+        }
+      } catch {
+        if (!cancelled) setObservedSuggestion(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [props.token]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -161,7 +223,7 @@ export default function Library(props: { token: string }) {
       window.clearTimeout(t);
       controller.abort();
     };
-  }, [status, query, filteredTags.join(","), props.token]);
+  }, [status, query, filteredTags.join(","), folderFilter, props.token]);
 
   const activeTypeLabels = TYPE_OPTIONS.filter((opt) => typeFilters[opt.value]).map((opt) => opt.label);
   const activePills = [
@@ -175,11 +237,14 @@ export default function Library(props: { token: string }) {
     setListBusy(true);
     setError(null);
     try {
+      const folderParam =
+        folderFilter === "all" ? undefined : folderFilter === "none" ? 0 : folderFilter;
       const res = await listNotes(
         {
           status: status === "all" ? "all" : status,
           q: query.trim() || undefined,
           tags: filteredTags,
+          folder_id: folderParam,
           page: nextPage,
           page_size: PAGE_SIZE,
         },
@@ -193,9 +258,9 @@ export default function Library(props: { token: string }) {
     } catch (e: any) {
       if (signal?.aborted || reqId !== requestSeq.current) return;
       if (e instanceof HttpError) {
-        setError(e.message || "Ошибка загрузки.");
+        setError(e.message || "РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё.");
       } else {
-        setError("Ошибка сети. Попробуйте ещё раз.");
+        setError("РћС€РёР±РєР° СЃРµС‚Рё. РџРѕРїСЂРѕР±СѓР№С‚Рµ РµС‰С‘ СЂР°Р·.");
       }
     } finally {
       if (reqId === requestSeq.current) {
@@ -206,15 +271,74 @@ export default function Library(props: { token: string }) {
   }
 
   return (
-    <AppShell title="Библиотека" back backFallback="/" right={<SettingsMenu />}>
+    <AppShell title="Р‘РёР±Р»РёРѕС‚РµРєР°" back backFallback="/" right={<SettingsMenu />}>
       <div className="flex flex-col gap-6">
+        {observedSuggestion ? (
+          <Card className="p-3" data-testid="observed-pattern-banner">
+            <div className="font-semibold">
+              Р’С‹ {observedSuggestion.count} СЂР°Р· РїРµСЂРµРјРµС‰Р°Р»Рё С„Р°Р№Р»С‹ {observedSuggestion.file_kind} РІ "{observedSuggestion.target.title}".
+            </div>
+            <div className="row gap-2.5 mt-2.5">
+              <Button
+                data-testid="observed-pattern-accept"
+                onClick={async () => {
+                  if (observedBusy) return;
+                  setObservedBusy(true);
+                  try {
+                    await acceptObservedPattern(props.token, observedSuggestion.id);
+                    setObservedSuggestion(null);
+                  } finally {
+                    setObservedBusy(false);
+                  }
+                }}
+                disabled={observedBusy}
+              >
+                РЎРѕР·РґР°С‚СЊ РїСЂР°РІРёР»Рѕ
+              </Button>
+              <Button
+                data-testid="observed-pattern-dismiss"
+                variant="secondary"
+                onClick={async () => {
+                  if (observedBusy) return;
+                  setObservedBusy(true);
+                  try {
+                    await dismissObservedPattern(props.token, observedSuggestion.id);
+                    setObservedSuggestion(null);
+                  } finally {
+                    setObservedBusy(false);
+                  }
+                }}
+                disabled={observedBusy}
+              >
+                РќРµ СЃРµР№С‡Р°СЃ
+              </Button>
+              <Button
+                data-testid="observed-pattern-ignore"
+                variant="ghost"
+                onClick={async () => {
+                  if (observedBusy) return;
+                  setObservedBusy(true);
+                  try {
+                    await ignoreObservedPattern(props.token, observedSuggestion.id);
+                    setObservedSuggestion(null);
+                  } finally {
+                    setObservedBusy(false);
+                  }
+                }}
+                disabled={observedBusy}
+              >
+                РќРµ РїСЂРµРґР»Р°РіР°С‚СЊ
+              </Button>
+            </div>
+          </Card>
+        ) : null}
         <Input
           id="library-search"
           name="library-search"
-          placeholder="Поиск по библиотеке…"
+          placeholder="РџРѕРёСЃРє РїРѕ Р±РёР±Р»РёРѕС‚РµРєРµвЂ¦"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Поиск по библиотеке"
+          aria-label="РџРѕРёСЃРє РїРѕ Р±РёР±Р»РёРѕС‚РµРєРµ"
           className="bg-[var(--control-bg)] text-[var(--text)] placeholder:text-[var(--muted2)] border-[var(--control-border)] shadow-none focus-visible:(shadow-[var(--ring)] border-[var(--control-border-focus)])"
         />
 
@@ -240,7 +364,7 @@ export default function Library(props: { token: string }) {
           ))}
           {activePills.length ? (
             <button type="button" className="pill" onClick={resetFilters}>
-              Сбросить всё
+              РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘
             </button>
           ) : null}
           <button
@@ -249,15 +373,49 @@ export default function Library(props: { token: string }) {
             onClick={() => setFiltersOpen(true)}
             aria-expanded={filtersOpen}
           >
-            Фильтры ?
+            Р¤РёР»СЊС‚СЂС‹ ?
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={`pill text-xs px-2.5 py-1 ${folderFilter === "all" ? "pillAccent" : ""}`}
+            onClick={() => setFolderFilter("all")}
+          >
+            Р’СЃРµ РїР°РїРєРё
+          </button>
+          <button
+            type="button"
+            className={`pill text-xs px-2.5 py-1 ${folderFilter === "none" ? "pillAccent" : ""}`}
+            onClick={() => setFolderFilter("none")}
+          >
+            Р‘РµР· РїР°РїРєРё
+          </button>
+          {folders.map((folder) => (
+            <button
+              key={folder.id}
+              type="button"
+              className={`pill text-xs px-2.5 py-1 ${folderFilter === folder.id ? "pillAccent" : ""}`}
+              onClick={() => setFolderFilter(folder.id)}
+            >
+              {folder.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="pill text-xs px-2.5 py-1"
+            onClick={() => setCreateFolderOpen(true)}
+          >
+            + РџР°РїРєР°
           </button>
         </div>
 
         <div className="wn-surface p-4">
           <div className="flex items-center justify-between">
-            <div className="wn-title">Результаты</div>
+            <div className="wn-title">Р РµР·СѓР»СЊС‚Р°С‚С‹</div>
             <div className="wn-muted text-xs">
-              {total} элементов {listBusy ? <span className="wn-spinner" aria-hidden="true" /> : null}
+              {total} СЌР»РµРјРµРЅС‚РѕРІ {listBusy ? <span className="wn-spinner" aria-hidden="true" /> : null}
             </div>
           </div>
 
@@ -273,7 +431,9 @@ export default function Library(props: { token: string }) {
                 <div className="flex items-center gap-3">
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">{titleForItem(item)}</span>
-                    <span className="text-xs text-[var(--muted2)]">{labelForType(item)}</span>
+                    <span className="text-xs text-[var(--muted2)]">
+                      {labelForType(item)} В· {folderNameById(item.folder_id)}
+                    </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -282,11 +442,19 @@ export default function Library(props: { token: string }) {
                       size="sm"
                       variant="secondary"
                       onClick={() => openDetail(item)}
-                      aria-label="Прослушать"
+                      aria-label="РџСЂРѕСЃР»СѓС€Р°С‚СЊ"
                     >
-                      Прослушать
+                      РџСЂРѕСЃР»СѓС€Р°С‚СЊ
                     </Button>
                   ) : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setMoveNoteId(item.id)}
+                    aria-label="РџРµСЂРµРјРµСЃС‚РёС‚СЊ РІ РїР°РїРєСѓ"
+                  >
+                    Р’ РїР°РїРєСѓ
+                  </Button>
                   <span className="wn-muted text-xs">{new Date(item.created_at).toLocaleString()}</span>
                 </div>
               </div>
@@ -294,7 +462,7 @@ export default function Library(props: { token: string }) {
 
             {!items.length && !listBusy && !error ? (
               <div className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--muted)]">
-                Ничего не найдено.
+                РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ.
               </div>
             ) : null}
           </div>
@@ -311,16 +479,16 @@ export default function Library(props: { token: string }) {
                 }}
                 disabled={busy}
               >
-                Показать ещё
+                РџРѕРєР°Р·Р°С‚СЊ РµС‰С‘
               </Button>
             </div>
           ) : null}
         </div>
 
-        <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Фильтры">
+        <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Р¤РёР»СЊС‚СЂС‹">
           <div className="col gap-4">
             <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Статус</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">РЎС‚Р°С‚СѓСЃ</div>
               <div className="mt-2 flex flex-col gap-2">
                 {STATUS_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
@@ -337,7 +505,7 @@ export default function Library(props: { token: string }) {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Тип</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">РўРёРї</div>
               <div className="mt-2 flex flex-col gap-2">
                 {TYPE_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
@@ -349,28 +517,28 @@ export default function Library(props: { token: string }) {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Домены</div>
-              <div className="mt-2 text-sm text-[var(--muted)]">Секция будет доступна позже.</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Р”РѕРјРµРЅС‹</div>
+              <div className="mt-2 text-sm text-[var(--muted)]">РЎРµРєС†РёСЏ Р±СѓРґРµС‚ РґРѕСЃС‚СѓРїРЅР° РїРѕР·Р¶Рµ.</div>
             </div>
 
             <div className="row gap-2.5 mt-2">
               <button type="button" className="pill" onClick={resetFilters}>
-                Сбросить всё
+                РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘
               </button>
               <button type="button" className="pill" onClick={applyFilters}>
-                Применить
+                РџСЂРёРјРµРЅРёС‚СЊ
               </button>
             </div>
           </div>
         </SideSheet>
 
-        <SideSheet isOpen={detailOpen} onClose={closeDetail} title="Просмотр">
+        <SideSheet isOpen={detailOpen} onClose={closeDetail} title="РџСЂРѕСЃРјРѕС‚СЂ">
           {detailItem ? (
             <Card className="p-3">
-              <div className="small muted">Дата: {new Date(detailItem.created_at).toLocaleString()}</div>
+              <div className="small muted">Р”Р°С‚Р°: {new Date(detailItem.created_at).toLocaleString()}</div>
               <div className="font-semibold mt-2">{titleForItem(detailItem)}</div>
-              <div className="small mt-2">Тип: {labelForType(detailItem)}</div>
-              <div className="small mt-1">Статус: {detailItem.status}</div>
+              <div className="small mt-2">РўРёРї: {labelForType(detailItem)}</div>
+              <div className="small mt-1">РЎС‚Р°С‚СѓСЃ: {detailItem.status}</div>
               {detailItem.text_preview ? (
                 <div className="small mt-2 whitespace-pre-wrap">{detailItem.text_preview}</div>
               ) : null}
@@ -381,6 +549,86 @@ export default function Library(props: { token: string }) {
               ) : null}
             </Card>
           ) : null}
+        </SideSheet>
+
+        <SideSheet isOpen={createFolderOpen} onClose={() => setCreateFolderOpen(false)} title="РќРѕРІР°СЏ РїР°РїРєР°">
+          <div className="col gap-3">
+            <Input
+              placeholder="РќР°Р·РІР°РЅРёРµ РїР°РїРєРё"
+              value={folderName}
+              onChange={(e) => setFolderName(e.target.value)}
+            />
+            <div className="col gap-1.5">
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Matcher</div>
+              <Select
+                value={folderMatcherType}
+                onChange={(e) => setFolderMatcherType(e.target.value as "domain" | "file_ext" | "mime")}
+              >
+                <option value="domain">Р”РѕРјРµРЅ</option>
+                <option value="file_ext">Р Р°СЃС€РёСЂРµРЅРёРµ</option>
+                <option value="mime">MIME</option>
+              </Select>
+            </div>
+            <Input
+              placeholder={folderMatcherType === "domain" ? "youtube.com" : folderMatcherType === "file_ext" ? ".pdf" : "application/pdf"}
+              value={folderMatcherValue}
+              onChange={(e) => setFolderMatcherValue(e.target.value)}
+            />
+            <div className="row gap-2.5 mt-2">
+              <button type="button" className="pill" onClick={() => setCreateFolderOpen(false)}>
+                РћС‚РјРµРЅР°
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={async () => {
+                  if (!folderName.trim() || !folderMatcherValue.trim()) return;
+                  try {
+                    await createFolder(props.token, {
+                      name: folderName.trim(),
+                      matcher_type: folderMatcherType,
+                      matcher_value: folderMatcherValue.trim(),
+                    });
+                    setFolderName("");
+                    setFolderMatcherValue("");
+                    setCreateFolderOpen(false);
+                    const next = await listFolders(props.token);
+                    setFolders(next);
+                  } catch (e: any) {
+                    setError("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕР·РґР°С‚СЊ РїР°РїРєСѓ. РџСЂРѕРІРµСЂСЊС‚Рµ Р»РёРјРёС‚ РёР»Рё Р·РЅР°С‡РµРЅРёСЏ.");
+                  }
+                }}
+              >
+                РЎРѕР·РґР°С‚СЊ
+              </button>
+            </div>
+            <div className="mt-2 text-xs text-[var(--muted2)]">
+              РџСЂРёРјРµСЂС‹: domain = youtube.com, file_ext = .pdf, mime = application/pdf
+            </div>
+          </div>
+        </SideSheet>
+
+        <SideSheet isOpen={moveNoteId !== null} onClose={() => setMoveNoteId(null)} title="РџРµСЂРµРјРµСЃС‚РёС‚СЊ РІ РїР°РїРєСѓ">
+          <div className="col gap-2.5">
+            {folderOptions.map((opt) => (
+              <Button
+                key={String(opt.id)}
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="w-full h-10 justify-start"
+                onClick={async () => {
+                  if (!moveNoteId) return;
+                  const folderId = opt.id === "none" ? null : (opt.id as number);
+                  await moveNoteToFolder(props.token, moveNoteId, folderId);
+                  setMoveNoteId(null);
+                  await load(1, true);
+                }}
+              >
+                {opt.name}
+              </Button>
+            ))}
+          </div>
         </SideSheet>
       </div>
     </AppShell>
