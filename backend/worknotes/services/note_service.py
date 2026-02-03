@@ -3,7 +3,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column, case
 from sqlalchemy.orm import selectinload
 
-from worknotes.db.models import Note, Tag, DomainRule, note_tags
+from worknotes.db.models import Note, Tag, DomainRule, Folder, note_tags
 from worknotes.db.session import SessionLocal
 from worknotes.schemas import UserRules, BoxesSummary, NotesPage
 from worknotes.services.user_service import get_user_rules
@@ -12,6 +12,7 @@ from worknotes.services.domain_service import SYSTEM_UNSORTED_SLUG
 from worknotes.services.rule_matcher import match_note
 from worknotes.services.file_kind_rule_service import file_kind_from_note, find_rule as find_file_kind_rule
 from worknotes.services.observed_patterns_service import record_observed_pattern
+from worknotes.services.note_folder_service import apply_folder_match, derive_file_kind_from_note
 
 
 try:
@@ -203,7 +204,11 @@ async def create_note(
             await s.refresh(note)
             return note
 
+        await apply_folder_match(user_id, note)
+
         # domain auto-rule (если включено)
+        await apply_folder_match(user_id, note)
+
         dom_mode, dom_tag, dom_domain = await _domain_suggestion(user_id, note)
         if dom_mode == "auto" and dom_tag:
             tag = await _get_or_create_tag(s, user_id, dom_tag)
@@ -360,6 +365,40 @@ async def remove_tag_from_note(user_id: int, note_id: int, tag_name: str) -> Non
         await s.commit()
 
 
+async def move_note_to_folder(user_id: int, note_id: int, folder_id: int | None) -> None:
+    async with SessionLocal() as s:
+        res = await s.execute(
+            select(Note).where(Note.id == note_id, Note.user_id == user_id)
+        )
+        note = res.scalar_one_or_none()
+        if not note:
+            raise ValueError("NOTE_NOT_FOUND")
+
+        target_folder_id = int(folder_id) if folder_id else 0
+        if target_folder_id:
+            res_folder = await s.execute(
+                select(Folder).where(Folder.id == target_folder_id, Folder.user_id == user_id)
+            )
+            folder = res_folder.scalar_one_or_none()
+            if not folder:
+                raise ValueError("FOLDER_NOT_FOUND")
+            note.folder_id = target_folder_id
+        else:
+            note.folder_id = None
+
+        await s.commit()
+
+    if target_folder_id:
+        file_kind = derive_file_kind_from_note(note)
+        if file_kind:
+            await record_observed_pattern(
+                user_id,
+                file_kind=file_kind,
+                action="move_to_folder",
+                target_id=str(target_folder_id),
+            )
+
+
 async def replace_note_tags(user_id: int, note_id: int, tag_names: list[str]) -> Note:
     """Replace note tags with the provided list.
 
@@ -498,6 +537,7 @@ def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: 
         tags=[t.name for t in (note.tags or [])],
         suggested_tag=suggested_tag,
         suggested_domain=suggested_domain,
+        folder_id=getattr(note, "folder_id", None),
         content_status=content_status,
     )
 
@@ -628,6 +668,7 @@ async def list_notes_filtered(
     tag: str | None = None,
     tags: str | None = None,      # CSV
     domains: str | None = None,   # CSV
+    folder_id: int | None = None,
     q: str | None = None,
     created_from: date | None = None,
     created_to: date | None = None,
@@ -718,6 +759,15 @@ async def list_notes_filtered(
             like = f"%{d}%"
             conds.append(func.lower(Note.text).like(like))
         filters.append(or_(*conds))
+
+    # folder filter
+    if folder_id is not None:
+        if int(folder_id) == 0:
+            filters.append(Note.folder_id.is_(None))
+        elif int(folder_id) > 0:
+            filters.append(Note.folder_id == int(folder_id))
+        else:
+            raise ValueError("invalid folder_id")
 
     # date range
     if created_from is not None:

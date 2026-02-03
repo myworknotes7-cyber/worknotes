@@ -14,6 +14,7 @@ export type NoteItem = {
   tags: string[];
   suggested_tag: string | null;
   suggested_domain: string | null;
+  folder_id?: number | null;
   content_status?: "processing" | "ready" | null;
 };
 
@@ -36,6 +37,7 @@ export type ListNotesParams = {
   tag?: string; // single
   tags?: string[]; // multi
   domains?: string[];
+  folder_id?: number | null;
   created_from?: string; // YYYY-MM-DD
   created_to?: string; // YYYY-MM-DD
   pinned?: boolean;
@@ -79,6 +81,8 @@ export async function listNotes(
 
   const domainsCsv = toCsv(params.domains);
   if (domainsCsv) qs.set("domains", domainsCsv);
+
+  if (typeof params.folder_id === "number") qs.set("folder_id", String(params.folder_id));
 
   if (params.created_from) qs.set("created_from", params.created_from);
   if (params.created_to) qs.set("created_to", params.created_to);

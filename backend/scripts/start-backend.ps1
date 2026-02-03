@@ -24,7 +24,8 @@ $cmd = @"
 `$ErrorActionPreference = ""Stop""
 Set-Location "$backend"
 . .\.venv\Scripts\Activate.ps1
-alembic upgrade head
+$env:PYTHONPATH = "."
+python -m alembic upgrade head
 uvicorn worknotes.api_main:app --reload --host 127.0.0.1 --port 8000
 "@
 

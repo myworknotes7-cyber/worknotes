@@ -14,7 +14,7 @@ def docs_app(app, tmp_path):
     settings.tg_mock_dir = str(Path(__file__).resolve().parents[1] / "data" / "tg_mock")
     settings.pdf_cache_dir = str(tmp_path / "pdf_cache")
     settings.pdf_cache_ttl_seconds = 3600
-    settings.pdf_cache_max_total_bytes = 600
+    settings.pdf_cache_max_total_bytes = 700
     settings.text_max_edit_bytes = 2_000_000
 
     from worknotes.services.file_source import build_file_source

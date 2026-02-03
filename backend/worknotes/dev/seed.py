@@ -796,13 +796,14 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
             )
             s.add(rule)
 
-        await _ensure_tags(s, user_id, ["#photo"])
+        sys_tags, _ = await _ensure_tags(s, user_id, ["#photo"])
 
         photo_note = await _create_note(
             s,
             user_id,
             "photo",
             f"{E2E_MARKER} PHOTO_1 seed",
+            tags=[sys_tags["#photo"]],
         )
         photo_note.file_id = "tg_img_1"
         photo_note.file_name = "sample-image.svg"

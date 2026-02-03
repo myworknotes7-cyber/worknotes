@@ -124,6 +124,38 @@ class PatchUserDocBody(BaseModel):
 class PatchUserDocResponse(BaseModel):
     ok: bool = True
 
+FolderMatcherType = Literal["domain", "file_ext", "mime"]
+
+
+class NoteFolderOut(BaseModel):
+    id: int
+    name: str
+    matcher_type: FolderMatcherType
+    matcher_value: str
+    created_at: str
+
+
+class NoteFoldersResponse(BaseModel):
+    items: list[NoteFolderOut]
+
+
+class CreateNoteFolderBody(BaseModel):
+    name: str
+    matcher_type: FolderMatcherType
+    matcher_value: str
+
+
+class PatchNoteFolderBody(BaseModel):
+    name: Optional[str] = None
+    matcher_type: Optional[FolderMatcherType] = None
+    matcher_value: Optional[str] = None
+
+
+class NoteFolderDeleteResponse(BaseModel):
+    ok: bool = True
+    unassigned_notes: int = 0
+
+
 class ObservedPatternTarget(BaseModel):
     id: str
     title: str
@@ -132,7 +164,7 @@ class ObservedPatternTarget(BaseModel):
 class ObservedPatternSuggestion(BaseModel):
     id: int
     file_kind: str
-    action: Literal["move_to_domain", "move_to_inbox", "delete"]
+    action: Literal["move_to_domain", "move_to_inbox", "delete", "move_to_folder"]
     target: ObservedPatternTarget
     count: int
 
@@ -155,6 +187,7 @@ class NoteOut(BaseModel):
     tags: list[str] = []
     suggested_tag: Optional[str] = None
     suggested_domain: Optional[str] = None
+    folder_id: Optional[int] = None
     content_status: Optional[Literal["processing", "ready"]] = None
 
 class InboxNextResponse(BaseModel):
@@ -346,6 +379,10 @@ class NotesListResponse(BaseModel):
 
 class NotePatchBody(BaseModel):
     tags: list[str] = Field(default_factory=list)
+
+
+class MoveNoteToFolderBody(BaseModel):
+    folder_id: Optional[int] = None
 
 
 class BulkActionBody(BaseModel):
