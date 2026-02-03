@@ -52,7 +52,7 @@ test.describe("image viewer", () => {
     const img = viewer.locator("img");
     await expect(img).toHaveAttribute("src", `/api/files/${photoId}/download`);
 
-    await viewer.getByRole("button", { name: "Открыть изображение" }).click();
+    await page.getByTestId("focus-file-name").click();
     await expect(page.getByTestId("image-viewer-modal")).toBeVisible();
     await expect(page.getByTestId("image-viewer-modal").locator("img")).toHaveAttribute(
       "src",
@@ -84,8 +84,8 @@ test.describe("image viewer", () => {
     await page.getByTestId("action-focus").click();
     await expect(page.getByTestId("manual-focus")).toBeVisible();
 
-    await expect(page.getByTestId(`focus-selected-item-${photoId}`)).toBeVisible();
-    await page.getByTestId(`focus-selected-item-${photoId}`).click();
+    await expect(page.getByTestId(`focus-inline-toggle-${photoId}`)).toBeVisible();
+    await page.getByTestId(`focus-inline-toggle-${photoId}`).click();
 
     const inline = page.getByTestId(`focus-inline-image-${photoId}`);
     await expect(inline).toBeVisible();

@@ -643,8 +643,9 @@ function ImageViewer(props: {
   onOpen?: () => void;
   showLink?: boolean;
   linkLabel?: string;
+  heightClass?: string;
 }) {
-  const { src, testId, onOpen, showLink, linkLabel } = props;
+  const { src, testId, onOpen, showLink, linkLabel, heightClass } = props;
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
   useEffect(() => {
@@ -662,20 +663,34 @@ function ImageViewer(props: {
         <div className="small text-[var(--danger)] mb-2">{"?? ??????? ????????? ???????????."}</div>
       ) : null}
       {src ? (
-        <button
-          type="button"
-          className="block w-full"
-          onClick={onOpen}
-          aria-label="??????? ???????????"
-        >
-          <img
-            src={src}
-            alt=""
-            className="w-full max-h-[320px] object-contain rounded border border-[var(--border)] bg-[var(--surface)]"
-            onLoad={() => setStatus("ready")}
-            onError={() => setStatus("error")}
-          />
-        </button>
+      {src ? (
+        onOpen ? (
+          <button
+            type="button"
+            className="block w-full"
+            onClick={onOpen}
+            aria-label="??????? ???????????"
+          >
+            <img
+              src={src}
+              alt=""
+              className={`w-full ${heightClass || "max-h-[320px]"} object-contain rounded border border-[var(--border)] bg-[var(--surface)]`}
+              onLoad={() => setStatus("ready")}
+              onError={() => setStatus("error")}
+            />
+          </button>
+        ) : (
+          <div className="w-full">
+            <img
+              src={src}
+              alt=""
+              className={`w-full ${heightClass || "max-h-[320px]"} object-contain rounded border border-[var(--border)] bg-[var(--surface)]`}
+              onLoad={() => setStatus("ready")}
+              onError={() => setStatus("error")}
+            />
+          </div>
+        )
+      ) : null}
       ) : null}
       {showLink && src ? (
         <div className="row mt-2">
@@ -2773,9 +2788,24 @@ export default function ProcessInbox(props: { token: string }) {
                         <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
                           <FileVisual visual={visual} size={isQueueMode ? 56 : 36} showThumb={showThumb} />
                           <div className="fileMain">
-                            <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
-                              {label}
-                            </div>
+                            {visual.kind === "image" ? (
+                              <button
+                                type="button"
+                                className="fileTitle text-left"
+                                data-testid={`inbox-label-${noteId}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  const src = getImageSrc(noteId);
+                                  openImageModal(src, label);
+                                }}
+                              >
+                                {label}
+                              </button>
+                            ) : (
+                              <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
+                                {label}
+                              </div>
+                            )}
                             {meta ? (
                               <div className="fileMeta">
                                 {meta}
@@ -2805,6 +2835,11 @@ export default function ProcessInbox(props: { token: string }) {
                                 ) : null}
                                 {isIgnored ? (
                                   <div className="fileNotice muted">игнор</div>
+                                ) : null}
+                                {visual.kind === "image" ? (
+                                  <div className="mt-2" data-testid={`queue-image-preview-${noteId}`}>
+                                    <ImageViewer src={getImageSrc(noteId)} heightClass="h-24" />
+                                  </div>
                                 ) : null}
                               </>
                             ) : null}
@@ -2989,7 +3024,13 @@ export default function ProcessInbox(props: { token: string }) {
                               <FileVisual visual={entry.visual} size={28} showThumb={false} />
                             </button>
                           ) : isImage ? (
-                            <button type="button" className="inline-flex items-center" onClick={toggleInlineImage} aria-label="????????">
+                            <button
+                              type="button"
+                              className="inline-flex items-center"
+                              onClick={toggleInlineImage}
+                              aria-label="????????"
+                              data-testid={`focus-inline-toggle-${entry.id}`}
+                            >
                               <FileVisual visual={entry.visual} size={28} showThumb={false} />
                             </button>
                           ) : (
@@ -3001,8 +3042,45 @@ export default function ProcessInbox(props: { token: string }) {
                                 {entry.title || "????"}
                               </button>
                             ) : isImage ? (
-                              <button type="button" className="font-semibold text-left" onClick={toggleInlineImage}>
+                              <button
+                                type="button"
+                                className="font-semibold text-left"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openImageModal(inlineImageSrc, entry.title);
+                                }}
+                              >
                                 {entry.title || "????"}
+                              </button>
+                            ) : (
+                              <div className="font-semibold truncate">{entry.title || "????"}</div>
+                            )}
+                            {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
+                              <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                            </button>
+                          ) : (
+                            <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                          )}
+                          <div className="col gap-0.5 min-w-0">
+                            {isAudio ? (
+                              <button type="button" className="font-semibold truncate text-left" onClick={toggleInlineAudio}>
+                                {entry.title || "????"}
+                              </button>
+                            ) : isImage ? (
+                              <button
+                                type="button"
+                                className="font-semibold text-left"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openImageModal(inlineImageSrc, entry.title);
+                                }}
+                              >
+                                {entry.title || "????"}
+                              </button>
+                            ) : (
+                              <div className="font-semibold truncate">{entry.title || "????"}</div>
+                            )}
+                            {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
                               </button>
                             ) : (
                               <div className="font-semibold truncate">{entry.title || "????"}</div>
@@ -3037,7 +3115,7 @@ export default function ProcessInbox(props: { token: string }) {
                             <ImageViewer
                               src={inlineImageSrc}
                               testId={`focus-inline-image-${entry.id}`}
-                              onOpen={() => openImageModal(inlineImageSrc, entry.title)}
+                              heightClass="h-24"
                             />
                           </div>
                         ) : null}
@@ -3061,11 +3139,22 @@ export default function ProcessInbox(props: { token: string }) {
               <div className="row gap-2.5 items-center">
                 {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
                 <div className="col gap-1 min-w-0">
-                  <div className="font-semibold truncate" data-testid="focus-file-name">
-                    {focusDisplayTitle || "\u0424\u0430\u0439\u043b"}
-                  </div>
-                  <div className="small">{"\u0422\u0438\u043f:"} {focusDisplayType || "-"}</div>
-                  <div className="small">{"\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a:"} {focusDisplaySource || "-"}</div>
+                  {focusImageEligible ? (
+                    <button
+                      type="button"
+                      className="font-semibold text-left"
+                      data-testid="focus-file-name"
+                      onClick={() => openImageModal(focusImageSrc, focusDisplayTitle)}
+                    >
+                      {focusDisplayTitle || "????"}
+                    </button>
+                  ) : (
+                    <div className="font-semibold" data-testid="focus-file-name">
+                      {focusDisplayTitle || "????"}
+                    </div>
+                  )}
+                  <div className="small">???: {focusDisplayType || "-"}</div>
+                  <div className="small">????????: {focusDisplaySource || "-"}</div>
                 </div>
               </div>
               {focusAudioEligible ? (
@@ -3098,8 +3187,8 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-image-viewer">
                   <ImageViewer
                     src={focusImageSrc}
-                    onOpen={() => openImageModal(focusImageSrc, focusDisplayTitle)}
                     showLink
+                    heightClass="h-40"
                   />
                 </div>
               ) : null}
