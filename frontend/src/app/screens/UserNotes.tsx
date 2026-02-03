@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import Modal from "../components/Modal";
 import { Button, Card, Input, Radio } from "../../ui/primitives";
-import { File, FileText } from "lucide-react";
+import { FileIcon, FileTextIcon } from "@radix-ui/react-icons";
 import {
   createUserFolder,
   deleteUserFolder,
@@ -351,9 +351,9 @@ export default function UserNotes(props: { token: string }) {
                 >
                   <div className="fileIcon w-7 h-7">
                     {doc.mime === "text/markdown" ? (
-                      <FileText size={16} strokeWidth={1.6} className="text-[var(--muted)]" />
+                      <FileTextIcon width={16} height={16} className="text-[var(--muted)]" />
                     ) : (
-                      <File size={16} strokeWidth={1.6} className="text-[var(--muted)]" />
+                      <FileIcon width={16} height={16} className="text-[var(--muted)]" />
                     )}
                   </div>
                   <div className="col flex-1 min-w-0 gap-0.5">

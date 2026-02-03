@@ -18,7 +18,18 @@ import SettingsMenu from "../components/SettingsMenu";
 
 import { useAutoProcessToast } from "../state/autoProcessToastContext";
 
-import { Archive, FileText, Hand, Headphones, Image as ImageIcon, Info, Link2, RefreshCcw, Settings, Sparkles } from "lucide-react";
+import {
+  ArchiveIcon,
+  FileTextIcon,
+  GearIcon,
+  HandIcon,
+  ImageIcon,
+  InfoCircledIcon,
+  Link2Icon,
+  MagicWandIcon,
+  ReloadIcon,
+  SpeakerLoudIcon,
+} from "@radix-ui/react-icons";
 
 
 
@@ -384,11 +395,11 @@ export default function Home(props: { token: string }) {
 
       items: [
 
-        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Рабочие заметки.pdf", time: "12:40" },
+        { icon: <FileTextIcon width={18} height={18} className="text-[var(--muted)]" />, title: "Рабочие заметки.pdf", time: "12:40" },
 
-        { icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Новая запись встречи", time: "09:10" },
+        { icon: <SpeakerLoudIcon width={18} height={18} className="text-[var(--muted)]" />, title: "Новая запись встречи", time: "09:10" },
 
-        { icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Фото с экрана", time: "08:25" },
+        { icon: <ImageIcon width={18} height={18} className="text-[var(--muted)]" />, title: "Фото с экрана", time: "08:25" },
 
       ],
 
@@ -400,9 +411,9 @@ export default function Home(props: { token: string }) {
 
       items: [
 
-        { icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Ссылка на доклад", time: "19:18" },
+        { icon: <Link2Icon width={18} height={18} className="text-[var(--muted)]" />, title: "Ссылка на доклад", time: "19:18" },
 
-        { icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" />, title: "Конспект главы 3", time: "16:02" },
+        { icon: <FileTextIcon width={18} height={18} className="text-[var(--muted)]" />, title: "Конспект главы 3", time: "16:02" },
 
       ],
 
@@ -538,7 +549,7 @@ export default function Home(props: { token: string }) {
 
               >
 
-                <Hand size={16} strokeWidth={1.5} className="text-current opacity-85" />
+                <HandIcon width={16} height={16} className="text-current opacity-85" />
 
                 Разобрать вручную
 
@@ -567,7 +578,7 @@ export default function Home(props: { token: string }) {
 
               >
 
-                <Sparkles size={18} strokeWidth={1.5} className="text-current opacity-90" />
+                <MagicWandIcon width={18} height={18} className="text-current opacity-90" />
 
                 {busy ? "Разбираю…" : "Авторазобрать сейчас"}
 
@@ -585,7 +596,7 @@ export default function Home(props: { token: string }) {
 
                       <span className="inline-flex items-center text-[12px] opacity-60 hover:opacity-100">
 
-                        <Info size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+                        <InfoCircledIcon width={16} height={16} className="text-[var(--muted)]" />
 
                       </span>
 
@@ -658,7 +669,7 @@ export default function Home(props: { token: string }) {
 
               >
 
-                <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+                <GearIcon width={18} height={18} className="text-[var(--muted)]" />
 
               </Button>
 
@@ -781,7 +792,7 @@ export default function Home(props: { token: string }) {
 
         >
 
-          <Archive size={18} strokeWidth={1.5} className="text-current opacity-80" />
+          <ArchiveIcon width={18} height={18} className="text-current opacity-80" />
 
           Библиотека (Все заметки)
 
@@ -847,7 +858,7 @@ export default function Home(props: { token: string }) {
 
             <div className="flex items-center gap-2 text-sm font-semibold">
 
-              <RefreshCcw size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+              <ReloadIcon width={16} height={16} className="text-[var(--muted)]" />
 
               Авторазбор запущен…
 

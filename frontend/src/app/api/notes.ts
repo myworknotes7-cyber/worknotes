@@ -28,8 +28,8 @@ export type ListNotesParams = {
   // legacy grouping (video/audio/photo/etc) — backend supports both `status` and `box`.
   box?: string;
 
-  // status is the canonical filter for list screens: inbox/archived/deleted/active
-  status?: "inbox" | "archived" | "deleted" | "active";
+  // status is the canonical filter for list screens: inbox/archived/deleted/active/all
+  status?: "inbox" | "archived" | "deleted" | "active" | "all";
 
   // search & filters
   q?: string;

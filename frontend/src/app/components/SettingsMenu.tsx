@@ -1,6 +1,6 @@
 ﻿import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNavigate } from "react-router-dom";
-import { Archive, Settings, Trash2 } from "lucide-react";
+import { ArchiveIcon, GearIcon, TrashIcon } from "@radix-ui/react-icons";
 import { Button } from "../../ui/primitives";
 
 export default function SettingsMenu() {
@@ -16,7 +16,7 @@ export default function SettingsMenu() {
           className="h-9 w-10 justify-center px-0"
           data-testid="settings-open"
         >
-          <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+          <GearIcon width={18} height={18} className="text-[var(--muted)]" />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -26,16 +26,16 @@ export default function SettingsMenu() {
         >
           <DropdownMenu.Item
             className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-[var(--control-bg-hover)] focus:bg-[var(--control-bg-hover)]"
-            onSelect={() => nav("/library?status=archived")}
+            onSelect={() => nav("/box/archived")}
           >
-            <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+            <ArchiveIcon width={18} height={18} className="text-[var(--muted)]" />
             Архив
           </DropdownMenu.Item>
           <DropdownMenu.Item
             className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-[var(--control-bg-hover)] focus:bg-[var(--control-bg-hover)]"
-            onSelect={() => nav("/library?status=deleted")}
+            onSelect={() => nav("/box/deleted")}
           >
-            <Trash2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+            <TrashIcon width={18} height={18} className="text-[var(--muted)]" />
             Корзина
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--glass-border)]" />
@@ -43,7 +43,7 @@ export default function SettingsMenu() {
             className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--muted)] outline-none hover:bg-[var(--control-bg-hover)] focus:bg-[var(--control-bg-hover)]"
             onSelect={() => nav("/settings")}
           >
-            <Settings size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+            <GearIcon width={18} height={18} className="text-[var(--muted)]" />
             Настройки
           </DropdownMenu.Item>
         </DropdownMenu.Content>

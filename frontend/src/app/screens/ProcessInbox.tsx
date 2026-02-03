@@ -20,38 +20,35 @@ import {
   ignoreObservedPattern,
 } from "../api/observedPatterns";
 import {
-  Archive,
-  Ban,
-  Check,
-  CircleHelp,
-  Eye,
-  File,
-  FileText,
-  Image as ImageIcon,
-  Link2,
-  Music2,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  SlidersHorizontal,
-  Tag,
-  Trash2,
-  Volume2,
-  Video,
-  X,
-} from "lucide-react";
+  ArchiveIcon,
+  BadgeIcon,
+  CheckIcon,
+  CircleBackslashIcon,
+  Cross2Icon,
+  EyeOpenIcon,
+  FileIcon,
+  FileTextIcon,
+  ImageIcon,
+  Link2Icon,
+  MixerHorizontalIcon,
+  PauseIcon,
+  PlayIcon,
+  QuestionMarkCircledIcon,
+  SpeakerLoudIcon,
+  TrackNextIcon,
+  TrackPreviousIcon,
+  TrashIcon,
+  VideoIcon,
+} from "@radix-ui/react-icons";
 import { Button, Card, Checkbox, Input, Radio, Select, Spacer } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
-
 type PreviewItemRule = {
   rule_id?: number | null;
   name?: string | null;
   domain?: string | null;
   mode?: "auto" | "suggest" | "manual" | null;
 };
-
 type PreviewItem = {
   note_id?: number | null;
   detected_urls?: string[] | null;
@@ -68,40 +65,30 @@ type PreviewItem = {
   reason?: string;
   ignored?: boolean;
 };
-
 type GroupKey = "no_rule" | "conflict" | "needs_review";
-
 type ConfirmState = {
   open: boolean;
   noteIds: number[];
 };
-
 type TagState = {
   open: boolean;
   noteIds: number[];
 };
-
 type SortMode = "newest" | "oldest" | "source";
-
 type BulkReport = {
   title: string;
   failed: Array<{ id: number; error: string }>;
 };
-
 const GROUPS: Array<{ key: GroupKey; label: string }> = [
   { key: "no_rule", label: "Без правила" },
   { key: "conflict", label: "Конфликт" },
   { key: "needs_review", label: "Нужна проверка" },
 ];
-
 const RULE_SUGGESTION_KEY = "manualResolveRuleAutoCounts";
 const RULE_SUGGESTION_THRESHOLD = 3;
-
 const SYSTEM_TAGS = new Set(["#video", "#audio", "#photo", "#doc", "#linkfile"]);
-
 const HELPER_NO_RULE =
   "Добавьте правило — и такие файлы будут разбираться автоматически";
-
 const HARD_EXTENSIONS = new Set([
   ".pdf",
   ".mp3",
@@ -112,13 +99,11 @@ const HARD_EXTENSIONS = new Set([
   ".pptx",
   ".zip",
 ]);
-
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"]);
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".flac"]);
 const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".avi", ".mkv", ".webm"]);
 const DOC_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx"]);
 const ARCHIVE_EXTENSIONS = new Set([".zip", ".rar", ".7z", ".tar", ".gz"]);
-
 const HARD_DOMAINS = [
   "youtube.com",
   "youtu.be",
@@ -132,29 +117,24 @@ const HARD_DOMAINS = [
   "arxiv.org",
   "habr.com",
 ];
-
 const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
   { value: "newest", label: "Сначала новые" },
   { value: "oldest", label: "Сначала старые" },
   { value: "source", label: "По источнику" },
 ];
-
 const FOCUS_REMOVE_ANIM_MS = 180;
 const FOCUS_PRESS_MS = 140;
 const FOCUS_PULSE_MS = 600;
 const FOCUS_SHAKE_MS = 320;
-
 const PREVIEW_PAGE_SIZE = 60;
 const PREVIEW_PAGE_STEP = 60;
 const PREVIEW_MAX_LIMIT = 600;
 const VIRTUAL_HEADER_HEIGHT = 34;
 const VIRTUAL_GROUP_GAP = 12;
 const VIRTUAL_OVERSCAN = 6;
-
 function isSystemTag(tag: string): boolean {
   return SYSTEM_TAGS.has(tag.toLowerCase());
 }
-
 function classifyItem(item: PreviewItem): GroupKey | null {
   const noRule = item.matched_rule?.rule_id == null && item.selected_rule_id == null;
   if (noRule) return "no_rule";
@@ -162,11 +142,9 @@ function classifyItem(item: PreviewItem): GroupKey | null {
   if (item.needs_review === true) return "needs_review";
   return null;
 }
-
 function isManualCandidate(item: PreviewItem): boolean {
   return classifyItem(item) !== null;
 }
-
 function matchQuery(item: PreviewItem, query: string): boolean {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return true;
@@ -179,13 +157,11 @@ function matchQuery(item: PreviewItem, query: string): boolean {
   const haystack = [id, domain, urls, tags, ruleName, extra].join(" ").toLowerCase();
   return haystack.includes(normalized);
 }
-
 function normalizeTagName(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return "";
   return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
 }
-
 function loadRuleSuggestionCounts(): Record<string, number> {
   try {
     const raw = localStorage.getItem(RULE_SUGGESTION_KEY);
@@ -196,7 +172,6 @@ function loadRuleSuggestionCounts(): Record<string, number> {
     return {};
   }
 }
-
 function saveRuleSuggestionCounts(counts: Record<string, number>) {
   try {
     localStorage.setItem(RULE_SUGGESTION_KEY, JSON.stringify(counts));
@@ -204,7 +179,6 @@ function saveRuleSuggestionCounts(counts: Record<string, number>) {
     // ignore storage issues
   }
 }
-
 function sanitizeSeedTitle(rawTitle: string): string {
   const raw = (rawTitle || "").trim();
   if (!raw) return "";
@@ -217,7 +191,6 @@ function sanitizeSeedTitle(rawTitle: string): string {
   if (!hasSeed) return raw;
   return formatFocusItemTitle(raw);
 }
-
 function getNoteLabel(note: {
   id?: number;
   note_id?: number | null;
@@ -235,7 +208,6 @@ function getNoteLabel(note: {
   const safeNote: DisplayNote = { ...note, note_id: note.note_id ?? undefined };
   return sanitizeSeedTitle(getDisplayTitle(safeNote));
 }
-
 function getFileKindLabel(note: NoteItem | null): string {
   if (!note) return "";
   const fileName = note.file_name || "";
@@ -248,7 +220,6 @@ function getFileKindLabel(note: NoteItem | null): string {
   }
   return "";
 }
-
 function getFocusTypeLabel(note: NoteItem | null, item: PreviewItem | null): string {
   const type = (note?.type ?? "").toLowerCase();
   if (type === "photo") return "Фото";
@@ -262,13 +233,11 @@ function getFocusTypeLabel(note: NoteItem | null, item: PreviewItem | null): str
   if (ext) return ext.replace(".", "").toUpperCase();
   return "Файл";
 }
-
 function normalizeTagLabel(tag: string): string {
   const trimmed = (tag || "").trim();
   if (!trimmed) return "";
   return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
 }
-
 function extractExtension(value: string | null | undefined): string {
   const raw = (value ?? "").trim().toLowerCase();
   if (!raw) return "";
@@ -278,7 +247,6 @@ function extractExtension(value: string | null | undefined): string {
   const ext = clean.slice(idx);
   return ext.length <= 16 ? ext : "";
 }
-
 function extractDomain(value: string | null | undefined): string {
   const raw = (value ?? "").trim();
   if (!raw) return "";
@@ -290,7 +258,6 @@ function extractDomain(value: string | null | undefined): string {
     return "";
   }
 }
-
 function formatShortDate(value: string | null | undefined): string {
   if (!value) return "";
   const date = new Date(value);
@@ -309,8 +276,6 @@ function formatPlayerTime(value: number): string {
   const seconds = total % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
-
-
 function getSourceLabel(item: PreviewItem | null, note: NoteItem | null): string {
   const primary = (item?.primary_domain ?? "").trim();
   if (primary) return primary;
@@ -319,7 +284,6 @@ function getSourceLabel(item: PreviewItem | null, note: NoteItem | null): string
   if (domain) return domain;
   return "telegram";
 }
-
 function getSuggestionTag(item: PreviewItem, note: NoteItem | null): string {
   const tagFromItem = (item.tags_to_add ?? []).find(Boolean) ?? "";
   const tagFromNote = note?.suggested_tag ?? "";
@@ -342,7 +306,6 @@ function getSuggestionTag(item: PreviewItem, note: NoteItem | null): string {
   if (type === "link") return "#linkfile";
   return "";
 }
-
 function hasHardSignal(item: PreviewItem, note: NoteItem | null): boolean {
   const fileName = note?.file_name ?? "";
   const url = note?.url || item.detected_urls?.[0] || "";
@@ -359,7 +322,6 @@ function hasHardSignal(item: PreviewItem, note: NoteItem | null): boolean {
   if (item.matched_rule?.rule_id != null) return true;
   return false;
 }
-
 function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
   const url = note?.url || item.detected_urls?.[0] || "";
   const fileName = note?.file_name ?? "";
@@ -374,31 +336,30 @@ function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
     const imageId = note?.id ?? item.note_id ?? null;
     return {
       kind: "image",
-      icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />,
+      icon: <ImageIcon width={18} height={18} className="text-[var(--muted)]" />,
       thumbUrl: getImageSrc(imageId),
     };
   }
   if (type === "audio" || type === "voice" || mime.startsWith("audio/") || (ext && AUDIO_EXTENSIONS.has(ext))) {
-    return { kind: "audio", icon: <Music2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { kind: "audio", icon: <SpeakerLoudIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (type === "video" || mime.startsWith("video/") || (ext && VIDEO_EXTENSIONS.has(ext))) {
-    return { kind: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { kind: "video", icon: <VideoIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (ext && ARCHIVE_EXTENSIONS.has(ext)) {
-    return { kind: "archive", icon: <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { kind: "archive", icon: <ArchiveIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (ext && DOC_EXTENSIONS.has(ext)) {
-    return { kind: "doc", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { kind: "doc", icon: <FileTextIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (type === "link" || url) {
-    return { kind: "link", icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { kind: "link", icon: <Link2Icon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (type === "text") {
-    return { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { kind: "text", icon: <FileIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
-  return { kind: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  return { kind: "unknown", icon: <QuestionMarkCircledIcon width={18} height={18} className="text-[var(--muted)]" /> };
 }
-
 function stripSeedPrefix(rawTitle: string): string {
   let next = (rawTitle || "").trim();
   if (!next) return "";
@@ -406,7 +367,6 @@ function stripSeedPrefix(rawTitle: string): string {
   next = next.replace(/^\s*seed\b[\s:.-]*/i, "");
   return next.trim();
 }
-
 function formatFocusItemTitle(rawTitle: string): string {
   const raw = (rawTitle || "").trim();
   if (!raw) return "";
@@ -426,32 +386,29 @@ function formatFocusItemTitle(rawTitle: string): string {
   }
   return next.trim();
 }
-
 function getImageSrc(noteId: number | null | undefined): string {
   if (!noteId) return "";
   return `/api/files/${noteId}/download`;
 }
-
 function getSeedInfo(rawTitle: string): { type: string; icon: ReactNode } | null {
   const raw = (rawTitle || "").toLowerCase();
   if (!raw) return null;
   const hasSeed = raw.includes("[seed]") || /seed/.test(raw);
   if (!hasSeed) return null;
   if (raw.includes("image drop")) {
-    return { type: "image_drop", icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { type: "image_drop", icon: <ImageIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (raw.includes("backup archive")) {
-    return { type: "backup_archive", icon: <Archive size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { type: "backup_archive", icon: <ArchiveIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (raw.includes("voice memo")) {
-    return { type: "voice_memo", icon: <Music2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { type: "voice_memo", icon: <SpeakerLoudIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
   if (raw.includes("invoice")) {
-    return { type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return { type: "document", icon: <FileTextIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }
-  return { type: "unknown", icon: <CircleHelp size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+  return { type: "unknown", icon: <QuestionMarkCircledIcon width={18} height={18} className="text-[var(--muted)]" /> };
 }
-
 function AudioPlayer(props: {
   src: string;
   hasPrev?: boolean;
@@ -470,7 +427,6 @@ function AudioPlayer(props: {
   const [current, setCurrent] = useState(0);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
-
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -479,7 +435,6 @@ function AudioPlayer(props: {
     setCurrent(0);
     setDuration(0);
   }, [src]);
-
   useEffect(() => {
     if (!autoPlay) return;
     const audio = audioRef.current;
@@ -494,7 +449,6 @@ function AudioPlayer(props: {
     };
     void play();
   }, [autoPlay, src]);
-
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -522,7 +476,6 @@ function AudioPlayer(props: {
       audio.removeEventListener("volumechange", handleVolume);
     };
   }, []);
-
   async function togglePlay() {
     const audio = audioRef.current;
     if (!audio) return;
@@ -538,14 +491,12 @@ function AudioPlayer(props: {
       setPlaying(false);
     }
   }
-
   function updateSeek(next: number) {
     const audio = audioRef.current;
     if (!audio || !Number.isFinite(next)) return;
     audio.currentTime = next;
     setCurrent(next);
   }
-
   function updateVolume(next: number) {
     const audio = audioRef.current;
     if (!audio || !Number.isFinite(next)) return;
@@ -553,14 +504,12 @@ function AudioPlayer(props: {
     if (audio.volume == 0) audio.muted = true;
     else audio.muted = false;
   }
-
   function toggleMute() {
     const audio = audioRef.current;
     if (!audio) return;
     audio.muted = !audio.muted;
     setMuted(audio.muted);
   }
-
   return (
     <div className="flex flex-nowrap items-center gap-1 rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface2)] px-2 py-1 w-full max-w-full">
       <button
@@ -568,17 +517,17 @@ function AudioPlayer(props: {
         className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
         onClick={hasPrev ? onPrev : undefined}
         disabled={!hasPrev}
-        aria-label="?????????? ????"
+        aria-label="Предыдущий трек"
       >
-        <SkipBack size={13} strokeWidth={1.7} className="text-[var(--text)]" />
+        <TrackPreviousIcon width={13} height={13} className="text-[var(--text)]" />
       </button>
       <button
         type="button"
         className="h-7 w-7 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
         onClick={togglePlay}
-        aria-label={playing ? "?????" : "???????"}
+        aria-label={playing ? "Пауза" : "Воспроизвести"}
       >
-        {playing ? <Pause size={15} strokeWidth={1.7} /> : <Play size={15} strokeWidth={1.7} />}
+        {playing ? <PauseIcon width={15} height={15} /> : <PlayIcon width={15} height={15} />}
       </button>
       <div className={`flex items-center gap-0.5 shrink-0 ${playing ? "" : "opacity-40"}`} aria-hidden="true">
         <span className={`h-1.5 w-0.5 rounded-full bg-[var(--muted)] ${playing ? "animate-pulse" : ""}`} style={{ animationDelay: "0ms" }} />
@@ -596,15 +545,15 @@ function AudioPlayer(props: {
         value={Math.min(current, duration || 0)}
         onChange={(e) => updateSeek(Number(e.target.value))}
         className="flex-1 min-w-[64px] accent-[var(--accent)]"
-        aria-label="????????"
+        aria-label="Перемотка"
       />
       <button
         type="button"
         className={`h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center ${muted ? "opacity-60" : ""}`}
         onClick={toggleMute}
-        aria-label={muted ? "???????? ????" : "????????? ????"}
+        aria-label={muted ? "Включить звук" : "Выключить звук"}
       >
-        <Volume2 size={13} strokeWidth={1.7} />
+        <SpeakerLoudIcon width={13} height={13} />
       </button>
       <input
         type="range"
@@ -614,16 +563,16 @@ function AudioPlayer(props: {
         value={muted ? 0 : volume}
         onChange={(e) => updateVolume(Number(e.target.value))}
         className="w-12 min-w-[36px] accent-[var(--accent)]"
-        aria-label="?????????"
+        aria-label="Громкость"
       />
       <button
         type="button"
         className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
         onClick={hasNext ? onNext : undefined}
         disabled={!hasNext}
-        aria-label="????????? ????"
+        aria-label="Следующий трек"
       >
-        <SkipForward size={13} strokeWidth={1.7} className="text-[var(--text)]" />
+        <TrackNextIcon width={13} height={13} className="text-[var(--text)]" />
       </button>
       <audio
         ref={audioRef}
@@ -636,7 +585,6 @@ function AudioPlayer(props: {
     </div>
   );
 }
-
 function ImageViewer(props: {
   src: string;
   testId?: string;
@@ -647,7 +595,6 @@ function ImageViewer(props: {
 }) {
   const { src, testId, onOpen, showLink, linkLabel, heightClass } = props;
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-
   useEffect(() => {
     if (!src) {
       setStatus("error");
@@ -655,21 +602,19 @@ function ImageViewer(props: {
     }
     setStatus("loading");
   }, [src]);
-
   return (
     <div data-testid={testId}>
-      {status === "loading" ? <div className="small muted mb-2">{"???????? ???????????..."}</div> : null}
+      {status === "loading" ? <div className="small muted mb-2">{"Загрузка изображения..."}</div> : null}
       {status === "error" ? (
-        <div className="small text-[var(--danger)] mb-2">{"?? ??????? ????????? ???????????."}</div>
+        <div className="small text-[var(--danger)] mb-2">{"Не удалось загрузить изображение."}</div>
       ) : null}
-      {src ? (
       {src ? (
         onOpen ? (
           <button
             type="button"
             className="block w-full"
             onClick={onOpen}
-            aria-label="??????? ???????????"
+            aria-label="Открыть изображение"
           >
             <img
               src={src}
@@ -691,18 +636,16 @@ function ImageViewer(props: {
           </div>
         )
       ) : null}
-      ) : null}
       {showLink && src ? (
         <div className="row mt-2">
           <a href={src} target="_blank" rel="noreferrer" className="small muted underline">
-            {linkLabel || "???????/???????"}
+            {linkLabel || "Открыть/скачать"}
           </a>
         </div>
       ) : null}
     </div>
   );
 }
-
 function FileVisual(props: {
   visual: { kind: string; icon: ReactNode; thumbUrl?: string };
   size: number;
@@ -732,7 +675,6 @@ function FileVisual(props: {
     </div>
   );
 }
-
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
@@ -752,7 +694,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [localTags, setLocalTags] = useState<Record<number, string[]>>({});
   const [actionBusy, setActionBusy] = useState(false);
   const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
-
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveItem, setResolveItem] = useState<PreviewItem | null>(null);
   const [resolveMode, setResolveMode] = useState<"single" | "bulk">("single");
@@ -780,7 +721,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [createRuleBusy, setCreateRuleBusy] = useState(false);
   const [createRuleError, setCreateRuleError] = useState<string | null>(null);
   const [createRuleSourceId, setCreateRuleSourceId] = useState<number | null>(null);
-
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
@@ -809,38 +749,31 @@ export default function ProcessInbox(props: { token: string }) {
   const [confirmIgnore, setConfirmIgnore] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
   const [tagValue, setTagValue] = useState("");
-
   const [undoAction, setUndoAction] = useState<null | (() => Promise<void>)>(null);
   const [undoBusy, setUndoBusy] = useState(false);
   const [toastOpen, setToastOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
   const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
-
   const listRef = useRef<HTMLDivElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
   const [scrollTop, setScrollTop] = useState<number>(() => (typeof window !== "undefined" ? window.scrollY : 0));
   const [listOffsetTop, setListOffsetTop] = useState(0);
-
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
   const [inboxTotal, setInboxTotal] = useState<number | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
     setDraftShowIgnored(showIgnored);
   }, [showIgnored]);
-
   useEffect(() => {
     setDraftSortMode(sortMode);
   }, [sortMode]);
-
   function formatErrorMessage(err: any, fallback: string) {
     const detail = err?.detail || err?.message;
     if (detail === "NOTE_NOT_FOUND") return "Заметка не найдена";
     return detail || fallback;
   }
-
   function formatResolveError(err: any) {
     const detail = err?.detail || err?.message || "";
     if (detail === "note not found" || detail === "NOTE_NOT_FOUND") return "Заметка не найдена";
@@ -850,13 +783,11 @@ export default function ProcessInbox(props: { token: string }) {
     if (!resolveChoice.domain) return "Выберите домен";
     return detail || "Не удалось применить разбор";
   }
-
   function showToast(message: string, undo?: (() => Promise<void>) | null) {
     setToastMsg(message);
     setToastOpen(true);
     setUndoAction(undo ? () => undo : null);
   }
-
   async function runUndo() {
     if (!undoAction || undoBusy) return;
     const action = undoAction;
@@ -870,7 +801,6 @@ export default function ProcessInbox(props: { token: string }) {
       setUndoBusy(false);
     }
   }
-
   async function runBulkOperation(
     ids: number[],
     op: (id: number) => Promise<void>,
@@ -880,7 +810,6 @@ export default function ProcessInbox(props: { token: string }) {
     const succeeded: number[] = [];
     const failed: Array<{ id: number; error: string }> = [];
     const concurrency = Math.min(4, queue.length);
-
     const runWorker = async () => {
       while (queue.length) {
         const id = queue.shift();
@@ -893,17 +822,14 @@ export default function ProcessInbox(props: { token: string }) {
         }
       }
     };
-
     await Promise.all(Array.from({ length: concurrency }, runWorker));
     return { succeeded, failed };
   }
-
   function applyProcessFilters() {
     setShowIgnored(draftShowIgnored);
     setSortMode(draftSortMode);
     setFiltersOpen(false);
   }
-
   function resetProcessFilters() {
     setDraftShowIgnored(false);
     setDraftSortMode("newest");
@@ -911,13 +837,11 @@ export default function ProcessInbox(props: { token: string }) {
     setSortMode("newest");
     setFiltersOpen(false);
   }
-
   function closeFilters() {
     setFiltersOpen(false);
     setDraftShowIgnored(showIgnored);
     setDraftSortMode(sortMode);
   }
-
   function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
     const ruleId = ruleIdRaw != null ? String(ruleIdRaw).trim() : "";
     if (!ruleId || ruleSuggestion) return;
@@ -932,7 +856,6 @@ export default function ProcessInbox(props: { token: string }) {
     counts[ruleId] = nextCount;
     saveRuleSuggestionCounts(counts);
   }
-
   function mergePreviewItems(prev: PreviewItem[], next: PreviewItem[]): PreviewItem[] {
     if (!prev.length) return next.slice();
     if (!next.length) return prev.slice();
@@ -952,7 +875,6 @@ export default function ProcessInbox(props: { token: string }) {
     }
     return merged;
   }
-
   async function loadPreview(options?: { limit?: number; offset?: number; append?: boolean }) {
     if (!props.token) return [] as PreviewItem[];
     setLoading(true);
@@ -973,7 +895,6 @@ export default function ProcessInbox(props: { token: string }) {
       });
       setHasMorePreview(items.length >= limit && mergedItems.length < PREVIEW_MAX_LIMIT);
       setObservedSuggestion(suggestion);
-
       try {
         const inboxRes = await listNotes({ status: "inbox", page: 1, page_size: 200 }, props.token);
         setInboxItems(inboxRes.items ?? []);
@@ -982,7 +903,6 @@ export default function ProcessInbox(props: { token: string }) {
         setInboxItems([]);
         setInboxTotal(null);
       }
-
       const allowed = new Set(
         mergedItems.filter(isManualCandidate).map((item) => item.note_id).filter((id): id is number => Boolean(id))
       );
@@ -1008,19 +928,17 @@ export default function ProcessInbox(props: { token: string }) {
       setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
       return mergedItems;
     } catch (e: any) {
-      setError(e?.message ?? "???? АудиоАудио???? АудиоАудиоАудио??? АудиоАудио?? АудиоАудио????");
+      setError(e?.message ?? "Не удалось загрузить авторазбор.");
       return [] as PreviewItem[];
     } finally {
       setLoading(false);
     }
   }
-
   useEffect(() => {
     setHasMorePreview(true);
     void loadPreview({ limit: PREVIEW_PAGE_SIZE, offset: 0, append: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.token, showIgnored]);
-
   function rulesForDomain(domain: string): ResolveRule[] {
     if (!domain) return [];
     return domainRules
@@ -1032,7 +950,6 @@ export default function ProcessInbox(props: { token: string }) {
         tags: [rule.tag_name],
       }));
   }
-
   function resolveChoiceForDomain(domainValue: string | null | undefined): ResolveChoice {
     const base = { domain: "", ruleId: "", applySystemTags: true };
     const domain = (domainValue ?? "").trim();
@@ -1042,11 +959,9 @@ export default function ProcessInbox(props: { token: string }) {
     const ruleId = rules.length === 1 && rules[0].rule_id != null ? String(rules[0].rule_id) : "";
     return { domain, ruleId, applySystemTags: true };
   }
-
   function defaultResolveChoice(item: PreviewItem): ResolveChoice {
     return resolveChoiceForDomain(item.primary_domain);
   }
-
   function defaultResolveChoiceForItems(items: PreviewItem[]): ResolveChoice {
     if (!items.length) return { domain: "", ruleId: "", applySystemTags: true };
     const domainsFromItems = items.map((item) => (item.primary_domain ?? "").trim());
@@ -1055,7 +970,6 @@ export default function ProcessInbox(props: { token: string }) {
     if (unique.size !== 1) return { domain: "", ruleId: "", applySystemTags: true };
     return resolveChoiceForDomain(domainsFromItems[0]);
   }
-
   function noteMeta(note: NoteItem | null): string {
     if (!note) return "";
     const parts: string[] = [];
@@ -1066,7 +980,6 @@ export default function ProcessInbox(props: { token: string }) {
     }
     return parts.join(" · ");
   }
-
   function defaultFileKind(note: NoteItem | null, item: PreviewItem | null): string {
     const url = note?.url || item?.detected_urls?.[0] || "";
     const fileName = note?.file_name || "";
@@ -1083,13 +996,11 @@ export default function ProcessInbox(props: { token: string }) {
     if (type === "document") return "application/*";
     return "";
   }
-
   function openCreateRule() {
     const note = focusNote || noteById.get(focusId) || null;
     const domain = (focusItem?.primary_domain ?? extractDomain(note?.url ?? "")).trim();
     const fileKind = defaultFileKind(note, focusItem);
     const suggestedTag = normalizeTagName(focusItem?.matched_rule?.name ?? note?.suggested_tag ?? "");
-
     setCreateRuleMode(domain ? "domain" : fileKind ? "type" : "extension");
     setCreateRuleDomain(domain);
     setCreateRuleTarget(domain || domains[0] || "unsorted");
@@ -1099,14 +1010,12 @@ export default function ProcessInbox(props: { token: string }) {
     setCreateRuleSourceId(focusId || null);
     setCreateRuleOpen(true);
   }
-
   function closeCreateRule() {
     setCreateRuleOpen(false);
     setCreateRuleBusy(false);
     setCreateRuleError(null);
     setCreateRuleSourceId(null);
   }
-
   async function applyCreateRule() {
     if (!props.token || createRuleBusy) return;
     const sourceId = createRuleSourceId ?? focusId;
@@ -1177,7 +1086,6 @@ export default function ProcessInbox(props: { token: string }) {
       clearPendingFocusAction();
     }
   }
-
   function openResolve(item: PreviewItem) {
     const noteId = item.note_id ?? 0;
     setResolveMode("single");
@@ -1189,7 +1097,6 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveReport(null);
     setResolveOpen(true);
   }
-
   async function loadDomains() {
     if (!props.token || domainsStatus === "loading") return;
     setDomainsStatus("loading");
@@ -1211,7 +1118,6 @@ export default function ProcessInbox(props: { token: string }) {
       setDomainsError("Не удалось загрузить домены. Повторить?");
     }
   }
-
   function openResolveBulk(ids: number[]) {
     if (ids.length === 1) {
       const item = previewItems.find((entry) => entry.note_id === ids[0]);
@@ -1232,7 +1138,6 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveReport(null);
     setResolveOpen(true);
   }
-
   function closeResolve() {
     setResolveOpen(false);
     setResolveItem(null);
@@ -1242,14 +1147,12 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveLoading(false);
     setResumeFocus(null);
   }
-
   function resolveTargetsSnapshot(): PreviewItem[] {
     if (resolveMode === "single") return resolveItem ? [resolveItem] : [];
     return resolveTargetIds
       .map((id) => previewItems.find((entry) => entry.note_id === id))
       .filter((entry): entry is PreviewItem => Boolean(entry));
   }
-
   function updateResolveChoice(patch: Partial<ResolveChoice>) {
     setResolveChoice((prev) => {
       const next = { ...prev, ...patch };
@@ -1261,11 +1164,9 @@ export default function ProcessInbox(props: { token: string }) {
       return next;
     });
   }
-
   const resolveTargets = useMemo(() => resolveTargetsSnapshot(), [resolveMode, resolveItem, resolveTargetIds, previewItems]);
   const resolveRules = rulesForDomain(resolveChoice.domain);
   const resolveNoteId = resolveItem?.note_id ?? null;
-
   useEffect(() => {
     if (!resolveOpen || domainsStatus !== "ready") return;
     if (resolveChoice.domain) return;
@@ -1277,11 +1178,9 @@ export default function ProcessInbox(props: { token: string }) {
       setResolveChoice(defaultResolveChoiceForItems(resolveTargets));
     }
   }, [resolveOpen, domainsStatus, resolveChoice.domain, resolveMode, resolveItem, resolveTargets]);
-
   async function onResolveApply() {
     if (!props.token || resolveLoading) return;
     if (resolveDisabledReason) return;
-
     if (resolveMode === "bulk") {
       const ids = resolveTargetIds.filter(Boolean);
       if (!ids.length) return;
@@ -1337,11 +1236,9 @@ export default function ProcessInbox(props: { token: string }) {
       }
       return;
     }
-
     if (!resolveItem) return;
     const noteId = resolveItem.note_id ?? 0;
     if (!noteId) return;
-
     setResolveLoading(true);
     setResolveError(null);
     try {
@@ -1385,12 +1282,10 @@ export default function ProcessInbox(props: { token: string }) {
       setResolveLoading(false);
     }
   }
-
   async function onIgnore(item: PreviewItem, ignored: boolean): Promise<boolean> {
     if (!props.token || ignoreBusyId) return false;
     const noteId = item.note_id ?? 0;
     if (!noteId) return false;
-
     setIgnoreBusyId(noteId);
     try {
       await ignoreAutoSort(props.token, { note_id: noteId, ignored });
@@ -1415,8 +1310,6 @@ export default function ProcessInbox(props: { token: string }) {
       setIgnoreBusyId(null);
     }
   }
-
-
   const manualItems = useMemo(
     () => previewItems.filter(isManualCandidate).filter((item) => showIgnored || !item.ignored),
     [previewItems, showIgnored]
@@ -1424,8 +1317,6 @@ export default function ProcessInbox(props: { token: string }) {
   const filteredItems = useMemo(() => manualItems.filter((item) => matchQuery(item, search)), [manualItems, search]);
   const filterKey = `${search}|${showIgnored}|${sortMode}`;
   const prevFilterKey = useRef(filterKey);
-
-
   const grouped = useMemo(() => {
     const buckets: Record<GroupKey, PreviewItem[]> = {
       no_rule: [],
@@ -1442,7 +1333,6 @@ export default function ProcessInbox(props: { token: string }) {
       items: buckets[group.key],
     })).filter((group) => group.items.length);
   }, [filteredItems]);
-
   const selectedIds = Object.keys(selected)
     .map((x) => parseInt(x, 10))
     .filter((n) => Number.isFinite(n));
@@ -1453,7 +1343,6 @@ export default function ProcessInbox(props: { token: string }) {
   const focusEnabled = selectedIds.length >= 1;
   const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
   const rowHeight = mode === "focus" ? 56 : 150;
-
   useEffect(() => {
     if (!Object.keys(selected).length) return;
     const ids = new Set(
@@ -1470,7 +1359,6 @@ export default function ProcessInbox(props: { token: string }) {
       return Object.keys(next).length === Object.keys(prev).length ? prev : next;
     });
   }, [previewItems, selected]);
-
   useEffect(() => {
     if (focusOpen) return;
     if (prevFilterKey.current !== filterKey && selectedIds.length) {
@@ -1480,7 +1368,6 @@ export default function ProcessInbox(props: { token: string }) {
   }, [filterKey, focusOpen, selectedIds.length]);
   const viewportStart = Math.max(0, scrollTop - listOffsetTop);
   const viewportEnd = viewportStart + (viewportHeight || 800);
-
   const virtualGroups = useMemo(() => {
     let offset = 0;
     return grouped.map((group, index) => {
@@ -1507,16 +1394,12 @@ export default function ProcessInbox(props: { token: string }) {
       return slice;
     });
   }, [grouped, rowHeight, viewportEnd, viewportStart]);
-
-
   useEffect(() => {
     if (!selectedIds.length) setSelectionBarHidden(false);
   }, [selectedIds.length]);
-
   useEffect(() => {
     setFocusInlineAudioId(null);
   }, [focusIds.join(",")]);
-
   const syncFocusSelection = useCallback(
     (nextSelectedIds: number[]) => {
       if (!focusOpen || !focusSelectionMode) return;
@@ -1541,11 +1424,9 @@ export default function ProcessInbox(props: { token: string }) {
     },
     [closeFocus, focusIds, focusIndex, focusOpen, focusSelectionMode]
   );
-
   useEffect(() => {
     syncFocusSelection(selectedIds);
   }, [selectedIds, syncFocusSelection]);
-
   useEffect(() => {
     if (!hasMorePreview || loadMoreBusy || loading) return;
     const el = loadMoreRef.current;
@@ -1561,8 +1442,6 @@ export default function ProcessInbox(props: { token: string }) {
     observer.observe(el);
     return () => observer.disconnect();
   }, [hasMorePreview, loadMoreBusy, loading, previewItems.length]);
-
-
   const focusId = focusIds[focusIndex] ?? 0;
   const focusItem = useMemo(() => {
     if (!focusId) return null;
@@ -1581,19 +1460,16 @@ export default function ProcessInbox(props: { token: string }) {
     }
     return map;
   }, [inboxItems]);
-
   useEffect(() => {
     if (!resolveOpen) return;
     void loadDomains();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolveOpen, props.token]);
-
   useEffect(() => {
     if (!createRuleOpen) return;
     void loadDomains();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [createRuleOpen, props.token]);
-
   useEffect(() => {
     const updateMetrics = () => {
       setViewportHeight(window.innerHeight || 800);
@@ -1611,13 +1487,11 @@ export default function ProcessInbox(props: { token: string }) {
       window.removeEventListener("resize", updateMetrics);
     };
   }, []);
-
   useEffect(() => {
     if (!listRef.current) return;
     const rect = listRef.current.getBoundingClientRect();
     setListOffsetTop(rect.top + (window.scrollY || 0));
   }, [grouped.length, previewItems.length, search, hasSelection]);
-
   useEffect(() => {
     if (domainsStatus !== "ready") return;
     if (!resolveChoice.domain) return;
@@ -1625,14 +1499,12 @@ export default function ProcessInbox(props: { token: string }) {
       setResolveChoice((prev) => ({ ...prev, domain: "", ruleId: "" }));
     }
   }, [domains, domainsStatus, resolveChoice.domain]);
-
   useEffect(() => {
     if (!createRuleOpen) return;
     if (!createRuleTarget && domains.length) {
       setCreateRuleTarget(domains[0]);
     }
   }, [createRuleOpen, createRuleTarget, domains]);
-
   useEffect(() => {
     if (!focusOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1718,7 +1590,6 @@ export default function ProcessInbox(props: { token: string }) {
     focusIds,
     focusMulti,
   ]);
-
   useEffect(() => {
     if (!hasSelection || focusOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1767,7 +1638,6 @@ export default function ProcessInbox(props: { token: string }) {
       setRuleSuggestionBusy(false);
     }
   }
-
   let resolveDisabledReason: string | null = null;
   if (resolveOpen) {
     if (!resolveTargets.length) {
@@ -1780,7 +1650,6 @@ export default function ProcessInbox(props: { token: string }) {
       resolveDisabledReason = "Выберите домен";
     }
   }
-
   async function onAcceptObserved() {
     if (!props.token || !observedSuggestion || observedBusy) return;
     setObservedBusy(true);
@@ -1792,7 +1661,6 @@ export default function ProcessInbox(props: { token: string }) {
       setObservedBusy(false);
     }
   }
-
   async function onDismissObserved() {
     if (!props.token || !observedSuggestion || observedBusy) return;
     setObservedBusy(true);
@@ -1803,7 +1671,6 @@ export default function ProcessInbox(props: { token: string }) {
       setObservedBusy(false);
     }
   }
-
   async function onIgnoreObserved() {
     if (!props.token || !observedSuggestion || observedBusy) return;
     setObservedBusy(true);
@@ -1817,9 +1684,8 @@ export default function ProcessInbox(props: { token: string }) {
   const focusVisual = useMemo(() => {
     if (!focusId) return null;
     const note = focusNote || noteById.get(focusId) || null;
-    return focusItem ? getNoteVisual(focusItem, note) : { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+    return focusItem ? getNoteVisual(focusItem, note) : { kind: "text", icon: <FileIcon width={18} height={18} className="text-[var(--muted)]" /> };
   }, [focusId, focusItem, focusNote, noteById]);
-
   const focusDisplayNote = focusSingle ? focusNote || noteById.get(focusId) || null : null;
   const focusDisplayItem = focusSingle ? focusItem : null;
   const focusRawTitle = focusSingle
@@ -1838,7 +1704,6 @@ export default function ProcessInbox(props: { token: string }) {
   const focusAudioSrc = focusAudioEligible ? `/api/files/${focusId}/download` : "";
   const focusImageEligible = focusSingle && focusVisual?.kind === "image" && !!focusId;
   const focusImageSrc = focusImageEligible ? getImageSrc(focusId) : "";
-
   const focusDisplayItems = useMemo(() => {
     if (!focusMulti) return [];
     return focusIds
@@ -1853,7 +1718,7 @@ export default function ProcessInbox(props: { token: string }) {
         const metaSource = getSourceLabel(item, note);
         const metaTime = formatShortDate(note?.created_at ?? "");
         const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
-        const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: <File size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> };
+        const visual = item ? getNoteVisual(item, note) : { kind: "text", icon: <FileIcon width={18} height={18} className="text-[var(--muted)]" /> };
         return { id, title, meta, visual };
       })
       .filter((entry) => entry.id);
@@ -1870,7 +1735,6 @@ export default function ProcessInbox(props: { token: string }) {
   }, [focusIds, focusMulti, noteById, previewItems]);
   const focusAudioCurrentId = focusAudioIds[focusAudioIndex] ?? 0;
   const focusAudioMultiSrc = focusAudioCurrentId ? `/api/files/${focusAudioCurrentId}/download` : "";
-
   const focusAggregate = useMemo(() => {
     if (!focusMulti) return { types: [] as Array<{ label: string; count: number }>, sources: [] as Array<{ label: string; count: number }> };
     const typeCounts = new Map<string, number>();
@@ -1891,7 +1755,6 @@ export default function ProcessInbox(props: { token: string }) {
       .sort((a, b) => b.count - a.count);
     return { types, sources };
   }, [focusIds, focusMulti, noteById, previewItems]);
-
   function setSelectedFor(noteId: number, checked: boolean) {
     setSelected((prev) => {
       const next = { ...prev };
@@ -1906,7 +1769,6 @@ export default function ProcessInbox(props: { token: string }) {
     });
     setSelectionBarHidden(false);
   }
-
   function selectAllVisible() {
     const next: Record<number, true> = {};
     for (const item of filteredItems) {
@@ -1916,17 +1778,14 @@ export default function ProcessInbox(props: { token: string }) {
     setSelected(next);
     setSelectionBarHidden(false);
   }
-
   function clearSelection() {
     setSelected({});
     setSelectionBarHidden(false);
   }
-
   function openArchiveConfirm(noteIds: number[]) {
     if (!noteIds.length) return;
     setConfirmArchive({ open: true, noteIds });
   }
-
   async function loadMorePreview() {
     if (loadMoreBusy || !hasMorePreview) return;
     if (previewItems.length >= PREVIEW_MAX_LIMIT) return;
@@ -1942,7 +1801,6 @@ export default function ProcessInbox(props: { token: string }) {
       setLoadMoreBusy(false);
     }
   }
-
   async function applyBulkIgnore(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
     const focusActionType = focusIds.length > 1 ? "bulk-ignore" : "ignore";
@@ -1957,7 +1815,6 @@ export default function ProcessInbox(props: { token: string }) {
         },
         "Не удалось применить игнор"
       );
-
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при игноре", failed: result.failed });
         setSelected(
@@ -1975,9 +1832,7 @@ export default function ProcessInbox(props: { token: string }) {
         setBulkReport(null);
         clearSelection();
       }
-
       await loadPreview();
-
       if (result.succeeded.length) {
         const message = result.failed.length
           ? `Игнор: ${result.succeeded.length}, ошибки: ${result.failed.length}`
@@ -1998,7 +1853,6 @@ export default function ProcessInbox(props: { token: string }) {
       clearPendingFocusAction();
     }
   }
-
   async function applyBulkArchive(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
     const focusActionType = focusIds.length > 1 ? "bulk-archive" : "archive";
@@ -2011,7 +1865,6 @@ export default function ProcessInbox(props: { token: string }) {
         (id) => archiveNote(props.token, id),
         "Не удалось архивировать"
       );
-
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при архивировании", failed: result.failed });
         setSelected(
@@ -2029,9 +1882,7 @@ export default function ProcessInbox(props: { token: string }) {
         setBulkReport(null);
         clearSelection();
       }
-
       await loadPreview();
-
       if (result.succeeded.length) {
         const message = result.failed.length
           ? `Архив: ${result.succeeded.length}, ошибки: ${result.failed.length}`
@@ -2052,7 +1903,6 @@ export default function ProcessInbox(props: { token: string }) {
       clearPendingFocusAction();
     }
   }
-
   async function confirmArchiveApply() {
     if (!confirmArchive.noteIds.length) return;
     const ids = [...confirmArchive.noteIds];
@@ -2071,7 +1921,6 @@ export default function ProcessInbox(props: { token: string }) {
       closeFocus();
     }
   }
-
   async function confirmIgnoreApply() {
     if (!confirmIgnore.noteIds.length) return;
     const ids = [...confirmIgnore.noteIds];
@@ -2087,7 +1936,6 @@ export default function ProcessInbox(props: { token: string }) {
     clearSelection();
     closeFocus();
   }
-
   async function applyBulkDelete(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
     const inFocus = focusIds.length > 0;
@@ -2102,7 +1950,6 @@ export default function ProcessInbox(props: { token: string }) {
         "Не удалось удалить"
       );
       setConfirmDelete({ open: false, noteIds: [] });
-
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при удалении", failed: result.failed });
         if (!inFocus) {
@@ -2147,7 +1994,6 @@ export default function ProcessInbox(props: { token: string }) {
       clearPendingFocusAction();
     }
   }
-
   async function applyBulkTag(noteIds: number[]) {
     const normalized = normalizeTagName(tagValue);
     if (!props.token || actionBusy || !noteIds.length || !normalized) return;
@@ -2168,11 +2014,9 @@ export default function ProcessInbox(props: { token: string }) {
       );
       setTagValue("");
       setTagModal({ open: false, noteIds: [] });
-
       if (focusIds.length && result.succeeded.length) {
         triggerFocusPulse(result.succeeded);
       }
-
       if (result.failed.length) {
         setBulkReport({ title: "Ошибки при добавлении тега", failed: result.failed });
         if (!inFocus) {
@@ -2196,7 +2040,6 @@ export default function ProcessInbox(props: { token: string }) {
         clearSelection();
         closeFocus();
       }
-
       await loadPreview();
       if (result.succeeded.length) {
         setPreviewItems((prev) =>
@@ -2215,7 +2058,6 @@ export default function ProcessInbox(props: { token: string }) {
           }
           return next;
         });
-
         const message = result.failed.length
           ? `Тег: ${normalized} (${result.succeeded.length}, ошибки: ${result.failed.length})`
           : `Тег добавлен: ${normalized}`;
@@ -2235,7 +2077,6 @@ export default function ProcessInbox(props: { token: string }) {
       clearPendingFocusAction();
     }
   }
-
   function openFocusIds(ids: number[], startId?: number, fromSelection = false) {
     if (!ids.length) return;
     const index = startId ? Math.max(0, ids.indexOf(startId)) : 0;
@@ -2243,7 +2084,6 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusIndex(index >= 0 ? index : 0);
     setFocusSelectionMode(fromSelection);
   }
-
   function openFocus(item: PreviewItem) {
     const noteId = item.note_id ?? 0;
     if (!noteId) return;
@@ -2251,7 +2091,6 @@ export default function ProcessInbox(props: { token: string }) {
     const ids = useSelection ? selectedIds : [noteId];
     openFocusIds(ids, noteId, useSelection);
   }
-
   function closeFocus() {
     if (focusSelectionMode) {
       clearSelection();
@@ -2267,16 +2106,13 @@ export default function ProcessInbox(props: { token: string }) {
     setRemovingIds({});
     setFocusSelectionMode(false);
   }
-
   function openImageModal(src: string, title?: string) {
     if (!src) return;
     setImageModal({ open: true, src, title: title || "" });
   }
-
   function closeImageModal() {
     setImageModal({ open: false, src: "", title: "" });
   }
-
   function dropFocusIds(ids: number[]) {
     if (!ids.length) return;
     const removeSet = new Set(ids);
@@ -2300,7 +2136,6 @@ export default function ProcessInbox(props: { token: string }) {
       return nextIds;
     });
   }
-
   function animateFocusRemoval(ids: number[], onComplete: () => void) {
     if (!ids.length) return;
     setRemovingIds((prev) => {
@@ -2317,14 +2152,12 @@ export default function ProcessInbox(props: { token: string }) {
       });
     }, FOCUS_REMOVE_ANIM_MS);
   }
-
   function triggerFocusPress(action: string) {
     setFocusPressedAction(action);
     window.setTimeout(() => {
       setFocusPressedAction((prev) => (prev === action ? null : prev));
     }, FOCUS_PRESS_MS);
   }
-
   function triggerFocusPulse(ids: number[]) {
     if (!ids.length) return;
     setFocusPulseIds((prev) => {
@@ -2340,7 +2173,6 @@ export default function ProcessInbox(props: { token: string }) {
       });
     }, FOCUS_PULSE_MS);
   }
-
   function triggerFocusShake(ids: number[]) {
     if (!ids.length) return;
     setFocusShakeIds((prev) => {
@@ -2356,16 +2188,13 @@ export default function ProcessInbox(props: { token: string }) {
       });
     }, FOCUS_SHAKE_MS);
   }
-
   function setPendingFocusAction(type: string, ids: number[]) {
     if (!focusIds.length) return;
     setFocusPendingAction({ type, ids });
   }
-
   function clearPendingFocusAction() {
     setFocusPendingAction(null);
   }
-
   function advanceFocusAfterRemoval(removedId: number) {
     setFocusIds((prev) => {
       const currentIndex = prev.indexOf(removedId);
@@ -2386,7 +2215,6 @@ export default function ProcessInbox(props: { token: string }) {
       return next;
     });
   }
-
   useEffect(() => {
     if (!focusId || !focusSingle) {
       setFocusNote(null);
@@ -2411,31 +2239,25 @@ export default function ProcessInbox(props: { token: string }) {
       cancelled = true;
     };
   }, [focusId, focusSingle, props.token]);
-
   useEffect(() => {
     setFocusAudioStatus("idle");
     setFocusAudioError(null);
   }, [focusId, focusAudioEligible]);
-
   useEffect(() => {
     setFocusAudioStatusMulti("idle");
     setFocusAudioErrorMulti(null);
     setFocusAudioIndex(0);
   }, [focusMulti, focusAudioIds.join(",")]);
-
   useEffect(() => {
     setFocusInlineImageId(null);
   }, [focusIds.join(","), focusMulti]);
-
   useEffect(() => {
     setImageModal({ open: false, src: "", title: "" });
   }, [focusId, focusMulti]);
-
   function focusArchive() {
     if (!focusId) return;
     openArchiveConfirm([focusId]);
   }
-
   async function focusIgnore() {
     if (!focusItem) return;
     const removedId = focusItem.note_id ?? 0;
@@ -2450,35 +2272,29 @@ export default function ProcessInbox(props: { token: string }) {
     clearSelection();
     closeFocus();
   }
-
   function focusResolve() {
     if (!focusItem) return;
     setResumeFocus({ ids: focusIds, index: focusIndex });
     closeFocus();
     openResolve(focusItem);
   }
-
   function focusResolveBulk() {
     if (!focusIds.length) return;
     closeFocus();
     openResolveBulk(focusIds);
   }
-
   function focusTag() {
     if (!focusId) return;
     setTagModal({ open: true, noteIds: [focusId] });
   }
-
   function focusDelete() {
     if (!focusId) return;
     setConfirmDelete({ open: true, noteIds: [focusId] });
   }
-
   function applyFocusBulkArchive() {
     if (!focusIds.length) return;
     openArchiveConfirm(focusIds);
   }
-
   async function applyFocusBulkIgnore() {
     if (!focusIds.length) return;
     setPendingFocusAction("bulk-ignore", focusIds);
@@ -2492,8 +2308,6 @@ export default function ProcessInbox(props: { token: string }) {
     clearSelection();
     closeFocus();
   }
-
-
   return (
     <AppShell
       title="Ручная очередь"
@@ -2547,7 +2361,6 @@ export default function ProcessInbox(props: { token: string }) {
             Обновить
           </Button>
         </div>
-
         <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
           <div className="col gap-4">
             <div>
@@ -2560,7 +2373,6 @@ export default function ProcessInbox(props: { token: string }) {
                 Показывать игнор
               </label>
             </div>
-
             <div>
               <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Сортировка</div>
               <div className="mt-2 flex flex-col gap-2">
@@ -2577,7 +2389,6 @@ export default function ProcessInbox(props: { token: string }) {
                 ))}
               </div>
             </div>
-
             <div className="row gap-2.5 mt-2">
               <Button variant="secondary" onClick={resetProcessFilters}>
                 Сбросить всё
@@ -2588,7 +2399,6 @@ export default function ProcessInbox(props: { token: string }) {
             </div>
           </div>
         </SideSheet>
-
         <div className="relative">
           {!selectionBarHidden && hasSelection ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
@@ -2607,7 +2417,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy || !filteredItems.length}
                       aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
                     >
-                      <Check size={14} strokeWidth={1.5} className="text-current" />
+                      <CheckIcon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
                       data-testid="action-clear-selection"
@@ -2617,7 +2427,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Снять выделение"
                     >
-                      <X size={14} strokeWidth={1.5} className="text-current" />
+                      <Cross2Icon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-tag"
@@ -2627,7 +2437,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Тег"
                     >
-                      <Tag size={14} strokeWidth={1.5} className="text-current" />
+                      <BadgeIcon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
                       data-testid="action-focus"
@@ -2637,7 +2447,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy || !focusEnabled}
                       aria-label={focusActionLabel}
                     >
-                      <Eye size={14} strokeWidth={1.5} className="text-current" />
+                      <EyeOpenIcon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-archive"
@@ -2647,7 +2457,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Архив"
                     >
-                      <Archive size={14} strokeWidth={1.5} className="text-current" />
+                      <ArchiveIcon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-ignore"
@@ -2657,7 +2467,7 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Игнор"
                     >
-                      <Ban size={14} strokeWidth={1.5} className="text-current" />
+                      <CircleBackslashIcon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
                       data-testid="selection-delete"
@@ -2667,13 +2477,12 @@ export default function ProcessInbox(props: { token: string }) {
                       disabled={actionBusy}
                       aria-label="Удалить"
                     >
-                      <Trash2 size={14} strokeWidth={1.5} className="text-current" />
+                      <TrashIcon width={14} height={14} className="text-current" />
                     </Button>
                   </div>
               </Card>
             </div>
           ) : null}
-
           <div className={hasSelection ? "selectionSpacer" : undefined}>
           {resolveReport ? (
             <Card className="p-3 mt-2.5" data-testid="resolve-report">
@@ -2695,7 +2504,6 @@ export default function ProcessInbox(props: { token: string }) {
               </div>
             </Card>
           ) : null}
-
           {bulkReport ? (
             <Card className="p-3 mt-2.5" data-testid="bulk-report">
               <div className="font-semibold">{bulkReport.title}</div>
@@ -2716,19 +2524,16 @@ export default function ProcessInbox(props: { token: string }) {
               </div>
             </Card>
           ) : null}
-
           {loading ? <LoadingCard message="Загрузка ручной очереди..." /> : null}
           {!loading && error ? (
             <ErrorState title="Не удалось загрузить" message={error} actionLabel="Повторить" onAction={() => void loadPreview()} />
           ) : null}
-
           {!loading && !error && filteredItems.length === 0 ? (
             <EmptyState
               title="Ручная очередь пуста"
               hint={search ? "Ничего не найдено по этому запросу." : "Нет оставшихся элементов."}
             />
           ) : null}
-
           <div className="col mt-3" ref={listRef}>
             {virtualGroups.map((group, index) => (
               <Card
@@ -2737,7 +2542,6 @@ export default function ProcessInbox(props: { token: string }) {
                 className={`p-3 ${index < virtualGroups.length - 1 ? "mb-3" : ""}`.trim()}
               >
                 <div className="font-semibold">{group.label}</div>
-
                 <div className="col mt-2.5">
                   {group.topSpacer ? <Spacer height={group.topSpacer} /> : null}
                   {group.visibleItems.map((item) => {
@@ -2761,7 +2565,6 @@ export default function ProcessInbox(props: { token: string }) {
                   const isSelectionMode = hasSelection;
                   const isQueueMode = mode !== "focus" && !isSelectionMode;
                   const isAudio = visual.kind === "audio";
-
                   return (
                     <div
                       key={noteId}
@@ -2784,7 +2587,6 @@ export default function ProcessInbox(props: { token: string }) {
                           onClick={(event) => event.stopPropagation()}
                           onChange={(e) => setSelectedFor(noteId, e.target.checked)}
                         />
-
                         <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
                           <FileVisual visual={visual} size={isQueueMode ? 56 : 36} showThumb={showThumb} />
                           <div className="fileMain">
@@ -2845,7 +2647,6 @@ export default function ProcessInbox(props: { token: string }) {
                             ) : null}
                           </div>
                         </div>
-
                         {isQueueMode ? (
                           <div className="fileActions">
                             {isAudio ? (
@@ -2885,7 +2686,6 @@ export default function ProcessInbox(props: { token: string }) {
             </Card>
           ))}
         </div>
-
         {!loading && !error && (hasMorePreview || previewItems.length) ? (
           <div className="mt-2" ref={loadMoreRef}>
             <div className="small muted mb-1.5">
@@ -2906,9 +2706,7 @@ export default function ProcessInbox(props: { token: string }) {
         ) : null}
         </div>
       </div>
-
       </div>
-
       <ResolveModal
         open={resolveOpen}
         mode={resolveMode}
@@ -2932,7 +2730,6 @@ export default function ProcessInbox(props: { token: string }) {
         onApply={onResolveApply}
         onChange={updateResolveChoice}
       />
-
       <ConfirmSheet
         open={!!ruleSuggestion}
         title={
@@ -2945,7 +2742,6 @@ export default function ProcessInbox(props: { token: string }) {
         onCancel={() => setRuleSuggestion(null)}
         onConfirm={() => void applyRuleSuggestion()}
       />
-
       <SideSheet
         isOpen={focusIds.length > 0}
         onClose={closeFocus}
@@ -3017,10 +2813,15 @@ export default function ProcessInbox(props: { token: string }) {
                             checked={!!selected[entry.id]}
                             onClick={(event) => event.stopPropagation()}
                             onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                            aria-label={`?????????????? ${entry.title || "????????"}`}
+                            aria-label={`Выбрать файл ${entry.title || "Без названия"}`}
                           />
                           {isAudio ? (
-                            <button type="button" className="inline-flex items-center" onClick={toggleInlineAudio} aria-label="???????">
+                            <button
+                              type="button"
+                              className="inline-flex items-center"
+                              onClick={toggleInlineAudio}
+                              aria-label="Воспроизвести"
+                            >
                               <FileVisual visual={entry.visual} size={28} showThumb={false} />
                             </button>
                           ) : isImage ? (
@@ -3028,7 +2829,7 @@ export default function ProcessInbox(props: { token: string }) {
                               type="button"
                               className="inline-flex items-center"
                               onClick={toggleInlineImage}
-                              aria-label="????????"
+                              aria-label="Показать изображение"
                               data-testid={`focus-inline-toggle-${entry.id}`}
                             >
                               <FileVisual visual={entry.visual} size={28} showThumb={false} />
@@ -3038,8 +2839,12 @@ export default function ProcessInbox(props: { token: string }) {
                           )}
                           <div className="col gap-0.5 min-w-0">
                             {isAudio ? (
-                              <button type="button" className="font-semibold truncate text-left" onClick={toggleInlineAudio}>
-                                {entry.title || "????"}
+                              <button
+                                type="button"
+                                className="font-semibold truncate text-left"
+                                onClick={toggleInlineAudio}
+                              >
+                                {entry.title || "Без названия"}
                               </button>
                             ) : isImage ? (
                               <button
@@ -3050,40 +2855,10 @@ export default function ProcessInbox(props: { token: string }) {
                                   openImageModal(inlineImageSrc, entry.title);
                                 }}
                               >
-                                {entry.title || "????"}
+                                {entry.title || "Без названия"}
                               </button>
                             ) : (
-                              <div className="font-semibold truncate">{entry.title || "????"}</div>
-                            )}
-                            {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
-                              <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                            </button>
-                          ) : (
-                            <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                          )}
-                          <div className="col gap-0.5 min-w-0">
-                            {isAudio ? (
-                              <button type="button" className="font-semibold truncate text-left" onClick={toggleInlineAudio}>
-                                {entry.title || "????"}
-                              </button>
-                            ) : isImage ? (
-                              <button
-                                type="button"
-                                className="font-semibold text-left"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openImageModal(inlineImageSrc, entry.title);
-                                }}
-                              >
-                                {entry.title || "????"}
-                              </button>
-                            ) : (
-                              <div className="font-semibold truncate">{entry.title || "????"}</div>
-                            )}
-                            {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
-                              </button>
-                            ) : (
-                              <div className="font-semibold truncate">{entry.title || "????"}</div>
+                              <div className="font-semibold truncate">{entry.title || "Без названия"}</div>
                             )}
                             {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
                           </div>
@@ -3091,11 +2866,11 @@ export default function ProcessInbox(props: { token: string }) {
                         {isAudio && inlineAudioOpen ? (
                           <div className="pl-9">
                             {focusAudioStatusMulti === "loading" ? (
-                              <div className="small muted mb-2">???????? ?????...</div>
+                              <div className="small muted mb-2">Загрузка аудио...</div>
                             ) : null}
                             {focusAudioStatusMulti === "error" ? (
                               <div className="small text-[var(--danger)] mb-2">
-                                {focusAudioErrorMulti || "?? ??????? ????????? ?????."}
+                                {focusAudioErrorMulti || "Не удалось воспроизвести аудио."}
                               </div>
                             ) : null}
                             <AudioPlayer
@@ -3146,15 +2921,15 @@ export default function ProcessInbox(props: { token: string }) {
                       data-testid="focus-file-name"
                       onClick={() => openImageModal(focusImageSrc, focusDisplayTitle)}
                     >
-                      {focusDisplayTitle || "????"}
+                      {focusDisplayTitle || "Без названия"}
                     </button>
                   ) : (
                     <div className="font-semibold" data-testid="focus-file-name">
-                      {focusDisplayTitle || "????"}
+                      {focusDisplayTitle || "Без названия"}
                     </div>
                   )}
-                  <div className="small">???: {focusDisplayType || "-"}</div>
-                  <div className="small">????????: {focusDisplaySource || "-"}</div>
+                  <div className="small">Тип: {focusDisplayType || "-"}</div>
+                  <div className="small">Источник: {focusDisplaySource || "-"}</div>
                 </div>
               </div>
               {focusAudioEligible ? (
@@ -3195,7 +2970,6 @@ export default function ProcessInbox(props: { token: string }) {
             </Card>
           </>
         )}
-
         <div className="flex flex-col gap-2 mt-3.5" data-testid="focus-actions">
           {focusMulti ? (
             <>
@@ -3210,7 +2984,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <Archive size={16} strokeWidth={1.5} className="text-current opacity-85" /> Отправить в библиотеку ({focusCount})
+                <ArchiveIcon width={16} height={16} className="text-current opacity-85" /> Отправить в библиотеку ({focusCount})
               </Button>
               <Button
                 data-testid="focus-create-rule"
@@ -3223,7 +2997,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <SlidersHorizontal size={16} strokeWidth={1.5} className="text-current opacity-85" /> Создать правило для всех
+                <MixerHorizontalIcon width={16} height={16} className="text-current opacity-85" /> Создать правило для всех
               </Button>
               <Button
                 data-testid="manual-focus-bulk-tag"
@@ -3236,7 +3010,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <Tag size={16} strokeWidth={1.5} className="text-current opacity-85" /> Присвоить тег
+                <BadgeIcon width={16} height={16} className="text-current opacity-85" /> Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-bulk-ignore"
@@ -3249,7 +3023,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <Ban size={16} strokeWidth={1.5} className="text-current opacity-85" /> Игнорировать
+                <CircleBackslashIcon width={16} height={16} className="text-current opacity-85" /> Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-bulk-delete"
@@ -3262,7 +3036,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
               >
-                <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
+                <TrashIcon width={16} height={16} className="text-current opacity-85" /> Удалить
               </Button>
             </>
           ) : (
@@ -3278,7 +3052,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <Archive size={16} strokeWidth={1.5} className="text-current opacity-85" /> Отправить в библиотеку
+                <ArchiveIcon width={16} height={16} className="text-current opacity-85" /> Отправить в библиотеку
               </Button>
               <Button
                 data-testid="focus-create-rule"
@@ -3291,7 +3065,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <SlidersHorizontal size={16} strokeWidth={1.5} className="text-current opacity-85" /> Создать правило
+                <MixerHorizontalIcon width={16} height={16} className="text-current opacity-85" /> Создать правило
               </Button>
               <Button
                 data-testid="manual-focus-tag"
@@ -3304,7 +3078,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <Tag size={16} strokeWidth={1.5} className="text-current opacity-85" /> Присвоить тег
+                <BadgeIcon width={16} height={16} className="text-current opacity-85" /> Присвоить тег
               </Button>
               <Button
                 data-testid="manual-focus-ignore"
@@ -3317,7 +3091,7 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full"
               >
-                <Ban size={16} strokeWidth={1.5} className="text-current opacity-85" /> Игнорировать
+                <CircleBackslashIcon width={16} height={16} className="text-current opacity-85" /> Игнорировать
               </Button>
               <Button
                 data-testid="manual-focus-delete"
@@ -3330,16 +3104,15 @@ export default function ProcessInbox(props: { token: string }) {
                 size="sm"
                 className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
               >
-                <Trash2 size={16} strokeWidth={1.5} className="text-current opacity-85" /> Удалить
+                <TrashIcon width={16} height={16} className="text-current opacity-85" /> Удалить
               </Button>
             </>
           )}
         </div>
       </SideSheet>
-
       {createRuleOpen ? (
         <Modal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
-          <div className="font-bold mb-2">АудиоАудио???? АудиоАудио????</div>
+          <div className="font-bold mb-2">Создать правило</div>
           <div className="col gap-2">
             <label className="row gap-2">
               <Radio
@@ -3347,7 +3120,7 @@ export default function ProcessInbox(props: { token: string }) {
                 checked={createRuleMode === "domain"}
                 onChange={() => setCreateRuleMode("domain")}
               />
-              ???? АудиоАудио??
+              По домену
             </label>
             <label className="row gap-2">
               <Radio
@@ -3355,7 +3128,7 @@ export default function ProcessInbox(props: { token: string }) {
                 checked={createRuleMode === "type"}
                 onChange={() => setCreateRuleMode("type")}
               />
-              ???? Аудио??? АудиоАудио
+              По типу файла
             </label>
             <label className="row gap-2">
               <Radio
@@ -3363,18 +3136,18 @@ export default function ProcessInbox(props: { token: string }) {
                 checked={createRuleMode === "extension"}
                 onChange={() => setCreateRuleMode("extension")}
               />
-              ???? АудиоАудиоАудиоАудио
+              По расширению
             </label>
           </div>
           {createRuleMode === "domain" ? (
             <div className="col gap-2.5 mt-3">
-              <div className="small">АудиоАудио</div>
+              <div className="small">Домен</div>
               <Input
                 placeholder="example.com"
                 value={createRuleDomain}
                 onChange={(e) => setCreateRuleDomain(e.target.value)}
               />
-              <div className="small">Аудио?</div>
+              <div className="small">Тег</div>
               <Input
                 placeholder="#tag"
                 value={createRuleTag}
@@ -3384,14 +3157,14 @@ export default function ProcessInbox(props: { token: string }) {
           ) : (
             <div className="col gap-2.5 mt-3">
               <div className="small">
-                {createRuleMode === "type" ? "Аудио? АудиоАудио" : "АудиоАудиоАудиоАудио"}
+                {createRuleMode === "type" ? "Тип файла" : "Расширение файла"}
               </div>
               <Input
-                placeholder={createRuleMode === "type" ? "image/* Аудио? audio/*" : ".pdf"}
+                placeholder={createRuleMode === "type" ? "image/*, audio/*" : ".pdf"}
                 value={createRuleFileKind}
                 onChange={(e) => setCreateRuleFileKind(e.target.value)}
               />
-              <div className="small">АудиоАудио</div>
+              <div className="small">Домен</div>
               {domains.length ? (
                 <Select
                   value={createRuleDomain}
@@ -3399,14 +3172,14 @@ export default function ProcessInbox(props: { token: string }) {
                 >
                   {domains.map((opt) => (
                     <option key={opt} value={opt}>
-                      {opt === "unsorted" ? "АудиоАудиоАудио?" : opt}
+                      {opt === "unsorted" ? "Входящие" : opt}
                     </option>
                   ))}
                 </Select>
               ) : (
-                <div className="small">Аудио? АудиоАудиоАудио??? АудиоАудио????</div>
+                <div className="small">Нет доменов. Добавьте в настройках.</div>
               )}
-              <div className="small">Аудио?</div>
+              <div className="small">Тег</div>
               <Input
                 placeholder="#tag"
                 value={createRuleTag}
@@ -3416,15 +3189,14 @@ export default function ProcessInbox(props: { token: string }) {
           )}
           <div className="row gap-2.5 mt-3">
             <Button variant="secondary" onClick={closeCreateRule}>
-              АудиоАудио??
+              Отмена
             </Button>
             <Button onClick={() => void submitCreateRule()} disabled={createRuleBusy}>
-              {createRuleBusy ? "АудиоАудиоАудиоАудио..." : "АудиоАудио????"}
+              {createRuleBusy ? "Создаём..." : "Создать"}
             </Button>
           </div>
         </Modal>
       ) : null}
-
       {confirmDelete.open ? (
         <Modal
           open={confirmDelete.open}
@@ -3433,11 +3205,13 @@ export default function ProcessInbox(props: { token: string }) {
           testId="manual-confirm-delete"
         >
           <div className="font-bold mb-2">
-            {confirmDelete.noteIds.length > 1 ? "АудиоАудио???? АудиоАудиоАудио??? АудиоАудио?" : "АудиоАудио???? Аудио????"}
+            {confirmDelete.noteIds.length > 1
+              ? `Удалить ${confirmDelete.noteIds.length} заметок?`
+              : "Удалить эту заметку?"}
           </div>
           {confirmDelete.noteIds.length > 1 ? (
             <div className="small mb-2">
-              АудиоАудиоАудио? АудиоАудио АудиоАудиоАудио??? ???? Аудио??? АудиоАудиоАудио??? АудиоАудио??
+              Заметки попадут в корзину и их можно будет восстановить.
             </div>
           ) : null}
           <div className="row mt-3">
@@ -3447,7 +3221,7 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
               disabled={actionBusy}
             >
-              АудиоАудио??
+              Отмена
             </Button>
             <Button
               data-testid="manual-confirm-delete-yes"
@@ -3456,12 +3230,11 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
               disabled={actionBusy}
             >
-              АудиоАудио????
+              Удалить
             </Button>
           </div>
         </Modal>
       ) : null}
-
       <ConfirmSheet
         open={confirmIgnore.open}
         title="Игнорировать выбранные файлы?"
@@ -3471,7 +3244,6 @@ export default function ProcessInbox(props: { token: string }) {
         onCancel={() => setConfirmIgnore({ open: false, noteIds: [] })}
         onConfirm={() => void confirmIgnoreApply()}
       />
-
       <ConfirmSheet
         open={confirmArchive.open}
         title={
@@ -3484,13 +3256,12 @@ export default function ProcessInbox(props: { token: string }) {
         onCancel={() => setConfirmArchive({ open: false, noteIds: [] })}
         onConfirm={() => void confirmArchiveApply()}
       />
-
       {imageModal.open ? (
         <Modal open={imageModal.open} onClose={closeImageModal} align="center" testId="image-viewer-modal">
           <div className="row items-center justify-between mb-2">
-            <div className="font-semibold truncate">{imageModal.title || "???????????"}</div>
+            <div className="font-semibold truncate">{imageModal.title || "Без названия"}</div>
             <button type="button" onClick={closeImageModal} className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[var(--border)]">
-              <X size={14} strokeWidth={1.7} className="text-[var(--text)]" />
+              <Cross2Icon width={14} height={14} className="text-[var(--text)]" />
             </button>
           </div>
           <div className="rounded border border-[var(--border)] bg-[var(--surface)] p-2">
@@ -3498,12 +3269,11 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
           <div className="row mt-3">
             <a href={imageModal.src} target="_blank" rel="noreferrer" className="small muted underline">
-              ???????/???????
+              Открыть/скачать
             </a>
           </div>
         </Modal>
       ) : null}
-
       {tagModal.open ? (
         <Modal
           open={tagModal.open}
@@ -3511,7 +3281,7 @@ export default function ProcessInbox(props: { token: string }) {
           align="top"
           testId="manual-tag-modal"
         >
-          <div className="font-bold mb-2">АудиоАудиоАудио? Аудио?</div>
+          <div className="font-bold mb-2">Добавить тег</div>
           <Input
             data-testid="manual-tag-input"
             placeholder="#tag"
@@ -3525,7 +3295,7 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => setTagModal({ open: false, noteIds: [] })}
               disabled={actionBusy}
             >
-              АудиоАудио??
+              Отмена
             </Button>
             <Button
               data-testid="manual-tag-apply"
@@ -3534,12 +3304,11 @@ export default function ProcessInbox(props: { token: string }) {
               onClick={() => void applyBulkTag(tagModal.noteIds)}
               disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
             >
-              АудиоАудиоАудио???
+              Добавить
             </Button>
           </div>
         </Modal>
       ) : null}
-
       <ToastUndo
         open={toastOpen}
         message={toastMsg}
@@ -3551,17 +3320,3 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-

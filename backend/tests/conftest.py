@@ -148,6 +148,7 @@ def app(test_db_url, isolate_db):
     os.environ["JWT_SECRET"] = "test-jwt-secret"
     os.environ["JWT_TTL_SECONDS"] = "3600"
     os.environ["DEV_MODE"] = "true"
+    os.environ["PRO_BYPASS"] = "1"
 
     import worknotes.core.settings as settings_module
     importlib.reload(settings_module)

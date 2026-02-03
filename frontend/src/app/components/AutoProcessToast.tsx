@@ -1,5 +1,5 @@
 ﻿import { useNavigate } from "react-router-dom";
-import { AlertTriangle, Check, CheckCircle2, X } from "lucide-react";
+import { CheckCircledIcon, CheckIcon, Cross2Icon, ExclamationTriangleIcon } from "@radix-ui/react-icons";
 import { Button } from "../../ui/primitives";
 
 type Props = {
@@ -33,11 +33,11 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
       <div className="card-glass pointer-events-auto w-[420px] max-w-[92vw] px-4 py-3.5 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <CheckCircle2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+            <CheckCircledIcon width={18} height={18} className="text-[var(--muted)]" />
             Авторазбор завершён
           </div>
           <Button variant="ghost" size="sm" className="h-7 w-7 justify-center px-0" onClick={onClose} aria-label="Закрыть">
-            <X size={16} strokeWidth={1.5} />
+            <Cross2Icon width={16} height={16} />
           </Button>
         </div>
 
@@ -45,13 +45,13 @@ export default function AutoProcessToast({ processedCount, failedCount, onClose 
           <div className="space-y-1 text-sm">
             {processedCount ? (
               <div className="flex items-center gap-2">
-                <Check size={16} strokeWidth={1.5} className="text-[var(--muted)]" />
+                <CheckIcon width={16} height={16} className="text-[var(--muted)]" />
                 {processedCount} заметок обработано и покинули Входящие
               </div>
             ) : null}
             {failedCount ? (
               <div className="flex items-center gap-2 text-[var(--warn)]">
-                <AlertTriangle size={16} strokeWidth={1.5} className="text-[var(--warn)]" />
+                <ExclamationTriangleIcon width={16} height={16} className="text-[var(--warn)]" />
                 {failedCount} заметок не удалось обработать — требуют ручного разбора
               </div>
             ) : null}

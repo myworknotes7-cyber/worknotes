@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Cross2Icon } from "@radix-ui/react-icons";
 import { Button } from "../../ui/primitives";
 
 type SideSheetVariant = "right" | "bottom";
@@ -113,7 +113,7 @@ export default function SideSheet(props: SideSheetProps) {
             aria-label={closeLabel ?? "Закрыть"}
             data-testid={closeTestId}
           >
-            <X size={18} strokeWidth={1.5} />
+            <Cross2Icon width={18} height={18} />
           </Button>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain pr-0.5">{children}</div>
