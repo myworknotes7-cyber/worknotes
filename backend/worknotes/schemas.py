@@ -124,6 +124,33 @@ class PatchUserDocBody(BaseModel):
 class PatchUserDocResponse(BaseModel):
     ok: bool = True
 
+FolderMatcherType = Literal["domain", "file_ext", "mime"]
+
+
+class FolderOut(BaseModel):
+    id: int
+    name: str
+    matcher_type: FolderMatcherType
+    matcher_value: str
+    created_at: str
+
+
+class FoldersResponse(BaseModel):
+    items: list[FolderOut]
+
+
+class CreateFolderBody(BaseModel):
+    name: str
+    matcher_type: FolderMatcherType
+    matcher_value: str
+
+
+class PatchFolderBody(BaseModel):
+    name: Optional[str] = None
+    matcher_type: Optional[FolderMatcherType] = None
+    matcher_value: Optional[str] = None
+
+
 class ObservedPatternTarget(BaseModel):
     id: str
     title: str
