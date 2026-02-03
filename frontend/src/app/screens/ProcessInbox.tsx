@@ -2400,44 +2400,45 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </SideSheet>
         <div className="relative">
-          {!selectionBarHidden && hasSelection ? (
+          {!selectionBarHidden ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
               <Card className="selectionCard">
-                <div className="selectionActions" data-testid="selection-actionbar">
+                {hasSelection ? (
+                  <div className="selectionActions" data-testid="selection-actionbar">
                     <div data-testid="selection-count" className="flex items-center gap-2">
-                      Выбрано:
-                      <span className="pillAccent">{selectedIds.length}</span>
-                    </div>
+                        Выбрано:
+                        <span className="pillAccent">{selectedIds.length}</span>
+                      </div>
                     {actionBusy ? <div className="small muted">Обрабатывается...</div> : null}
                     <Button
-                      data-testid="action-selectall"
-                      variant="ghost"
-                      title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                      onClick={allVisibleSelected ? clearSelection : selectAllVisible}
-                      disabled={actionBusy || !filteredItems.length}
-                      aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                    >
-                      <CheckIcon width={14} height={14} className="text-current" />
+                        data-testid="action-selectall"
+                        variant="ghost"
+                        title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                        onClick={allVisibleSelected ? clearSelection : selectAllVisible}
+                        disabled={actionBusy || !filteredItems.length}
+                        aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
+                      >
+                        <CheckIcon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
-                      data-testid="action-clear-selection"
-                      variant="ghost"
-                      title="Снять выделение"
-                      onClick={clearSelection}
-                      disabled={actionBusy}
-                      aria-label="Снять выделение"
-                    >
-                      <Cross2Icon width={14} height={14} className="text-current" />
+                        data-testid="action-clear-selection"
+                        variant="ghost"
+                        title="Снять выделение"
+                        onClick={clearSelection}
+                        disabled={actionBusy}
+                        aria-label="Снять выделение"
+                      >
+                        <Cross2Icon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
-                      data-testid="selection-tag"
-                      variant="ghost"
-                      title="Тег"
-                      onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                      disabled={actionBusy}
-                      aria-label="Тег"
-                    >
-                      <BadgeIcon width={14} height={14} className="text-current" />
+                        data-testid="selection-tag"
+                        variant="ghost"
+                        title="Тег"
+                        onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
+                        disabled={actionBusy}
+                        aria-label="Тег"
+                      >
+                        <BadgeIcon width={14} height={14} className="text-current" />
                     </Button>
                     <Button
                       data-testid="action-focus"
@@ -2480,6 +2481,11 @@ export default function ProcessInbox(props: { token: string }) {
                       <TrashIcon width={14} height={14} className="text-current" />
                     </Button>
                   </div>
+                ) : (
+                  <div className="selectionActions" data-testid="selection-hint">
+                    Select items for actions.
+                  </div>
+                )}
               </Card>
             </div>
           ) : null}
@@ -3320,3 +3326,4 @@ export default function ProcessInbox(props: { token: string }) {
     </AppShell>
   );
 }
+
