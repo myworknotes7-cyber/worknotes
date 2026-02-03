@@ -23,5 +23,10 @@
     "path": "files/sample.wav",
     "mime": "audio/wav",
     "file_name": "sample.wav"
+  },
+  "tg_img_1": {
+    "path": "files/sample-image.svg",
+    "mime": "image/svg+xml",
+    "file_name": "sample-image.svg"
   }
 }

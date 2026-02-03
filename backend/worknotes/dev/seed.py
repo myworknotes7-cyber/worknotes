@@ -796,7 +796,17 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
             )
             s.add(rule)
 
-        sys_tags, _ = await _ensure_tags(s, user_id, ["#photo"])
+        await _ensure_tags(s, user_id, ["#photo"])
+
+        photo_note = await _create_note(
+            s,
+            user_id,
+            "photo",
+            f"{E2E_MARKER} PHOTO_1 seed",
+        )
+        photo_note.file_id = "tg_img_1"
+        photo_note.file_name = "sample-image.svg"
+        photo_note.mime = "image/svg+xml"
 
         mq_primary = await _create_note(
             s,
@@ -819,13 +829,6 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
         mq_audio.file_id = "tg_audio_1"
         mq_audio.file_name = "sample.wav"
         mq_audio.mime = "audio/wav"
-        await _create_note(
-            s,
-            user_id,
-            "photo",
-            f"{E2E_MARKER} PHOTO_1 seed",
-            tags=[sys_tags["#photo"]],
-        )
 
         observed_pdf_ids: list[int] = []
         for i in range(5):
@@ -924,6 +927,7 @@ async def seed_e2e(user_id: int, reset: bool = True) -> dict:
                 "ids": [int(mq_primary.id), int(mq_secondary.id), int(mq_audio.id)],
                 "primary_domain": "e2e-primary.example",
                 "primary_id": int(mq_primary.id),
+                "photo_id": int(photo_note.id),
             },
             "observed_pdf": {"ids": observed_pdf_ids},
             "docs": {

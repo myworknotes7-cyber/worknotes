@@ -363,16 +363,19 @@ function hasHardSignal(item: PreviewItem, note: NoteItem | null): boolean {
 function getNoteVisual(item: PreviewItem, note: NoteItem | null) {
   const url = note?.url || item.detected_urls?.[0] || "";
   const fileName = note?.file_name ?? "";
-  const ext = extractExtension(fileName) || extractExtension(url);
+  const fileExt = extractExtension(fileName);
+  const urlExt = extractExtension(url);
+  const ext = fileExt || urlExt;
   const mime = (note?.mime ?? "").toLowerCase();
   const type = note?.type ?? "";
   const hasImage =
-    type === "photo" || mime.startsWith("image/") || (ext && IMAGE_EXTENSIONS.has(ext));
+    type === "photo" || mime.startsWith("image/") || (fileExt && IMAGE_EXTENSIONS.has(fileExt));
   if (hasImage) {
+    const imageId = note?.id ?? item.note_id ?? null;
     return {
       kind: "image",
       icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" />,
-      thumbUrl: url && IMAGE_EXTENSIONS.has(ext) ? url : "",
+      thumbUrl: getImageSrc(imageId),
     };
   }
   if (type === "audio" || type === "voice" || mime.startsWith("audio/") || (ext && AUDIO_EXTENSIONS.has(ext))) {
@@ -422,6 +425,11 @@ function formatFocusItemTitle(rawTitle: string): string {
     if (after) return after;
   }
   return next.trim();
+}
+
+function getImageSrc(noteId: number | null | undefined): string {
+  if (!noteId) return "";
+  return `/api/files/${noteId}/download`;
 }
 
 function getSeedInfo(rawTitle: string): { type: string; icon: ReactNode } | null {
@@ -560,7 +568,7 @@ function AudioPlayer(props: {
         className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
         onClick={hasPrev ? onPrev : undefined}
         disabled={!hasPrev}
-        aria-label="\u041f\u0440\u0435\u0434\u044b\u0434\u0443\u0449\u0438\u0439 \u0442\u0440\u0435\u043a"
+        aria-label="?????????? ????"
       >
         <SkipBack size={13} strokeWidth={1.7} className="text-[var(--text)]" />
       </button>
@@ -568,7 +576,7 @@ function AudioPlayer(props: {
         type="button"
         className="h-7 w-7 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
         onClick={togglePlay}
-        aria-label={playing ? "\u041f\u0430\u0443\u0437\u0430" : "\u0421\u043b\u0443\u0448\u0430\u0442\u044c"}
+        aria-label={playing ? "?????" : "???????"}
       >
         {playing ? <Pause size={15} strokeWidth={1.7} /> : <Play size={15} strokeWidth={1.7} />}
       </button>
@@ -588,13 +596,13 @@ function AudioPlayer(props: {
         value={Math.min(current, duration || 0)}
         onChange={(e) => updateSeek(Number(e.target.value))}
         className="flex-1 min-w-[64px] accent-[var(--accent)]"
-        aria-label="\u041f\u0440\u043e\u0433\u0440\u0435\u0441\u0441"
+        aria-label="????????"
       />
       <button
         type="button"
         className={`h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center ${muted ? "opacity-60" : ""}`}
         onClick={toggleMute}
-        aria-label={muted ? "\u0412\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0432\u0443\u043a" : "\u0412\u044b\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0432\u0443\u043a"}
+        aria-label={muted ? "???????? ????" : "????????? ????"}
       >
         <Volume2 size={13} strokeWidth={1.7} />
       </button>
@@ -606,14 +614,14 @@ function AudioPlayer(props: {
         value={muted ? 0 : volume}
         onChange={(e) => updateVolume(Number(e.target.value))}
         className="w-12 min-w-[36px] accent-[var(--accent)]"
-        aria-label="\u0413\u0440\u043e\u043c\u043a\u043e\u0441\u0442\u044c"
+        aria-label="?????????"
       />
       <button
         type="button"
         className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
         onClick={hasNext ? onNext : undefined}
         disabled={!hasNext}
-        aria-label="\u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0442\u0440\u0435\u043a"
+        aria-label="????????? ????"
       >
         <SkipForward size={13} strokeWidth={1.7} className="text-[var(--text)]" />
       </button>
@@ -625,6 +633,60 @@ function AudioPlayer(props: {
         onCanPlay={onCanPlay}
         onError={onError}
       />
+    </div>
+  );
+}
+
+function ImageViewer(props: {
+  src: string;
+  testId?: string;
+  onOpen?: () => void;
+  showLink?: boolean;
+  linkLabel?: string;
+}) {
+  const { src, testId, onOpen, showLink, linkLabel } = props;
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+
+  useEffect(() => {
+    if (!src) {
+      setStatus("error");
+      return;
+    }
+    setStatus("loading");
+  }, [src]);
+
+  return (
+    <div data-testid={testId}>
+      {status === "loading" ? <div className="small muted mb-2">{"???????? ???????????..."}</div> : null}
+      {status === "error" ? (
+        <div className="small text-[var(--danger)] mb-2">{"?? ??????? ????????? ???????????."}</div>
+      ) : null}
+      {src ? (
+        <button
+          type="button"
+          className="block w-full"
+          onClick={onOpen}
+          aria-label="??????? ???????????"
+        >
+          <img
+            src={src}
+            alt=""
+            className="w-full max-h-[320px] object-contain rounded border border-[var(--border)] bg-[var(--surface)]"
+            onLoad={() => setStatus("ready")}
+            onError={() => setStatus("error")}
+          />
+        </button>
+      ) : null}
+      {showLink && src ? (
+        <div className="row mt-2">
+          <a href={src} target="_blank" rel="noreferrer" className="small muted underline">
+            {linkLabel || "???????/???????"}
+          </a>
+        </div>
+      ) : null}
+    </div>
+  );
+}
     </div>
   );
 }
@@ -721,6 +783,12 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusAudioErrorMulti, setFocusAudioErrorMulti] = useState<string | null>(null);
   const [focusAudioIndex, setFocusAudioIndex] = useState(0);
   const [focusInlineAudioId, setFocusInlineAudioId] = useState<number | null>(null);
+  const [focusInlineImageId, setFocusInlineImageId] = useState<number | null>(null);
+  const [imageModal, setImageModal] = useState<{ open: boolean; src: string; title: string }>({
+    open: false,
+    src: "",
+    title: "",
+  });
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusSelectionMode, setFocusSelectionMode] = useState(false);
@@ -1756,6 +1824,8 @@ export default function ProcessInbox(props: { token: string }) {
   const focusSubtitle = focusDisplayPreview || "Выберите, что сделать с файлом";
   const focusAudioEligible = focusSingle && focusVisual?.kind === "audio" && !!focusId;
   const focusAudioSrc = focusAudioEligible ? `/api/files/${focusId}/download` : "";
+  const focusImageEligible = focusSingle && focusVisual?.kind === "image" && !!focusId;
+  const focusImageSrc = focusImageEligible ? getImageSrc(focusId) : "";
 
   const focusDisplayItems = useMemo(() => {
     if (!focusMulti) return [];
@@ -2186,6 +2256,15 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusSelectionMode(false);
   }
 
+  function openImageModal(src: string, title?: string) {
+    if (!src) return;
+    setImageModal({ open: true, src, title: title || "" });
+  }
+
+  function closeImageModal() {
+    setImageModal({ open: false, src: "", title: "" });
+  }
+
   function dropFocusIds(ids: number[]) {
     if (!ids.length) return;
     const removeSet = new Set(ids);
@@ -2331,6 +2410,14 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusAudioErrorMulti(null);
     setFocusAudioIndex(0);
   }, [focusMulti, focusAudioIds.join(",")]);
+
+  useEffect(() => {
+    setFocusInlineImageId(null);
+  }, [focusIds.join(","), focusMulti]);
+
+  useEffect(() => {
+    setImageModal({ open: false, src: "", title: "" });
+  }, [focusId, focusMulti]);
 
   function focusArchive() {
     if (!focusId) return;
@@ -2860,14 +2947,22 @@ export default function ProcessInbox(props: { token: string }) {
                 {focusDisplayItems.length ? (
                   focusDisplayItems.map((entry) => {
                     const isAudio = entry.visual.kind === "audio";
-                    const inlineOpen = focusInlineAudioId === entry.id;
-                    const inlineSrc = entry.id ? `/api/files/${entry.id}/download` : "";
-                    const toggleInline = (event: MouseEvent<HTMLElement>) => {
+                    const isImage = entry.visual.kind === "image";
+                    const inlineAudioOpen = isAudio && focusInlineAudioId === entry.id;
+                    const inlineImageOpen = isImage && focusInlineImageId === entry.id;
+                    const inlineAudioSrc = entry.id ? `/api/files/${entry.id}/download` : "";
+                    const inlineImageSrc = isImage ? getImageSrc(entry.id) : "";
+                    const toggleInlineAudio = (event: MouseEvent<HTMLElement>) => {
                       if (!isAudio) return;
                       event.stopPropagation();
                       setFocusInlineAudioId((prev) => (prev === entry.id ? null : entry.id));
                       setFocusAudioStatusMulti("idle");
                       setFocusAudioErrorMulti(null);
+                    };
+                    const toggleInlineImage = (event: MouseEvent<HTMLElement>) => {
+                      if (!isImage) return;
+                      event.stopPropagation();
+                      setFocusInlineImageId((prev) => (prev === entry.id ? null : entry.id));
                     };
                     return (
                       <div key={entry.id} className="col gap-2">
@@ -2876,7 +2971,11 @@ export default function ProcessInbox(props: { token: string }) {
                           data-testid={`focus-selected-item-${entry.id}`}
                           onClick={(event) => {
                             if (isAudio) {
-                              toggleInline(event);
+                              toggleInlineAudio(event);
+                              return;
+                            }
+                            if (isImage) {
+                              toggleInlineImage(event);
                               return;
                             }
                             setSelectedFor(entry.id, !selected[entry.id]);
@@ -2886,10 +2985,14 @@ export default function ProcessInbox(props: { token: string }) {
                             checked={!!selected[entry.id]}
                             onClick={(event) => event.stopPropagation()}
                             onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                            aria-label={`\u0410\u0443\u0434\u0438\u043e\u0410\u0443\u0434\u0438\u043e???? ${entry.title || "\u0410\u0443\u0434\u0438\u043e???"}`}
+                            aria-label={`?????????????? ${entry.title || "????????"}`}
                           />
                           {isAudio ? (
-                            <button type="button" className="inline-flex items-center" onClick={toggleInline} aria-label="\u0421\u043b\u0443\u0448\u0430\u0442\u044c">
+                            <button type="button" className="inline-flex items-center" onClick={toggleInlineAudio} aria-label="???????">
+                              <FileVisual visual={entry.visual} size={28} showThumb={false} />
+                            </button>
+                          ) : isImage ? (
+                            <button type="button" className="inline-flex items-center" onClick={toggleInlineImage} aria-label="????????">
                               <FileVisual visual={entry.visual} size={28} showThumb={false} />
                             </button>
                           ) : (
@@ -2897,27 +3000,31 @@ export default function ProcessInbox(props: { token: string }) {
                           )}
                           <div className="col gap-0.5 min-w-0">
                             {isAudio ? (
-                              <button type="button" className="font-semibold truncate text-left" onClick={toggleInline}>
-                                {entry.title || "\u0424\u0430\u0439\u043b"}
+                              <button type="button" className="font-semibold truncate text-left" onClick={toggleInlineAudio}>
+                                {entry.title || "????"}
+                              </button>
+                            ) : isImage ? (
+                              <button type="button" className="font-semibold text-left" onClick={toggleInlineImage}>
+                                {entry.title || "????"}
                               </button>
                             ) : (
-                              <div className="font-semibold truncate">{entry.title || "\u0424\u0430\u0439\u043b"}</div>
+                              <div className="font-semibold truncate">{entry.title || "????"}</div>
                             )}
                             {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
                           </div>
                         </div>
-                        {isAudio && inlineOpen ? (
+                        {isAudio && inlineAudioOpen ? (
                           <div className="pl-9">
                             {focusAudioStatusMulti === "loading" ? (
-                              <div className="small muted mb-2">\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u0430\u0443\u0434\u0438\u043e...</div>
+                              <div className="small muted mb-2">???????? ?????...</div>
                             ) : null}
                             {focusAudioStatusMulti === "error" ? (
                               <div className="small text-[var(--danger)] mb-2">
-                                {focusAudioErrorMulti || "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0430\u0443\u0434\u0438\u043e."}
+                                {focusAudioErrorMulti || "?? ??????? ????????? ?????."}
                               </div>
                             ) : null}
                             <AudioPlayer
-                              src={inlineSrc}
+                              src={inlineAudioSrc}
                               autoPlay
                               onLoadStart={() => setFocusAudioStatusMulti("loading")}
                               onCanPlay={() => setFocusAudioStatusMulti("ready")}
@@ -2925,6 +3032,15 @@ export default function ProcessInbox(props: { token: string }) {
                                 setFocusAudioStatusMulti("error");
                                 setFocusAudioErrorMulti(null);
                               }}
+                            />
+                          </div>
+                        ) : null}
+                        {isImage && inlineImageOpen ? (
+                          <div className="pl-9">
+                            <ImageViewer
+                              src={inlineImageSrc}
+                              testId={`focus-inline-image-${entry.id}`}
+                              onOpen={() => openImageModal(inlineImageSrc, entry.title)}
                             />
                           </div>
                         ) : null}
@@ -2958,11 +3074,11 @@ export default function ProcessInbox(props: { token: string }) {
               {focusAudioEligible ? (
                 <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-audio-player" aria-busy={focusAudioStatus === "loading"}>
                   {focusAudioStatus === "loading" ? (
-                    <div className="small muted mb-2">{"\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u0430\u0443\u0434\u0438\u043e..."}</div>
+                    <div className="small muted mb-2">{"Загрузка аудио..."}</div>
                   ) : null}
                   {focusAudioStatus === "error" ? (
                     <div className="small text-[var(--danger)] mb-2">
-                      {focusAudioError || "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0430\u0443\u0434\u0438\u043e."}
+                      {focusAudioError || "Не удалось загрузить аудио."}
                     </div>
                   ) : null}
                   <AudioPlayer
@@ -2976,9 +3092,18 @@ export default function ProcessInbox(props: { token: string }) {
                   />
                   <div className="row mt-2">
                     <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">
-                      {"\u041e\u0442\u043a\u0440\u044b\u0442\u044c/\u0421\u043a\u0430\u0447\u0430\u0442\u044c"}
+                      {"Открыть/Скачать"}
                     </a>
                   </div>
+                </div>
+              ) : null}
+              {focusImageEligible ? (
+                <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-image-viewer">
+                  <ImageViewer
+                    src={focusImageSrc}
+                    onOpen={() => openImageModal(focusImageSrc, focusDisplayTitle)}
+                    showLink
+                  />
                 </div>
               ) : null}
             </Card>
@@ -3273,6 +3398,25 @@ export default function ProcessInbox(props: { token: string }) {
         onCancel={() => setConfirmArchive({ open: false, noteIds: [] })}
         onConfirm={() => void confirmArchiveApply()}
       />
+
+      {imageModal.open ? (
+        <Modal open={imageModal.open} onClose={closeImageModal} align="center" testId="image-viewer-modal">
+          <div className="row items-center justify-between mb-2">
+            <div className="font-semibold truncate">{imageModal.title || "???????????"}</div>
+            <button type="button" onClick={closeImageModal} className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[var(--border)]">
+              <X size={14} strokeWidth={1.7} className="text-[var(--text)]" />
+            </button>
+          </div>
+          <div className="rounded border border-[var(--border)] bg-[var(--surface)] p-2">
+            <img src={imageModal.src} alt="" className="w-full max-h-[70vh] object-contain" />
+          </div>
+          <div className="row mt-3">
+            <a href={imageModal.src} target="_blank" rel="noreferrer" className="small muted underline">
+              ???????/???????
+            </a>
+          </div>
+        </Modal>
+      ) : null}
 
       {tagModal.open ? (
         <Modal
