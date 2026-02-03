@@ -2747,7 +2747,13 @@ export default function ProcessInbox(props: { token: string }) {
                             aria-label={`?????????????? ${entry.title || "????????"}`}
                           />
                           {isImage ? (
-                            <button type="button" className="inline-flex items-center" onClick={toggleInline} aria-label="????????">
+                            <button
+                              type="button"
+                              className="inline-flex items-center"
+                              onClick={toggleInline}
+                              aria-label="Смотреть"
+                              data-testid={`focus-inline-toggle-${entry.id}`}
+                            >
                               <FileVisual visual={entry.visual} size={28} showThumb={false} />
                             </button>
                           ) : (

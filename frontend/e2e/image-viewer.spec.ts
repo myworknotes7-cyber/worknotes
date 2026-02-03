@@ -84,8 +84,8 @@ test.describe("image viewer", () => {
     await page.getByTestId("action-focus").click();
     await expect(page.getByTestId("manual-focus")).toBeVisible();
 
-    await expect(page.getByTestId(`focus-selected-item-${photoId}`)).toBeVisible();
-    await page.getByTestId(`focus-selected-item-${photoId}`).click();
+    await expect(page.getByTestId(`focus-inline-toggle-${photoId}`)).toBeVisible();
+    await page.getByTestId(`focus-inline-toggle-${photoId}`).click();
 
     const inline = page.getByTestId(`focus-inline-image-${photoId}`);
     await expect(inline).toBeVisible();
