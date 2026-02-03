@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppShell from "../components/AppShell";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { MapPin, Pin } from "lucide-react";
-import { archiveNote, deleteNote, restoreNote, unarchiveNote, togglePin, listNotes, NoteItem } from "../api/notes";
+import { DrawingPinFilledIcon, DrawingPinIcon } from "@radix-ui/react-icons";
+import { archiveNote, deleteNote, purgeDeleted, restoreNote, unarchiveNote, togglePin, listNotes, NoteItem } from "../api/notes";
 import ToastUndo from "../components/ToastUndo";
 import TagPickerSheet from "../components/TagPickerSheet";
 import { recentTags, Tag } from "../api/tags";
@@ -199,6 +199,26 @@ export default function Box(props: { token: string }) {
 
   const right = (
     <div className="row gap-2">
+      {boxId === "deleted" ? (
+        <Button
+          variant="secondary"
+          onClick={async () => {
+            if (busy) return;
+            const ok = window.confirm("Очистить корзину навсегда?");
+            if (!ok) return;
+            setBusy(true);
+            try {
+              await purgeDeleted(props.token);
+              await load(1, true);
+            } finally {
+              setBusy(false);
+            }
+          }}
+          disabled={busy}
+        >
+          Очистить
+        </Button>
+      ) : null}
       {bulkAvailable ? (
         <Button
           variant={selectMode ? "primary" : "secondary"}
@@ -398,7 +418,7 @@ export default function Box(props: { token: string }) {
     if (!selectedIds.length) return;
     setTagOpen(false);
     if (isSystemTag(tag)) {
-      setToastMsg("Content type views cannot be assigned manually.");
+      setToastMsg("Системные теги нельзя назначать вручную.");
       setToastOpen(true);
       return;
     }
@@ -575,9 +595,13 @@ export default function Box(props: { token: string }) {
                         title={n.is_pinned ? "Открепить" : "Закрепить"}
                         onClick={() => actTogglePin(n)}
                         disabled={busy}
-                        aria-label={n.is_pinned ? "Unpin" : "Pin"}
+                        aria-label={n.is_pinned ? "Открепить" : "Закрепить"}
                       >
-                        {n.is_pinned ? <Pin size={18} strokeWidth={1.5} className="text-current" /> : <MapPin size={18} strokeWidth={1.5} className="text-current" />}
+                        {n.is_pinned ? (
+                          <DrawingPinFilledIcon width={18} height={18} className="text-current" />
+                        ) : (
+                          <DrawingPinIcon width={18} height={18} className="text-current" />
+                        )}
                       </Button>
                     ) : null}
 
@@ -588,9 +612,9 @@ export default function Box(props: { token: string }) {
                         onClick={() => openDetail(n)}
                         disabled={busy}
                         data-testid={`notes-listen-${n.id}`}
-                        aria-label="???????"
+                        aria-label="Прослушать"
                       >
-                        ???????
+                        Прослушать
                       </Button>
                     ) : null}
 
@@ -608,9 +632,11 @@ export default function Box(props: { token: string }) {
                       </Button>
                     )}
 
-                    <Button className="flex-1" onClick={() => actDelete(n)} disabled={busy}>
-                      Удалить
-                    </Button>
+                    {boxId !== "deleted" ? (
+                      <Button className="flex-1" onClick={() => actDelete(n)} disabled={busy}>
+                        Удалить
+                      </Button>
+                    ) : null}
                   </div>
                 ) : null}
               </Card>

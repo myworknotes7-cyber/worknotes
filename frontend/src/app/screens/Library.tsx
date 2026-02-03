@@ -1,74 +1,58 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import SettingsMenu from "../components/SettingsMenu";
 import SideSheet from "../components/SideSheet";
 import { Button, Card, Checkbox, Input, Radio } from "../../ui/primitives";
-import { Code2, FileText, Headphones, Image as ImageIcon, Link2, Video } from "lucide-react";
+import { listNotes, type NoteItem } from "../api/notes";
+import { HttpError } from "../api/http";
 
 type StatusFilter = "all" | "inbox" | "archived" | "deleted";
 
-type ItemType = "video" | "audio" | "document" | "photo" | "code";
+type ItemType = "video" | "audio" | "doc" | "photo" | "linkfile";
 
-type LibraryItem = {
-  id: string;
-  title: string;
-  time: string;
-  status: StatusFilter;
-  type: ItemType;
-  icon: ReactNode;
-};
+type LibraryItem = NoteItem;
 
 const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
-  { value: "all", label: "Р’СЃРµ" },
-  { value: "inbox", label: "Р’С…РѕРґСЏС‰РёРµ" },
-  { value: "archived", label: "РђСЂС…РёРІ" },
-  { value: "deleted", label: "РЈРґР°Р»РµРЅРѕ" },
+  { value: "all", label: "Все" },
+  { value: "inbox", label: "Входящие" },
+  { value: "archived", label: "Архив" },
+  { value: "deleted", label: "Удалено" },
 ];
 
 const TYPE_OPTIONS: Array<{ value: ItemType; label: string }> = [
-  { value: "video", label: "Р’РёРґРµРѕ" },
-  { value: "audio", label: "РђСѓРґРёРѕ" },
-  { value: "document", label: "Р”РѕРєСѓРјРµРЅС‚С‹" },
-  { value: "photo", label: "Р¤РѕС‚Рѕ" },
-  { value: "code", label: "РљРѕРґ" },
+  { value: "video", label: "Видео" },
+  { value: "audio", label: "Аудио" },
+  { value: "doc", label: "Документы" },
+  { value: "photo", label: "Фото" },
+  { value: "linkfile", label: "Ссылки/файлы" },
 ];
 
-const ITEMS: LibraryItem[] = [
-  { id: "1", title: "Р Р°Р±РѕС‡РёРµ Р·Р°РјРµС‚РєРё.pdf", time: "12:40", status: "inbox", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "2", title: "РќРѕРІР°СЏ Р·Р°РїРёСЃСЊ РІСЃС‚СЂРµС‡Рё", time: "09:10", status: "inbox", type: "audio", icon: <Headphones size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "3", title: "Р¤РѕС‚Рѕ СЃ СЌРєСЂР°РЅР°", time: "08:25", status: "inbox", type: "photo", icon: <ImageIcon size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "4", title: "РЎСЃС‹Р»РєР° РЅР° РґРѕРєР»Р°Рґ", time: "19:18", status: "archived", type: "document", icon: <Link2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "5", title: "РљРѕРЅСЃРїРµРєС‚ РіР»Р°РІС‹ 3", time: "16:02", status: "archived", type: "document", icon: <FileText size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "6", title: "Р§РµСЂРЅРѕРІРёРє СЃРєСЂРёРїС‚Р°", time: "10:11", status: "deleted", type: "code", icon: <Code2 size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-  { id: "7", title: "Р”РµРјРѕ-РІРёРґРµРѕ", time: "14:33", status: "archived", type: "video", icon: <Video size={18} strokeWidth={1.5} className="text-[var(--muted)]" /> },
-];
+const PAGE_SIZE = 30;
 
-const PROGRESS_WIDTHS = [
-  "w-[0%]",
-  "w-[5%]",
-  "w-[10%]",
-  "w-[15%]",
-  "w-[20%]",
-  "w-[25%]",
-  "w-[30%]",
-  "w-[35%]",
-  "w-[40%]",
-  "w-[45%]",
-  "w-[50%]",
-  "w-[55%]",
-  "w-[60%]",
-  "w-[65%]",
-  "w-[70%]",
-  "w-[75%]",
-  "w-[80%]",
-  "w-[85%]",
-  "w-[90%]",
-  "w-[95%]",
-  "w-[100%]",
-];
+const TYPE_TAGS: Record<ItemType, string> = {
+  video: "#video",
+  audio: "#audio",
+  doc: "#doc",
+  photo: "#photo",
+  linkfile: "#linkfile",
+};
 
-export default function Library() {
+function labelForType(note: NoteItem): string {
+  const raw = (note.type || "").toLowerCase();
+  if (raw === "document") return "Документы";
+  if (raw === "photo") return "Фото";
+  if (raw === "video") return "Видео";
+  if (raw === "audio" || raw === "voice") return "Аудио";
+  if (raw === "link") return "Ссылки/файлы";
+  return raw || "Другое";
+}
+
+function titleForItem(note: NoteItem): string {
+  return note.file_name || note.text_preview || "Файл";
+}
+
+export default function Library(props: { token: string }) {
   const [params, setParams] = useSearchParams();
   const statusParam = params.get("status");
   const initialStatus: StatusFilter = STATUS_OPTIONS.some((opt) => opt.value === statusParam)
@@ -80,24 +64,29 @@ export default function Library() {
   const [typeFilters, setTypeFilters] = useState<Record<ItemType, boolean>>({
     video: false,
     audio: false,
-    document: false,
+    doc: false,
     photo: false,
-    code: false,
+    linkfile: false,
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [filtersApplying, setFiltersApplying] = useState(false);
-  const [progressValue, setProgressValue] = useState(0);
   const [draftStatus, setDraftStatus] = useState<StatusFilter>(initialStatus);
   const [draftTypes, setDraftTypes] = useState<Record<ItemType, boolean>>({
     video: false,
     audio: false,
-    document: false,
+    doc: false,
     photo: false,
-    code: false,
+    linkfile: false,
   });
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<LibraryItem | null>(null);
-  const progressTimer = useRef<number | null>(null);
+
+  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [listBusy, setListBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestSeq = useRef(0);
 
   function updateStatus(next: StatusFilter) {
     setStatus(next);
@@ -107,48 +96,18 @@ export default function Library() {
     setParams(nextParams, { replace: true });
   }
 
-  function toggleType(key: ItemType) {
-    setTypeFilters((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
-
   function toggleDraftType(key: ItemType) {
     setDraftTypes((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  function startProgress() {
-    setProgressValue(0);
-    if (progressTimer.current !== null) {
-      window.clearInterval(progressTimer.current);
-    }
-    progressTimer.current = window.setInterval(() => {
-      setProgressValue((prev) => Math.min(prev + 8, 92));
-    }, 120);
-  }
-
-  function stopProgress() {
-    if (progressTimer.current !== null) {
-      window.clearInterval(progressTimer.current);
-      progressTimer.current = null;
-    }
-    setProgressValue(100);
-    window.setTimeout(() => setProgressValue(0), 200);
-  }
-
   function applyFilters() {
-    if (filtersApplying) return;
     setFiltersOpen(false);
-    setFiltersApplying(true);
-    startProgress();
     setStatus(draftStatus);
     setTypeFilters(draftTypes);
-    window.setTimeout(() => {
-      stopProgress();
-      setFiltersApplying(false);
-    }, 1400);
   }
 
   function resetFilters() {
-    const emptyTypes = { video: false, audio: false, document: false, photo: false, code: false };
+    const emptyTypes = { video: false, audio: false, doc: false, photo: false, linkfile: false };
     setDraftStatus("all");
     setDraftTypes(emptyTypes);
     setStatus("all");
@@ -168,18 +127,12 @@ export default function Library() {
     setDetailOpen(false);
   }
 
-  const filteredItems = useMemo(() => {
+  const filteredTags = useMemo(() => {
     const activeTypes = Object.entries(typeFilters)
       .filter(([, enabled]) => enabled)
       .map(([value]) => value as ItemType);
-
-    return ITEMS.filter((item) => {
-      if (status !== "all" && item.status !== status) return false;
-      if (query.trim() && !item.title.toLowerCase().includes(query.trim().toLowerCase())) return false;
-      if (activeTypes.length && !activeTypes.includes(item.type)) return false;
-      return true;
-    });
-  }, [query, status, typeFilters]);
+    return activeTypes.map((t) => TYPE_TAGS[t]);
+  }, [typeFilters]);
 
   useEffect(() => {
     if (initialStatus !== status) {
@@ -196,12 +149,19 @@ export default function Library() {
   }, [typeFilters]);
 
   useEffect(() => {
+    setPage(1);
+  }, [status, query, filteredTags.join(",")]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const t = window.setTimeout(() => {
+      void load(1, true, controller.signal);
+    }, 300);
     return () => {
-      if (progressTimer.current !== null) {
-        window.clearInterval(progressTimer.current);
-      }
+      window.clearTimeout(t);
+      controller.abort();
     };
-  }, []);
+  }, [status, query, filteredTags.join(","), props.token]);
 
   const activeTypeLabels = TYPE_OPTIONS.filter((opt) => typeFilters[opt.value]).map((opt) => opt.label);
   const activePills = [
@@ -209,22 +169,52 @@ export default function Library() {
     ...activeTypeLabels,
   ].filter(Boolean) as string[];
 
-  const progressIndex = Math.min(
-    PROGRESS_WIDTHS.length - 1,
-    Math.max(0, Math.round(progressValue / 5))
-  );
-  const progressWidth = PROGRESS_WIDTHS[progressIndex];
+  async function load(nextPage: number, reset: boolean, signal?: AbortSignal) {
+    const reqId = ++requestSeq.current;
+    setBusy(true);
+    setListBusy(true);
+    setError(null);
+    try {
+      const res = await listNotes(
+        {
+          status: status === "all" ? "all" : status,
+          q: query.trim() || undefined,
+          tags: filteredTags,
+          page: nextPage,
+          page_size: PAGE_SIZE,
+        },
+        props.token,
+        signal
+      );
+      if (signal?.aborted || reqId !== requestSeq.current) return;
+      setTotal(res.total);
+      if (reset) setItems(res.items);
+      else setItems((prev) => [...prev, ...res.items]);
+    } catch (e: any) {
+      if (signal?.aborted || reqId !== requestSeq.current) return;
+      if (e instanceof HttpError) {
+        setError(e.message || "Ошибка загрузки.");
+      } else {
+        setError("Ошибка сети. Попробуйте ещё раз.");
+      }
+    } finally {
+      if (reqId === requestSeq.current) {
+        setBusy(false);
+        setListBusy(false);
+      }
+    }
+  }
 
   return (
-    <AppShell title="Р‘РёР±Р»РёРѕС‚РµРєР°" back backFallback="/" right={<SettingsMenu />}>
+    <AppShell title="Библиотека" back backFallback="/" right={<SettingsMenu />}>
       <div className="flex flex-col gap-6">
         <Input
           id="library-search"
           name="library-search"
-          placeholder="РџРѕРёСЃРє РїРѕ Р±РёР±Р»РёРѕС‚РµРєРµвЂ¦"
+          placeholder="Поиск по библиотеке…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="РџРѕРёСЃРє РїРѕ Р±РёР±Р»РёРѕС‚РµРєРµ"
+          aria-label="Поиск по библиотеке"
           className="bg-[var(--control-bg)] text-[var(--text)] placeholder:text-[var(--muted2)] border-[var(--control-border)] shadow-none focus-visible:(shadow-[var(--ring)] border-[var(--control-border-focus)])"
         />
 
@@ -250,7 +240,7 @@ export default function Library() {
           ))}
           {activePills.length ? (
             <button type="button" className="pill" onClick={resetFilters}>
-              РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘
+              Сбросить всё
             </button>
           ) : null}
           <button
@@ -259,62 +249,78 @@ export default function Library() {
             onClick={() => setFiltersOpen(true)}
             aria-expanded={filtersOpen}
           >
-            Р¤РёР»СЊС‚СЂС‹ ?
+            Фильтры ?
           </button>
         </div>
 
         <div className="wn-surface p-4">
           <div className="flex items-center justify-between">
-            <div className="wn-title">Р РµР·СѓР»СЊС‚Р°С‚С‹</div>
+            <div className="wn-title">Результаты</div>
             <div className="wn-muted text-xs">
-              {filteredItems.length} СЌР»РµРјРµРЅС‚РѕРІ {filtersApplying ? <span className="wn-spinner" aria-hidden="true" /> : null}
+              {total} элементов {listBusy ? <span className="wn-spinner" aria-hidden="true" /> : null}
             </div>
           </div>
 
-          {filtersApplying ? (
-            <div className="wn-progress">
-              <div className={`wn-progress-bar ${progressWidth}`} />
-            </div>
-          ) : null}
-
           <div className="mt-4 flex max-h-[70vh] flex-col gap-1 overflow-y-auto">
-            {filteredItems.map((item) => (
+            {error ? (
+              <div className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--danger)]">
+                {error}
+              </div>
+            ) : null}
+
+            {items.map((item) => (
               <div key={item.id} className="wn-row px-3 py-2">
                 <div className="flex items-center gap-3">
-                  <span className="text-sm">{item.icon}</span>
                   <div className="flex flex-col">
-                    <span className="text-sm font-medium">{item.title}</span>
-                    <span className="text-xs text-[var(--muted2)]">{item.type}</span>
+                    <span className="text-sm font-medium">{titleForItem(item)}</span>
+                    <span className="text-xs text-[var(--muted2)]">{labelForType(item)}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {item.type === "audio" ? (
+                  {(item.type || "").toLowerCase() === "audio" || (item.type || "").toLowerCase() === "voice" ? (
                     <Button
                       size="sm"
                       variant="secondary"
                       onClick={() => openDetail(item)}
-                      aria-label="???????"
+                      aria-label="Прослушать"
                     >
-                      ???????
+                      Прослушать
                     </Button>
                   ) : null}
-                  <span className="wn-muted text-xs">{item.time}</span>
+                  <span className="wn-muted text-xs">{new Date(item.created_at).toLocaleString()}</span>
                 </div>
               </div>
             ))}
 
-            {!filteredItems.length ? (
+            {!items.length && !listBusy && !error ? (
               <div className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--muted)]">
-                РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ.
+                Ничего не найдено.
               </div>
             ) : null}
           </div>
+
+          {items.length < total ? (
+            <div className="mt-3">
+              <Button
+                className="w-full"
+                onClick={async () => {
+                  if (busy) return;
+                  const next = page + 1;
+                  setPage(next);
+                  await load(next, false);
+                }}
+                disabled={busy}
+              >
+                Показать ещё
+              </Button>
+            </div>
+          ) : null}
         </div>
 
-        <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Р¤РёР»СЊС‚СЂС‹">
+        <SideSheet isOpen={filtersOpen} onClose={() => setFiltersOpen(false)} title="Фильтры">
           <div className="col gap-4">
             <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">РЎС‚Р°С‚СѓСЃ</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Статус</div>
               <div className="mt-2 flex flex-col gap-2">
                 {STATUS_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
@@ -331,14 +337,11 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">РўРёРї</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Тип</div>
               <div className="mt-2 flex flex-col gap-2">
                 {TYPE_OPTIONS.map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
-                    <Checkbox
-                      checked={draftTypes[opt.value]}
-                      onChange={() => toggleDraftType(opt.value)}
-                    />
+                    <Checkbox checked={draftTypes[opt.value]} onChange={() => toggleDraftType(opt.value)} />
                     {opt.label}
                   </label>
                 ))}
@@ -346,28 +349,36 @@ export default function Library() {
             </div>
 
             <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Р”РѕРјРµРЅС‹</div>
-              <div className="mt-2 text-sm text-[var(--muted)]">РЎРµРєС†РёСЏ Р±СѓРґРµС‚ РґРѕСЃС‚СѓРїРЅР° РїРѕР·Р¶Рµ.</div>
+              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Домены</div>
+              <div className="mt-2 text-sm text-[var(--muted)]">Секция будет доступна позже.</div>
             </div>
 
             <div className="row gap-2.5 mt-2">
-              <button type="button" className="pill" onClick={resetFilters} disabled={filtersApplying}>
-                РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘
+              <button type="button" className="pill" onClick={resetFilters}>
+                Сбросить всё
               </button>
-              <button type="button" className="pill" onClick={applyFilters} disabled={filtersApplying}>
-                РџСЂРёРјРµРЅРёС‚СЊ
+              <button type="button" className="pill" onClick={applyFilters}>
+                Применить
               </button>
             </div>
           </div>
         </SideSheet>
 
-        <SideSheet isOpen={detailOpen} onClose={closeDetail} title="????????">
+        <SideSheet isOpen={detailOpen} onClose={closeDetail} title="Просмотр">
           {detailItem ? (
             <Card className="p-3">
-              <div className="small muted">?????: {detailItem.time}</div>
-              <div className="font-semibold mt-2">{detailItem.title}</div>
-              <div className="small mt-2">???: {detailItem.type}</div>
-              <div className="small mt-1">??????: {detailItem.status}</div>
+              <div className="small muted">Дата: {new Date(detailItem.created_at).toLocaleString()}</div>
+              <div className="font-semibold mt-2">{titleForItem(detailItem)}</div>
+              <div className="small mt-2">Тип: {labelForType(detailItem)}</div>
+              <div className="small mt-1">Статус: {detailItem.status}</div>
+              {detailItem.text_preview ? (
+                <div className="small mt-2 whitespace-pre-wrap">{detailItem.text_preview}</div>
+              ) : null}
+              {detailItem.url ? (
+                <a href={detailItem.url} target="_blank" rel="noreferrer" className="small muted block mt-2">
+                  {detailItem.url}
+                </a>
+              ) : null}
             </Card>
           ) : null}
         </SideSheet>
@@ -375,4 +386,3 @@ export default function Library() {
     </AppShell>
   );
 }
-

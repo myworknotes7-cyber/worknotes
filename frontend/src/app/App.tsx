@@ -43,7 +43,7 @@ export default function App() {
         <Route path="/inbox/manual" element={<Navigate to="/process" replace />} />
         <Route path="/settings" element={<Settings token={token} />} />
         <Route path="/pro" element={<Pro token={token} />} />
-        <Route path="/library" element={<Library />} />
+        <Route path="/library" element={<Library token={token} />} />
         <Route path="/my-notes" element={<UserNotes token={token} />} />
         <Route path="/docs/:id" element={<DocumentViewer token={token} />} />
         <Route path="/box/:id" element={<Box token={token} />} />
