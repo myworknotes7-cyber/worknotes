@@ -10,7 +10,7 @@ from worknotes.db.session import SessionLocal
 from worknotes.services.rule_matcher import extract_urls
 
 MATCHER_TYPES = {"domain", "file_ext", "mime"}
-FREE_MAX_FOLDERS = 5
+FREE_MAX_FOLDERS = 10
 
 
 def _normalize_name(name: str) -> str:
