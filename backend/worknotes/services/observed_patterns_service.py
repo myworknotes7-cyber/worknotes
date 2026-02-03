@@ -4,9 +4,10 @@ from datetime import datetime
 
 from sqlalchemy import select, update, delete
 
-from worknotes.db.models import ObservedPattern, DomainRule
+from worknotes.db.models import ObservedPattern, DomainRule, Folder
 from worknotes.db.session import SessionLocal
 from worknotes.services.file_kind_rule_service import create_rule, normalize_file_kind, find_rule
+from worknotes.services.note_folder_service import matcher_from_file_kind
 from worknotes.services.user_service import get_user_rules, set_user_rules
 
 THRESHOLD = 5
@@ -18,14 +19,23 @@ def _now() -> datetime:
 
 def _normalize_action(action: str) -> str:
     act = (action or "").strip().lower()
-    if act not in {"move_to_domain", "move_to_inbox", "delete"}:
+    if act not in {"move_to_domain", "move_to_inbox", "delete", "move_to_folder"}:
         raise ValueError("invalid action")
     return act
 
 
+def _normalize_pattern_kind(file_kind: str, action: str) -> str:
+    kind = (file_kind or "").strip().lower()
+    if not kind:
+        raise ValueError("file_kind required")
+    if action == "move_to_folder":
+        return kind
+    return normalize_file_kind(kind)
+
+
 def _pattern_key(file_kind: str, action: str, target_id: str) -> str:
-    kind = normalize_file_kind(file_kind)
     act = _normalize_action(action)
+    kind = _normalize_pattern_kind(file_kind, act)
     target = (target_id or "").strip().lower()
     return f"{kind}|{act}|{target}"
 
@@ -46,8 +56,8 @@ async def record_observed_pattern(
 ) -> None:
     if not file_kind:
         return
-    kind = normalize_file_kind(file_kind)
     act = _normalize_action(action)
+    kind = _normalize_pattern_kind(file_kind, act)
     target = (target_id or "").strip()
     if not target:
         return
@@ -112,9 +122,26 @@ async def accept_suggestion(user_id: int, pattern_id: int) -> ObservedPattern:
         if not row:
             raise ValueError("suggestion not found")
 
-    existing = await find_rule(user_id, row.file_kind)
-    if not existing:
-        await create_rule(user_id, row.file_kind, row.action, row.target_id)
+    if row.action == "move_to_folder":
+        try:
+            folder_id = int(row.target_id)
+        except Exception as exc:
+            raise ValueError("folder id invalid") from exc
+        matcher_type, matcher_value = matcher_from_file_kind(row.file_kind)
+        async with SessionLocal() as s:
+            res = await s.execute(
+                select(Folder).where(Folder.user_id == user_id, Folder.id == folder_id)
+            )
+            folder = res.scalar_one_or_none()
+            if not folder:
+                raise ValueError("folder not found")
+            folder.matcher_type = matcher_type
+            folder.matcher_value = matcher_value
+            await s.commit()
+    else:
+        existing = await find_rule(user_id, row.file_kind)
+        if not existing:
+            await create_rule(user_id, row.file_kind, row.action, row.target_id)
 
     async with SessionLocal() as s:
         await s.execute(delete(ObservedPattern).where(ObservedPattern.user_id == user_id, ObservedPattern.id == row.id))
@@ -158,6 +185,19 @@ async def resolve_target_title(user_id: int, action: str, target_id: str) -> str
         return "Inbox"
     if act == "delete":
         return "Trash"
+    if act == "move_to_folder":
+        try:
+            folder_id = int(target_id)
+        except Exception:
+            return target_id
+        async with SessionLocal() as s:
+            res = await s.execute(
+                select(Folder).where(Folder.user_id == user_id, Folder.id == folder_id)
+            )
+            folder = res.scalar_one_or_none()
+        if folder:
+            return folder.name
+        return target_id
 
     async with SessionLocal() as s:
         res = await s.execute(

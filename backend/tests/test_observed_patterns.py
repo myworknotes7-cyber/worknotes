@@ -1,9 +1,10 @@
 import pytest
 from sqlalchemy import select
 
-from worknotes.db.models import ObservedPattern
+from worknotes.db.models import ObservedPattern, Folder
 from worknotes.db.session import SessionLocal
 from worknotes.services.file_kind_rule_service import find_rule
+from worknotes.services.note_folder_service import create_folder
 from worknotes.services.observed_patterns_service import (
     THRESHOLD,
     accept_suggestion,
@@ -154,3 +155,28 @@ async def test_different_file_kind_not_mixed(app):
 
     assert counts[(".pdf", "move_to_domain", "backend.local")] == 1
     assert counts[("image/*", "move_to_domain", "backend.local")] == 1
+
+
+@pytest.mark.asyncio
+async def test_accept_move_to_folder_updates_matcher(app):
+    user = await get_or_create_user_by_tg(1007, "ru")
+    folder = await create_folder(user.id, "Docs", "domain", "example.com")
+
+    for _ in range(THRESHOLD):
+        await record_observed_pattern(
+            user.id,
+            file_kind=".pdf",
+            action="move_to_folder",
+            target_id=str(folder.id),
+        )
+
+    suggestion = await get_suggestion(user.id)
+    assert suggestion is not None
+
+    await accept_suggestion(user.id, suggestion.id)
+
+    async with SessionLocal() as s:
+        res = await s.execute(select(Folder).where(Folder.id == folder.id))
+        updated = res.scalar_one()
+        assert updated.matcher_type == "file_ext"
+        assert updated.matcher_value == ".pdf"

@@ -28,7 +28,9 @@ from worknotes.schemas import (
     DocMetaOut, DocContentResponse, DocContentUpdateBody, DocContentUpdateResponse,
     UserFoldersResponse, UserFolderOut, CreateFolderBody, RenameFolderBody, DeleteFolderResponse,
     UserDocsResponse, UserDocListItem, CreateUserDocBody, CreateUserDocResponse,
-    PatchUserDocBody, PatchUserDocResponse
+    PatchUserDocBody, PatchUserDocResponse,
+    NoteFolderOut, NoteFoldersResponse, CreateNoteFolderBody, PatchNoteFolderBody, NoteFolderDeleteResponse,
+    MoveNoteToFolderBody
 )
 from worknotes.services.user_service import get_or_create_user_by_tg, get_user_rules, set_user_rules
 from worknotes.services.domain_service import (
@@ -61,7 +63,8 @@ from worknotes.services.note_service import (
     replace_note_tags,
     toggle_pin, archive_note, unarchive_note, delete_note, restore_note, purge_deleted,
     note_to_out, delete_all_user_data,
-    boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, bulk_remove_tag, list_notes_filtered
+    boxes_summary, list_notes_by_box, list_notes_by_tag, bulk_archive_notes, bulk_add_tag, bulk_remove_tag, list_notes_filtered,
+    move_note_to_folder
 )
 
 from worknotes.db.models import Note, Tag
@@ -82,6 +85,14 @@ from worknotes.services.user_text_docs_service import (
     create_user_text_doc,
     patch_user_text_doc,
     delete_user_text_doc,
+)
+from worknotes.services.note_folder_service import (
+    list_folders as list_note_folders,
+    create_folder as create_note_folder,
+    patch_folder as patch_note_folder,
+    delete_folder as delete_note_folder,
+    count_folders as count_note_folders,
+    FREE_MAX_FOLDERS,
 )
 
 from worknotes.services.note_service import replace_note_tags
@@ -426,6 +437,94 @@ async def api_user_folders_delete(
             raise HTTPException(status_code=404, detail=detail)
         raise HTTPException(status_code=400, detail=detail)
     return DeleteFolderResponse(ok=True, unassigned_docs=unassigned)
+
+
+@app.get("/api/folders", response_model=NoteFoldersResponse)
+async def api_note_folders(user_id: int = Depends(current_user_id)):
+    folders = await list_note_folders(user_id)
+    return NoteFoldersResponse(
+        items=[
+            NoteFolderOut(
+                id=f.id,
+                name=f.name,
+                matcher_type=f.matcher_type,  # type: ignore
+                matcher_value=f.matcher_value,
+                created_at=f.created_at.isoformat(),
+            )
+            for f in folders
+        ]
+    )
+
+
+@app.post("/api/folders", response_model=NoteFolderOut)
+async def api_note_folders_create(
+    body: CreateNoteFolderBody,
+    user_id: int = Depends(current_user_id),
+):
+    user_is_pro = await is_pro(user_id)
+    if not user_is_pro:
+        count = await count_note_folders(user_id)
+        if count >= FREE_MAX_FOLDERS:
+            raise HTTPException(status_code=403, detail="FREE_FOLDER_LIMIT")
+    try:
+        folder = await create_note_folder(user_id, body.name, body.matcher_type, body.matcher_value)
+    except ValueError as e:
+        detail = str(e)
+        if detail == "FOLDER_NAME_TAKEN":
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+    return NoteFolderOut(
+        id=folder.id,
+        name=folder.name,
+        matcher_type=folder.matcher_type,  # type: ignore
+        matcher_value=folder.matcher_value,
+        created_at=folder.created_at.isoformat(),
+    )
+
+
+@app.patch("/api/folders/{folder_id}", response_model=NoteFolderOut)
+async def api_note_folders_patch(
+    folder_id: int,
+    body: PatchNoteFolderBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        folder = await patch_note_folder(
+            user_id,
+            folder_id,
+            name=body.name,
+            matcher_type=body.matcher_type,
+            matcher_value=body.matcher_value,
+        )
+    except ValueError as e:
+        detail = str(e)
+        if detail == "FOLDER_NAME_TAKEN":
+            raise HTTPException(status_code=409, detail=detail)
+        if detail == "FOLDER_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+    return NoteFolderOut(
+        id=folder.id,
+        name=folder.name,
+        matcher_type=folder.matcher_type,  # type: ignore
+        matcher_value=folder.matcher_value,
+        created_at=folder.created_at.isoformat(),
+    )
+
+
+@app.delete("/api/folders/{folder_id}", response_model=NoteFolderDeleteResponse)
+async def api_note_folders_delete(
+    folder_id: int,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        unassigned = await delete_note_folder(user_id, folder_id)
+    except ValueError as e:
+        detail = str(e)
+        if detail == "FOLDER_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+    return NoteFolderDeleteResponse(ok=True, unassigned_notes=unassigned)
 
 
 @app.get("/api/user-docs", response_model=UserDocsResponse)
@@ -935,6 +1034,7 @@ async def api_notes_list(
     q: str | None = None,
     tags: str | None = None,        # CSV: dev,work (can be with or without '#')
     domains: str | None = None,     # CSV: youtube.com,github.com (substring match in url/text)
+    folder_id: int | None = None,
     status: str | None = None,      # inbox|active|archived|deleted|all (status has priority over box)
     created_from: date | None = None,
     created_to: date | None = None,
@@ -960,6 +1060,7 @@ async def api_notes_list(
             tag=tag,
             tags=tags,
             domains=domains,
+            folder_id=folder_id,
             q=q,
             created_from=created_from,
             created_to=created_to,
@@ -996,6 +1097,34 @@ async def api_note_patch(note_id: int, body: NotePatchBody, user_id: int = Depen
         note = await replace_note_tags(user_id, note_id, body.tags)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    return note_to_out(note)
+
+
+@app.post("/api/notes/{note_id}/move-to-folder", response_model=NoteOut)
+async def api_note_move_to_folder(
+    note_id: int,
+    body: MoveNoteToFolderBody,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        await move_note_to_folder(user_id, note_id, body.folder_id)
+    except ValueError as e:
+        detail = str(e)
+        if detail == "NOTE_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        if detail == "FOLDER_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+
+    async with SessionLocal() as s:
+        res = await s.execute(
+            select(Note)
+            .where(Note.user_id == user_id, Note.id == note_id)
+            .options(selectinload(Note.tags))
+        )
+        note = res.scalar_one_or_none()
+    if not note:
+        raise HTTPException(status_code=404, detail="NOTE_NOT_FOUND")
     return note_to_out(note)
 
 

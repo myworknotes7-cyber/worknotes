@@ -8,6 +8,7 @@ from worknotes.core.settings import settings
 from worknotes.db.models import Note
 from worknotes.db.session import SessionLocal
 from worknotes.services.file_source import build_file_source, FileSourceError
+from worknotes.services.note_folder_service import apply_folder_match
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,7 @@ async def process_uploaded_file(note_id: int) -> None:
             note2.text = text
         if note2.status == "processing":
             note2.status = "active"
+        await apply_folder_match(note2.user_id, note2)
         await s2.commit()
 
 
