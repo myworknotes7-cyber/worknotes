@@ -445,8 +445,9 @@ function ImageViewer(props: {
   onOpen?: () => void;
   showLink?: boolean;
   linkLabel?: string;
+  heightClass?: string;
 }) {
-  const { src, testId, onOpen, showLink, linkLabel } = props;
+  const { src, testId, onOpen, showLink, linkLabel, heightClass } = props;
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
   useEffect(() => {
@@ -464,20 +465,32 @@ function ImageViewer(props: {
         <div className="small text-[var(--danger)] mb-2">{"Не удалось загрузить изображение."}</div>
       ) : null}
       {src ? (
-        <button
-          type="button"
-          className="block w-full"
-          onClick={onOpen}
-          aria-label="Открыть изображение"
-        >
-          <img
-            src={src}
-            alt=""
-            className="w-full max-h-[320px] object-contain rounded border border-[var(--border)] bg-[var(--surface)]"
-            onLoad={() => setStatus("ready")}
-            onError={() => setStatus("error")}
-          />
-        </button>
+        onOpen ? (
+          <button
+            type="button"
+            className="block w-full"
+            onClick={onOpen}
+            aria-label="Открыть изображение"
+          >
+            <img
+              src={src}
+              alt=""
+              className={`w-full ${heightClass || "max-h-[320px]"} object-contain rounded border border-[var(--border)] bg-[var(--surface)]`}
+              onLoad={() => setStatus("ready")}
+              onError={() => setStatus("error")}
+            />
+          </button>
+        ) : (
+          <div className="w-full">
+            <img
+              src={src}
+              alt=""
+              className={`w-full ${heightClass || "max-h-[320px]"} object-contain rounded border border-[var(--border)] bg-[var(--surface)]`}
+              onLoad={() => setStatus("ready")}
+              onError={() => setStatus("error")}
+            />
+          </div>
+        )
       ) : null}
       {showLink && src ? (
         <div className="row mt-2">
@@ -2593,6 +2606,11 @@ export default function ProcessInbox(props: { token: string }) {
                                 {isIgnored ? (
                                   <div className="fileNotice muted">игнор</div>
                                 ) : null}
+                                {visual.kind === "image" ? (
+                                  <div className="mt-2" data-testid={`queue-image-preview-${noteId}`}>
+                                    <ImageViewer src={getImageSrc(noteId)} heightClass="h-24" />
+                                  </div>
+                                ) : null}
                               </>
                             ) : null}
                           </div>
@@ -2782,7 +2800,7 @@ export default function ProcessInbox(props: { token: string }) {
                             <ImageViewer
                               src={inlineSrc}
                               testId={`focus-inline-image-${entry.id}`}
-                              onOpen={() => openImageModal(inlineSrc, entry.title)}
+                              heightClass="h-24"
                             />
                           </div>
                         ) : null}
@@ -2832,8 +2850,8 @@ export default function ProcessInbox(props: { token: string }) {
                 <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-image-viewer">
                   <ImageViewer
                     src={focusImageSrc}
-                    onOpen={() => openImageModal(focusImageSrc, focusDisplayTitle)}
                     showLink
+                    heightClass="h-40"
                   />
                 </div>
               ) : null}
