@@ -25,6 +25,7 @@ import useInboxResolve from "./hooks/useInboxResolve";
 import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
 import useInboxBulkActions from "./hooks/useInboxBulkActions";
+import useInboxConfirmations from "./hooks/useInboxConfirmations";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxDomains from "./hooks/useInboxDomains";
 import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
@@ -60,10 +61,8 @@ import {
   normalizeTagName,
   stripSeedPrefix,
   type BulkReport,
-  type ConfirmState,
   type GroupKey,
   type PreviewItem,
-  type TagState,
 } from "./utils/inboxUtils";
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
@@ -144,13 +143,25 @@ export default function ProcessInbox(props: { token: string }) {
   });
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusSelectionMode, setFocusSelectionMode] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
-  const [confirmArchive, setConfirmArchive] = useState<ConfirmState>({ open: false, noteIds: [] });
-  const [confirmIgnore, setConfirmIgnore] = useState<ConfirmState>({ open: false, noteIds: [] });
-  const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
-  const [tagValue, setTagValue] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
   const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
+  const {
+    confirmDelete,
+    confirmArchive,
+    confirmIgnore,
+    tagModal,
+    tagValue,
+    setConfirmDelete,
+    setConfirmArchive,
+    setConfirmIgnore,
+    setTagModal,
+    setTagValue,
+    openArchiveConfirm,
+    closeConfirmDelete,
+    closeConfirmIgnore,
+    closeConfirmArchive,
+    closeTagModal,
+  } = useInboxConfirmations();
   const {
     openFocusIds,
     openFocus,
@@ -876,10 +887,6 @@ export default function ProcessInbox(props: { token: string }) {
       setObservedBusy(false);
     }
   }
-  function openArchiveConfirm(noteIds: number[]) {
-    if (!noteIds.length) return;
-    setConfirmArchive({ open: true, noteIds });
-  }
   useEffect(() => {
     if (!focusId || !focusSingle) {
       setFocusNote(null);
@@ -1124,7 +1131,7 @@ export default function ProcessInbox(props: { token: string }) {
         open={confirmDelete.open}
         noteCount={confirmDelete.noteIds.length}
         busy={actionBusy}
-        onClose={() => setConfirmDelete({ open: false, noteIds: [] })}
+        onClose={closeConfirmDelete}
         onConfirm={() => void applyBulkDelete(confirmDelete.noteIds)}
       />
       <ConfirmSheet
@@ -1133,7 +1140,7 @@ export default function ProcessInbox(props: { token: string }) {
         description="Действие будет применено ко всем выбранным файлам"
         confirmText="Игнорировать"
         testId="manual-confirm-ignore"
-        onCancel={() => setConfirmIgnore({ open: false, noteIds: [] })}
+        onCancel={closeConfirmIgnore}
         onConfirm={() => void confirmIgnoreApply()}
       />
       <ConfirmSheet
@@ -1145,7 +1152,7 @@ export default function ProcessInbox(props: { token: string }) {
         }
         confirmText="В архив"
         testId="manual-confirm-archive"
-        onCancel={() => setConfirmArchive({ open: false, noteIds: [] })}
+        onCancel={closeConfirmArchive}
         onConfirm={() => void confirmArchiveApply()}
       />
       <ImagePreviewModal
@@ -1160,7 +1167,7 @@ export default function ProcessInbox(props: { token: string }) {
         busy={actionBusy}
         disableApply={!normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
         onChange={setTagValue}
-        onClose={() => setTagModal({ open: false, noteIds: [] })}
+        onClose={closeTagModal}
         onApply={() => void applyBulkTag(tagModal.noteIds)}
       />
       <ToastUndo
