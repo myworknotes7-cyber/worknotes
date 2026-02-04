@@ -74,10 +74,10 @@ export default function ResolveModal(props: Props) {
   const shownIds = props.targetIds.slice(0, 5);
   const extraCount = Math.max(0, targetCount - shownIds.length);
   const bulkList = shownIds.map((id) => `#${id}`).join(", ") + (extraCount ? ` и еще ${extraCount}` : "");
-  const domainsReady = props.domainsStatus === "ready";
-  const domainsMessage = domainsReady && !props.domains.length ? props.domainsMessage : null;
-  const applyDisabled = props.busy || !domainsReady || !props.domains.length || !props.choice.domain;
-  const rulesDisabled = isBulk || props.busy || !domainsReady;
+  const domainsReady = props.domains.length > 0;
+  const domainsMessage = props.domainsStatus === "ready" && !props.domains.length ? props.domainsMessage : null;
+  const applyDisabled = props.busy || !props.domains.length || !props.choice.domain;
+  const rulesDisabled = isBulk || props.busy || !props.domains.length;
   const disabledMessage = props.applyDisabledReason && props.applyDisabledReason !== domainsMessage
     ? props.applyDisabledReason
     : null;
@@ -114,7 +114,7 @@ export default function ResolveModal(props: Props) {
             data-testid="resolve-domain-select"
             value={props.choice.domain}
             onChange={(e) => props.onChange({ domain: e.target.value })}
-            disabled={props.busy || !domainsReady || !props.domains.length}
+            disabled={props.busy || !props.domains.length}
           >
             {props.domains.length ? (
               <>

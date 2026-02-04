@@ -95,9 +95,9 @@ export default function useInboxResolveFlow(params: {
   if (resolveOpen) {
     if (!resolveTargets.length) {
       resolveDisabledReason = "РќРµС‚ Р·Р°РјРµС‚РѕРє РґР»СЏ СЂР°Р·Р±РѕСЂР°";
-    } else if (domainsStatus === "loading") {
+    } else if (domainsStatus === "loading" && !domains.length) {
       resolveDisabledReason = "Р”РѕРјРµРЅС‹ Р·Р°РіСЂСѓР¶Р°СЋС‚СЃСЏ";
-    } else if (domainsStatus === "error") {
+    } else if (domainsStatus === "error" && !domains.length) {
       resolveDisabledReason = "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РґРѕРјРµРЅС‹. РџРѕРІС‚РѕСЂРёС‚Рµ РїРѕРїС‹С‚РєСѓ.";
     } else if (!resolveChoice.domain) {
       resolveDisabledReason = "Р’С‹Р±РµСЂРёС‚Рµ РґРѕРјРµРЅ";
