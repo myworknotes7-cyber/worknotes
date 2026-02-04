@@ -51,10 +51,6 @@ export default function useInboxSelection({
   }, [previewItems, selected]);
 
 
-  useEffect(() => {
-    if (!selectedIds.length) setSelectionBarHidden(false);
-  }, [selectedIds.length]);
-
   const setSelectedFor = useCallback(
     (noteId: number, checked: boolean) => {
       setSelected((prev) => {
@@ -80,7 +76,7 @@ export default function useInboxSelection({
 
   const clearSelection = useCallback(() => {
     setSelected({});
-    setSelectionBarHidden(false);
+    setSelectionBarHidden(true);
   }, []);
 
   return {

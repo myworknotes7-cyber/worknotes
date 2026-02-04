@@ -739,9 +739,6 @@ export default function ProcessInbox(props: { token: string }) {
     });
   }, [grouped, rowHeight, viewportEnd, viewportStart]);
   useEffect(() => {
-    if (!selectedIds.length) setSelectionBarHidden(false);
-  }, [selectedIds.length]);
-  useEffect(() => {
     setFocusInlineAudioId(null);
   }, [focusIds.join(",")]);
   const syncFocusSelection = useCallback(

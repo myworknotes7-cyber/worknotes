@@ -1,8 +1,12 @@
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 
-import { previewAutoSort } from "../../../api/inbox";
-import { listNotes, type NoteItem } from "../../../api/notes";
-import { getObservedPatternSuggestion, type ObservedPatternSuggestion } from "../../../api/observedPatterns";
+import {
+  previewAutoSort,
+  listNotes,
+  type NoteItem,
+  getObservedPatternSuggestion,
+  type ObservedPatternSuggestion,
+} from "../api";
 import {
   PREVIEW_MAX_LIMIT,
   PREVIEW_PAGE_SIZE,
@@ -81,6 +85,7 @@ export default function useInboxState({ token, onPreviewMerge }: UseInboxStateAr
   const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [inboxTotal, setInboxTotal] = useState<number | null>(null);
+  const previewCountRef = useRef(0);
 
   useEffect(() => {
     setDraftShowIgnored(showIgnored);
@@ -90,13 +95,17 @@ export default function useInboxState({ token, onPreviewMerge }: UseInboxStateAr
     setDraftSortMode(sortMode);
   }, [sortMode]);
 
+  useEffect(() => {
+    previewCountRef.current = previewItems.length;
+  }, [previewItems.length]);
+
   const loadPreview = useCallback(
     async (options?: { limit?: number; offset?: number; append?: boolean }) => {
       if (!token) return [] as PreviewItem[];
       setLoading(true);
       setError(null);
       try {
-        const limit = options?.limit ?? Math.max(previewItems.length, PREVIEW_PAGE_SIZE);
+        const limit = options?.limit ?? Math.max(previewCountRef.current, PREVIEW_PAGE_SIZE);
         const offset = options?.offset ?? 0;
         const append = options?.append ?? false;
         const [res, suggestion] = await Promise.all([
@@ -113,8 +122,8 @@ export default function useInboxState({ token, onPreviewMerge }: UseInboxStateAr
         setObservedSuggestion(suggestion);
         try {
           const inboxRes = await listNotes({ status: "inbox", page: 1, page_size: 200 }, token);
-          setInboxItems(inboxRes.items ?? []);
-          setInboxTotal(typeof inboxRes.total === "number" ? inboxRes.total : null);
+          setInboxItems(inboxRes?.items ?? []);
+          setInboxTotal(typeof inboxRes?.total === "number" ? inboxRes.total : null);
         } catch {
           setInboxItems([]);
           setInboxTotal(null);
@@ -128,7 +137,7 @@ export default function useInboxState({ token, onPreviewMerge }: UseInboxStateAr
         setLoading(false);
       }
     },
-    [onPreviewMerge, previewItems.length, showIgnored, token]
+    [onPreviewMerge, showIgnored, token]
   );
 
   const loadMorePreview = useCallback(async () => {
