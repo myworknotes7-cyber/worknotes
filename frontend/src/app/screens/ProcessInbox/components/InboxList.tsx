@@ -16,7 +16,7 @@ export type InboxGroup = {
 
 export default function InboxList(props: {
   groups: InboxGroup[];
-  listRef: RefObject<HTMLDivElement> | null;
+  listRef: RefObject<HTMLDivElement | null> | null;
   noteById: Map<number, NoteItem>;
   mode: "queue" | "focus";
   hasSelection: boolean;
