@@ -874,6 +874,44 @@ export default function ProcessInbox(props: { token: string }) {
     }
     return map;
   }, [inboxItems]);
+  const [focusNotesById, setFocusNotesById] = useState<Map<number, NoteItem>>(new Map());
+  const getFocusNote = useCallback(
+    (id: number) => noteById.get(id) ?? focusNotesById.get(id) ?? null,
+    [noteById, focusNotesById]
+  );
+  useEffect(() => {
+    if (!focusMulti || !focusIds.length) {
+      setFocusNotesById(new Map());
+      return;
+    }
+    const missing = focusIds.filter((id) => !noteById.has(id));
+    if (!missing.length) {
+      setFocusNotesById(new Map());
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const entries = await Promise.all(
+        missing.map(async (id) => {
+          try {
+            const note = await getNote(props.token, id);
+            return note ? ([id, note] as const) : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (cancelled) return;
+      const map = new Map<number, NoteItem>();
+      for (const entry of entries) {
+        if (entry) map.set(entry[0], entry[1]);
+      }
+      setFocusNotesById(map);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [focusIds.join(","), focusMulti, noteById, props.token]);
   useEffect(() => {
     if (!resolveOpen) return;
     void loadDomains();
@@ -1123,7 +1161,7 @@ export default function ProcessInbox(props: { token: string }) {
     return focusIds
       .map((id) => {
         const item = previewItems.find((entry) => entry.note_id === id) ?? null;
-        const note = noteById.get(id) ?? null;
+        const note = getFocusNote(id);
         const rawTitle = getDisplayTitle(note) || item?.reason || "";
         const title =
           note?.file_name ||
@@ -1136,17 +1174,17 @@ export default function ProcessInbox(props: { token: string }) {
         return { id, title, meta, visual };
       })
       .filter((entry) => entry.id);
-  }, [focusIds, focusMulti, noteById, previewItems]);
+  }, [focusIds, focusMulti, getFocusNote, previewItems]);
   const focusAudioIds = useMemo(() => {
     if (!focusMulti) return [];
     return focusIds.filter((id) => {
       const item = previewItems.find((entry) => entry.note_id === id) ?? null;
-      const note = noteById.get(id) ?? null;
+      const note = getFocusNote(id);
       if (!item && !note) return false;
       const visual = getNoteVisual((item ?? {}) as PreviewItem, note);
       return visual.kind === "audio";
     });
-  }, [focusIds, focusMulti, noteById, previewItems]);
+  }, [focusIds, focusMulti, getFocusNote, previewItems]);
   const focusAudioCurrentId = focusAudioIds[focusAudioIndex] ?? 0;
   const focusAudioMultiSrc = focusAudioCurrentId ? `/api/files/${focusAudioCurrentId}/download` : "";
   const focusAggregate = useMemo(() => {
@@ -1155,7 +1193,7 @@ export default function ProcessInbox(props: { token: string }) {
     const sourceCounts = new Map<string, number>();
     for (const id of focusIds) {
       const item = previewItems.find((entry) => entry.note_id === id) ?? null;
-      const note = noteById.get(id) ?? null;
+      const note = getFocusNote(id);
       const typeLabel = getFocusTypeLabel(note, item);
       const sourceLabel = getSourceLabel(item, note);
       typeCounts.set(typeLabel, (typeCounts.get(typeLabel) ?? 0) + 1);
@@ -1168,7 +1206,7 @@ export default function ProcessInbox(props: { token: string }) {
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count);
     return { types, sources };
-  }, [focusIds, focusMulti, noteById, previewItems]);
+  }, [focusIds, focusMulti, getFocusNote, previewItems]);
   function setSelectedFor(noteId: number, checked: boolean) {
     setSelected((prev) => {
       const next = { ...prev };
@@ -1814,7 +1852,7 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </SideSheet>
         <div className="relative">
-          {!selectionBarHidden && hasSelection ? (
+          {!selectionBarHidden ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
               <InboxToolbar
                 hasSelection={hasSelection}

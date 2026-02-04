@@ -95,13 +95,14 @@ test("selection toolbar stays non-modal while selecting", async () => {
   expect(screen.getByTestId("manual-item-checkbox-102")).toBeChecked();
 });
 
-test("selection toolbar hidden when empty", async () => {
+test("selection toolbar shows hint when empty", async () => {
   mockPreview([111, 112]);
   renderProcess();
 
   await waitFor(() => {
-    expect(screen.queryByTestId("selection-toolbar")).toBeNull();
+    expect(screen.getByTestId("selection-toolbar")).toBeInTheDocument();
   });
+  expect(screen.getByTestId("selection-hint")).toBeInTheDocument();
   expect(screen.queryByTestId("action-focus")).toBeNull();
 });
 
