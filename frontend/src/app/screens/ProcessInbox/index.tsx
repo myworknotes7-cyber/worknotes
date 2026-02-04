@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell";
 import ToastUndo from "../../components/ToastUndo";
@@ -22,9 +22,11 @@ import useInboxBulkActions from "./hooks/useInboxBulkActions";
 import useInboxConfirmations from "./hooks/useInboxConfirmations";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxDomains from "./hooks/useInboxDomains";
+import useInboxDomainRulesUI from "./hooks/useInboxDomainRulesUI";
 import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
 import useInboxIgnoreAction from "./hooks/useInboxIgnoreAction";
 import useInboxKeyboardShortcuts from "./hooks/useInboxKeyboardShortcuts";
+import useInboxListRendering from "./hooks/useInboxListRendering";
 import useInboxObservedPatterns from "./hooks/useInboxObservedPatterns";
 import useInboxResolveFlow from "./hooks/useInboxResolveFlow";
 import useInboxToastUndo from "./hooks/useInboxToastUndo";
@@ -37,13 +39,8 @@ import {
   FOCUS_PULSE_MS,
   FOCUS_REMOVE_ANIM_MS,
   FOCUS_SHAKE_MS,
-  GROUPS,
   HELPER_NO_RULE,
   SORT_OPTIONS,
-  VIRTUAL_GROUP_GAP,
-  VIRTUAL_HEADER_HEIGHT,
-  VIRTUAL_OVERSCAN,
-  classifyItem,
   formatFocusItemTitle,
   formatPlayerTime,
   formatShortDate,
@@ -54,13 +51,10 @@ import {
   getSourceLabel,
   getSuggestionTag,
   hasHardSignal,
-  isManualCandidate,
   isSystemTag,
-  matchQuery,
   normalizeTagName,
   stripSeedPrefix,
   type BulkReport,
-  type GroupKey,
   type PreviewItem,
 } from "./utils/inboxUtils";
 export default function ProcessInbox(props: { token: string }) {
@@ -275,140 +269,40 @@ export default function ProcessInbox(props: { token: string }) {
     showToast,
     formatErrorMessage,
   });
-  const manualItems = useMemo(
-    () => previewItems.filter(isManualCandidate).filter((item) => showIgnored || !item.ignored),
-    [previewItems, showIgnored]
-  );
-  const filteredItems = useMemo(() => manualItems.filter((item) => matchQuery(item, search)), [manualItems, search]);
-  useEffect(() => {
-    const allowed = new Set(
-      previewItems
-        .filter(isManualCandidate)
-        .map((item) => item.note_id)
-        .filter((id): id is number => Boolean(id))
-    );
-    setSelected((prev) => {
-      const next: Record<number, true> = {};
-      for (const key of Object.keys(prev)) {
-        const id = Number(key);
-        if (allowed.has(id)) next[id] = true;
-      }
-      if (Object.keys(next).length) {
-        setSelectionBarHidden(false);
-      }
-      return next;
-    });
-    setLocalTags((prev) => {
-      const next: Record<number, string[]> = {};
-      for (const key of Object.keys(prev)) {
-        const id = Number(key);
-        if (allowed.has(id)) next[id] = prev[id];
-      }
-      return next;
-    });
-    setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
-  }, [previewItems, setActiveId, setLocalTags, setSelected, setSelectionBarHidden]);
-  const filterKey = `${search}|${showIgnored}|${sortMode}`;
-  const prevFilterKey = useRef(filterKey);
-  const grouped = useMemo(() => {
-    const buckets: Record<GroupKey, PreviewItem[]> = {
-      no_rule: [],
-      conflict: [],
-      needs_review: [],
-    };
-    for (const item of filteredItems) {
-      const key = classifyItem(item);
-      if (key) buckets[key].push(item);
-    }
-    return GROUPS.map((group) => ({
-      key: group.key,
-      label: group.label,
-      items: buckets[group.key],
-    })).filter((group) => group.items.length);
-  }, [filteredItems]);
   const focusOpen = focusIds.length > 0;
   const mode: "queue" | "focus" = focusOpen ? "focus" : "queue";
+  const rowHeight = mode === "focus" ? 56 : 150;
+  const { filteredItems, grouped, virtualGroups } = useInboxListRendering({
+    previewItems,
+    showIgnored,
+    search,
+    sortMode,
+    rowHeight,
+    listOffsetTop,
+    scrollTop,
+    viewportHeight,
+    selectedIds,
+    focusIds,
+    focusIndex,
+    focusSelectionMode,
+    focusOpen,
+    setSelected,
+    setSelectionBarHidden,
+    setLocalTags,
+    setActiveId,
+    clearSelection,
+    closeFocus,
+    setFocusIds,
+    setFocusIndex,
+    loadMoreRef,
+    hasMorePreview,
+    loadMoreBusy,
+    loading,
+    loadMorePreview,
+  });
   const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
   const focusEnabled = selectedIds.length >= 1;
   const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
-  const rowHeight = mode === "focus" ? 56 : 150;
-  useEffect(() => {
-    if (focusOpen) return;
-    if (prevFilterKey.current !== filterKey && selectedIds.length) {
-      clearSelection();
-    }
-    prevFilterKey.current = filterKey;
-  }, [clearSelection, filterKey, focusOpen, selectedIds.length]);
-  const viewportStart = Math.max(0, scrollTop - listOffsetTop);
-  const viewportEnd = viewportStart + (viewportHeight || 800);
-  const virtualGroups = useMemo(() => {
-    let offset = 0;
-    return grouped.map((group, index) => {
-      const totalItems = group.items.length;
-      const itemsStart = offset + VIRTUAL_HEADER_HEIGHT;
-      const viewStart = viewportStart - itemsStart;
-      const viewEnd = viewportEnd - itemsStart;
-      const startIndex = Math.max(0, Math.floor(viewStart / rowHeight) - VIRTUAL_OVERSCAN);
-      const endIndex = Math.min(totalItems, Math.ceil(viewEnd / rowHeight) + VIRTUAL_OVERSCAN);
-      const topSpacer = Math.max(0, startIndex * rowHeight);
-      const bottomSpacer = Math.max(0, (totalItems - endIndex) * rowHeight);
-      const groupHeight =
-        VIRTUAL_HEADER_HEIGHT +
-        totalItems * rowHeight +
-        (index < grouped.length - 1 ? VIRTUAL_GROUP_GAP : 0);
-      const slice = {
-        ...group,
-        visibleItems: group.items.slice(startIndex, endIndex),
-        topSpacer,
-        bottomSpacer,
-        totalItems,
-      };
-      offset += groupHeight;
-      return slice;
-    });
-  }, [grouped, rowHeight, viewportEnd, viewportStart]);
-  const syncFocusSelection = useCallback(
-    (nextSelectedIds: number[]) => {
-      if (!focusOpen || !focusSelectionMode) return;
-      const selectedSet = new Set(nextSelectedIds);
-      const currentId = focusIds[focusIndex] ?? 0;
-      const kept = focusIds.filter((id) => selectedSet.has(id));
-      const added = nextSelectedIds.filter((id) => !kept.includes(id));
-      const nextIds = [...kept, ...added];
-      if (!nextIds.length) {
-        closeFocus();
-        return;
-      }
-      let nextIndex = 0;
-      if (currentId && nextIds.includes(currentId)) {
-        nextIndex = nextIds.indexOf(currentId);
-      }
-      if (nextIds.length === 1) nextIndex = 0;
-      const same =
-        nextIds.length === focusIds.length && nextIds.every((id, index) => id === focusIds[index]);
-      if (!same) setFocusIds(nextIds);
-      if (nextIndex !== focusIndex) setFocusIndex(nextIndex);
-    },
-    [closeFocus, focusIds, focusIndex, focusOpen, focusSelectionMode]
-  );
-  useEffect(() => {
-    syncFocusSelection(selectedIds);
-  }, [selectedIds, syncFocusSelection]);
-  useEffect(() => {
-    if (!hasMorePreview || loadMoreBusy || loading) return;
-    const el = loadMoreRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !loadMoreBusy) {
-          void loadMorePreview();
-        }
-      },
-      { rootMargin: "240px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasMorePreview, loadMoreBusy, loading, previewItems.length]);
   const focusActionBusy = actionBusy || !!focusPendingAction;
   const focusPendingIds = focusPendingAction?.ids ?? [];
   const focusPendingType = focusPendingAction?.type ?? "";
@@ -463,7 +357,6 @@ export default function ProcessInbox(props: { token: string }) {
     createRuleTag,
     createRuleFileKind,
     createRuleBusy,
-    createRuleError,
     loadDomains,
     openCreateRule,
     closeCreateRule,
@@ -498,7 +391,26 @@ export default function ProcessInbox(props: { token: string }) {
     clearPendingFocusAction,
     loadPreview,
   });
-  const resolveRules = rulesForDomain(resolveChoice.domain);
+  const { resolveRules, onCreateRule, createRuleModalProps } = useInboxDomainRulesUI({
+    resolveChoice,
+    rulesForDomain,
+    domains,
+    createRuleOpen,
+    createRuleMode,
+    createRuleDomain,
+    createRuleTarget,
+    createRuleTag,
+    createRuleFileKind,
+    createRuleBusy,
+    openCreateRule,
+    closeCreateRule,
+    setCreateRuleMode,
+    setCreateRuleDomain,
+    setCreateRuleTarget,
+    setCreateRuleTag,
+    setCreateRuleFileKind,
+    applyCreateRule,
+  });
   const { observedBusy, onAcceptObserved, onDismissObserved, onIgnoreObserved } = useInboxObservedPatterns({
     token: props.token,
     observedSuggestion,
@@ -828,7 +740,7 @@ export default function ProcessInbox(props: { token: string }) {
         }}
         onCreateRule={() => {
           triggerFocusPress("create-rule");
-          openCreateRule();
+          onCreateRule();
         }}
         onBulkTag={() => {
           triggerFocusPress("bulk-tag");
@@ -855,23 +767,7 @@ export default function ProcessInbox(props: { token: string }) {
           focusDelete();
         }}
       />
-      <CreateRuleModal
-        open={createRuleOpen}
-        mode={createRuleMode}
-        domain={createRuleDomain}
-        target={createRuleTarget}
-        tag={createRuleTag}
-        fileKind={createRuleFileKind}
-        domains={domains}
-        busy={createRuleBusy}
-        onClose={closeCreateRule}
-        onModeChange={setCreateRuleMode}
-        onDomainChange={setCreateRuleDomain}
-        onTargetChange={setCreateRuleTarget}
-        onTagChange={setCreateRuleTag}
-        onFileKindChange={setCreateRuleFileKind}
-        onSubmit={() => void submitCreateRule()}
-      />
+      <CreateRuleModal {...createRuleModalProps} />
       <ConfirmDeleteModal
         open={confirmDelete.open}
         noteCount={confirmDelete.noteIds.length}
