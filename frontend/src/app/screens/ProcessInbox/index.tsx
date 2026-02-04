@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell";
-import { type ResolveChoice, type ResolveRule } from "../../components/ResolveModal";
 import ToastUndo from "../../components/ToastUndo";
 import ConfirmSheet from "../../components/ConfirmSheet";
 import { resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../../api/inbox";
-import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../../api/domains";
 import { getNote, NoteItem } from "../../api/notes";
-import { createFileKindRule } from "../../api/fileKindRules";
-import { HttpError } from "../../api/http";
 import {
   acceptObservedPattern,
   dismissObservedPattern,
@@ -30,6 +26,7 @@ import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
 import useInboxBulkActions from "./hooks/useInboxBulkActions";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
+import useInboxDomains from "./hooks/useInboxDomains";
 import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
 import useInboxToastUndo from "./hooks/useInboxToastUndo";
 import { useInboxFocusDerived } from "./hooks/useInboxFocusDerived";
@@ -42,14 +39,11 @@ import {
   FOCUS_SHAKE_MS,
   GROUPS,
   HELPER_NO_RULE,
-  RULE_SUGGESTION_THRESHOLD,
   SORT_OPTIONS,
   VIRTUAL_GROUP_GAP,
   VIRTUAL_HEADER_HEIGHT,
   VIRTUAL_OVERSCAN,
   classifyItem,
-  extractDomain,
-  extractExtension,
   formatFocusItemTitle,
   formatPlayerTime,
   formatShortDate,
@@ -62,10 +56,8 @@ import {
   hasHardSignal,
   isManualCandidate,
   isSystemTag,
-  loadRuleSuggestionCounts,
   matchQuery,
   normalizeTagName,
-  saveRuleSuggestionCounts,
   stripSeedPrefix,
   type BulkReport,
   type ConfirmState,
@@ -137,21 +129,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [localTags, setLocalTags] = useState<Record<number, string[]>>({});
   const [actionBusy, setActionBusy] = useState(false);
   const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
-  const [domains, setDomains] = useState<string[]>([]);
-  const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
-  const [domainsError, setDomainsError] = useState<string | null>(null);
-  const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
-  const [ruleSuggestion, setRuleSuggestion] = useState<{ ruleId: string; domain?: string } | null>(null);
-  const [ruleSuggestionBusy, setRuleSuggestionBusy] = useState(false);
-  const [createRuleOpen, setCreateRuleOpen] = useState(false);
-  const [createRuleMode, setCreateRuleMode] = useState<"domain" | "type" | "extension">("domain");
-  const [createRuleDomain, setCreateRuleDomain] = useState("");
-  const [createRuleTarget, setCreateRuleTarget] = useState("");
-  const [createRuleTag, setCreateRuleTag] = useState("");
-  const [createRuleFileKind, setCreateRuleFileKind] = useState("");
-  const [createRuleBusy, setCreateRuleBusy] = useState(false);
-  const [createRuleError, setCreateRuleError] = useState<string | null>(null);
-  const [createRuleSourceId, setCreateRuleSourceId] = useState<number | null>(null);
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
@@ -266,52 +243,12 @@ export default function ProcessInbox(props: { token: string }) {
     getConfirmArchiveIds: () => confirmArchive.noteIds,
     getConfirmIgnoreIds: () => confirmIgnore.noteIds,
   });
-  function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
-    const ruleId = ruleIdRaw != null ? String(ruleIdRaw).trim() : "";
-    if (!ruleId || ruleSuggestion) return;
-    const counts = loadRuleSuggestionCounts();
-    const nextCount = (counts[ruleId] ?? 0) + 1;
-    if (nextCount >= RULE_SUGGESTION_THRESHOLD) {
-      counts[ruleId] = 0;
-      saveRuleSuggestionCounts(counts);
-      setRuleSuggestion({ ruleId, domain: domain ?? undefined });
-      return;
-    }
-    counts[ruleId] = nextCount;
-    saveRuleSuggestionCounts(counts);
-  }
-  
-  function rulesForDomain(domain: string): ResolveRule[] {
-    if (!domain) return [];
-    return domainRules
-      .filter((rule) => (rule.domain ?? "").trim() === domain)
-      .map((rule) => ({
-        rule_id: rule.id,
-        title: rule.tag_name,
-        match_domain: rule.domain,
-        tags: [rule.tag_name],
-      }));
-  }
-  function resolveChoiceForDomain(domainValue: string | null | undefined): ResolveChoice {
-    const base = { domain: "", ruleId: "", applySystemTags: true };
-    const domain = (domainValue ?? "").trim();
-    if (!domain || domainsStatus !== "ready") return base;
-    if (!domains.includes(domain)) return base;
-    const rules = rulesForDomain(domain);
-    const ruleId = rules.length === 1 && rules[0].rule_id != null ? String(rules[0].rule_id) : "";
-    return { domain, ruleId, applySystemTags: true };
-  }
-  function defaultResolveChoice(item: PreviewItem): ResolveChoice {
-    return resolveChoiceForDomain(item.primary_domain);
-  }
-  function defaultResolveChoiceForItems(items: PreviewItem[]): ResolveChoice {
-    if (!items.length) return { domain: "", ruleId: "", applySystemTags: true };
-    const domainsFromItems = items.map((item) => (item.primary_domain ?? "").trim());
-    if (domainsFromItems.some((value) => !value)) return { domain: "", ruleId: "", applySystemTags: true };
-    const unique = new Set(domainsFromItems);
-    if (unique.size !== 1) return { domain: "", ruleId: "", applySystemTags: true };
-    return resolveChoiceForDomain(domainsFromItems[0]);
-  }
+  const { noteById, getFocusNote } = useInboxFocusNotes({
+    focusIds,
+    inboxItems,
+    token: props.token,
+    getNote,
+  });
   function noteMeta(note: NoteItem | null): string {
     if (!note) return "";
     const parts: string[] = [];
@@ -321,112 +258,6 @@ export default function ProcessInbox(props: { token: string }) {
       if (!parts.includes(file)) parts.push(file);
     }
     return parts.join(" · ");
-  }
-  function defaultFileKind(note: NoteItem | null, item: PreviewItem | null): string {
-    const url = note?.url || item?.detected_urls?.[0] || "";
-    const fileName = note?.file_name || "";
-    const ext = extractExtension(fileName) || extractExtension(url);
-    if (ext) return ext;
-    const mime = note?.mime || "";
-    if (mime && mime.includes("/")) {
-      return `${mime.split("/", 1)[0]}/*`;
-    }
-    const type = note?.type || "";
-    if (type === "photo") return "image/*";
-    if (type === "audio" || type === "voice") return "audio/*";
-    if (type === "video") return "video/*";
-    if (type === "document") return "application/*";
-    return "";
-  }
-  function openCreateRule() {
-    const note = focusNote || noteById.get(focusId) || null;
-    const domain = (focusItem?.primary_domain ?? extractDomain(note?.url ?? "")).trim();
-    const fileKind = defaultFileKind(note, focusItem);
-    const suggestedTag = normalizeTagName(focusItem?.matched_rule?.name ?? note?.suggested_tag ?? "");
-    setCreateRuleMode(domain ? "domain" : fileKind ? "type" : "extension");
-    setCreateRuleDomain(domain);
-    setCreateRuleTarget(domain || domains[0] || "unsorted");
-    setCreateRuleTag(suggestedTag);
-    setCreateRuleFileKind(fileKind);
-    setCreateRuleError(null);
-    setCreateRuleSourceId(focusId || null);
-    setCreateRuleOpen(true);
-  }
-  function closeCreateRule() {
-    setCreateRuleOpen(false);
-    setCreateRuleBusy(false);
-    setCreateRuleError(null);
-    setCreateRuleSourceId(null);
-  }
-  async function applyCreateRule() {
-    if (!props.token || createRuleBusy) return;
-    const sourceId = createRuleSourceId ?? focusId;
-    if (sourceId) {
-      setPendingFocusAction("create-rule", [sourceId]);
-    }
-    setCreateRuleBusy(true);
-    setCreateRuleError(null);
-    try {
-      if (createRuleMode === "domain") {
-        const domain = createRuleDomain.trim();
-        const tag = normalizeTagName(createRuleTag);
-        if (!domain) {
-          setCreateRuleError("Введите домен.");
-          return;
-        }
-        if (!tag) {
-          setCreateRuleError("Введите тег.");
-          return;
-        }
-        await createDomainRule(props.token, {
-          domain,
-          mode: "manual",
-          tag_name: tag,
-          include_subdomains: true,
-          is_pinned: true,
-        });
-      } else {
-        let kind = createRuleFileKind.trim();
-        if (!kind) {
-          setCreateRuleError("Введите тип или расширение.");
-          return;
-        }
-        if (!kind.includes("/") && !kind.startsWith(".")) {
-          kind = `.${kind}`;
-        }
-        const target = createRuleTarget.trim();
-        if (!target) {
-          setCreateRuleError("Выберите целевую папку.");
-          return;
-        }
-        await createFileKindRule(props.token, {
-          file_kind: kind,
-          action: "move_to_domain",
-          target_id: target,
-        });
-      }
-      showToast("Правило создано.");
-      closeCreateRule();
-      void loadDomains();
-    } catch (e: any) {
-      if (e instanceof HttpError && e.status === 409) {
-        if (
-          e.detail === "RULE_EXISTS" ||
-          e.detail === "RULE_DUPLICATE" ||
-          e.detail?.startsWith("RULE_CONFLICT")
-        ) {
-          const msg = "Похожее правило уже существует.";
-          showToast(msg);
-          setCreateRuleError(msg);
-          return;
-        }
-        return;
-      }
-      setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
-    } finally {
-      setCreateRuleBusy(false);
-      clearPendingFocusAction();
-    }
   }
   function openResolve(item: PreviewItem) {
     const noteId = item.note_id ?? 0;
@@ -438,27 +269,6 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveLoading(false);
     setResolveReport(null);
     setResolveOpen(true);
-  }
-  async function loadDomains() {
-    if (!props.token || domainsStatus === "loading") return;
-    setDomainsStatus("loading");
-    setDomainsError(null);
-    try {
-      const list = await listDomains(props.token);
-      setDomains(list);
-      try {
-        const rules = await listDomainRules(props.token);
-        setDomainRules(rules);
-      } catch {
-        setDomainRules([]);
-      }
-      setDomainsStatus("ready");
-    } catch (e: any) {
-      setDomains([]);
-      setDomainRules([]);
-      setDomainsStatus("error");
-      setDomainsError("Не удалось загрузить домены. Повторить?");
-    }
   }
   function openResolveBulk(ids: number[]) {
     if (ids.length === 1) {
@@ -489,37 +299,6 @@ export default function ProcessInbox(props: { token: string }) {
     setResolveLoading(false);
     setResumeFocus(null);
   }
-  function resolveTargetsSnapshot(): PreviewItem[] {
-    if (resolveMode === "single") return resolveItem ? [resolveItem] : [];
-    return resolveTargetIds
-      .map((id) => previewItems.find((entry) => entry.note_id === id))
-      .filter((entry): entry is PreviewItem => Boolean(entry));
-  }
-  function updateResolveChoice(patch: Partial<ResolveChoice>) {
-    setResolveChoice((prev) => {
-      const next = { ...prev, ...patch };
-      if (patch.domain !== undefined) {
-        const available = rulesForDomain(patch.domain);
-        const hasRule = available.some((rule) => String(rule.rule_id ?? "") === next.ruleId);
-        if (!hasRule) next.ruleId = "";
-      }
-      return next;
-    });
-  }
-  const resolveTargets = useMemo(() => resolveTargetsSnapshot(), [resolveMode, resolveItem, resolveTargetIds, previewItems]);
-  const resolveRules = rulesForDomain(resolveChoice.domain);
-  const resolveNoteId = resolveItem?.note_id ?? null;
-  useEffect(() => {
-    if (!resolveOpen || domainsStatus !== "ready") return;
-    if (resolveChoice.domain) return;
-    if (resolveMode === "single" && resolveItem) {
-      setResolveChoice(defaultResolveChoice(resolveItem));
-      return;
-    }
-    if (resolveMode === "bulk") {
-      setResolveChoice(defaultResolveChoiceForItems(resolveTargets));
-    }
-  }, [resolveOpen, domainsStatus, resolveChoice.domain, resolveMode, resolveItem, resolveTargets]);
   async function onResolveApply() {
     if (!props.token || resolveLoading) return;
     if (resolveDisabledReason) return;
@@ -789,12 +568,7 @@ export default function ProcessInbox(props: { token: string }) {
   const focusActionBusy = actionBusy || !!focusPendingAction;
   const focusPendingIds = focusPendingAction?.ids ?? [];
   const focusPendingType = focusPendingAction?.type ?? "";
-  const { noteById, getFocusNote } = useInboxFocusNotes({
-    focusIds,
-    inboxItems,
-    token: props.token,
-    getNote,
-  });
+
   const {
     focusId,
     focusItem,
@@ -826,6 +600,62 @@ export default function ProcessInbox(props: { token: string }) {
     noteById,
     getFocusNote,
   });
+  const resolveTargets = useMemo(() => {
+    if (resolveMode === "single") return resolveItem ? [resolveItem] : [];
+    return resolveTargetIds
+      .map((id) => previewItems.find((entry) => entry.note_id === id))
+      .filter((entry): entry is PreviewItem => Boolean(entry));
+  }, [resolveMode, resolveItem, resolveTargetIds, previewItems]);
+  const {
+    domains,
+    domainsStatus,
+    domainsError,
+    ruleSuggestion,
+    ruleSuggestionBusy,
+    createRuleOpen,
+    createRuleMode,
+    createRuleDomain,
+    createRuleTarget,
+    createRuleTag,
+    createRuleFileKind,
+    createRuleBusy,
+    createRuleError,
+    loadDomains,
+    openCreateRule,
+    closeCreateRule,
+    applyCreateRule,
+    applyRuleSuggestion,
+    setRuleSuggestion,
+    setCreateRuleMode,
+    setCreateRuleDomain,
+    setCreateRuleTarget,
+    setCreateRuleTag,
+    setCreateRuleFileKind,
+    rulesForDomain,
+    defaultResolveChoice,
+    defaultResolveChoiceForItems,
+    updateResolveChoice,
+    trackRuleSuggestion,
+  } = useInboxDomains({
+    token: props.token,
+    focusId,
+    focusItem,
+    focusNote,
+    noteById,
+    resolveOpen,
+    resolveChoice,
+    resolveMode,
+    resolveItem,
+    resolveTargets,
+    setResolveChoice,
+    showToast,
+    formatErrorMessage,
+    setPendingFocusAction,
+    clearPendingFocusAction,
+    loadPreview,
+  });
+  const resolveRules = rulesForDomain(resolveChoice.domain);
+  const resolveNoteId = resolveItem?.note_id ?? null;
   const {
     focusAudioStatus,
     setFocusAudioStatus,
@@ -879,16 +709,6 @@ export default function ProcessInbox(props: { token: string }) {
     openResolveBulk,
   });
   useEffect(() => {
-    if (!resolveOpen) return;
-    void loadDomains();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolveOpen, props.token]);
-  useEffect(() => {
-    if (!createRuleOpen) return;
-    void loadDomains();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [createRuleOpen, props.token]);
-  useEffect(() => {
     const updateMetrics = () => {
       setViewportHeight(window.innerHeight || 800);
       setScrollTop(window.scrollY || 0);
@@ -910,19 +730,6 @@ export default function ProcessInbox(props: { token: string }) {
     const rect = listRef.current.getBoundingClientRect();
     setListOffsetTop(rect.top + (window.scrollY || 0));
   }, [grouped.length, previewItems.length, search, hasSelection]);
-  useEffect(() => {
-    if (domainsStatus !== "ready") return;
-    if (!resolveChoice.domain) return;
-    if (!domains.includes(resolveChoice.domain)) {
-      setResolveChoice((prev) => ({ ...prev, domain: "", ruleId: "" }));
-    }
-  }, [domains, domainsStatus, resolveChoice.domain]);
-  useEffect(() => {
-    if (!createRuleOpen) return;
-    if (!createRuleTarget && domains.length) {
-      setCreateRuleTarget(domains[0]);
-    }
-  }, [createRuleOpen, createRuleTarget, domains]);
   useEffect(() => {
     if (!focusOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1026,36 +833,6 @@ export default function ProcessInbox(props: { token: string }) {
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
     : "";
   const resolvePreviewSubtitle = noteMeta(resolveNote);
-  async function applyRuleSuggestion() {
-    if (!props.token || !ruleSuggestion || ruleSuggestionBusy) return;
-    setRuleSuggestionBusy(true);
-    try {
-      const rules = await listDomainRules(props.token);
-      const rule = rules.find((item) => String(item.id) === ruleSuggestion.ruleId);
-      if (!rule) {
-        showToast("Правило не найдено.");
-        return;
-      }
-      if (rule.mode === "auto") {
-        showToast("Правило уже применяется автоматически.");
-        return;
-      }
-      await updateDomainRule(props.token, rule.id, {
-        domain: rule.domain,
-        mode: "auto",
-        tag_name: rule.tag_name,
-        include_subdomains: rule.include_subdomains,
-        is_pinned: rule.is_pinned,
-      });
-      showToast(`Правило для ${rule.domain} включено в авторазбор.`);
-      await loadPreview();
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось обновить правило"));
-    } finally {
-      setRuleSuggestion(null);
-      setRuleSuggestionBusy(false);
-    }
-  }
   let resolveDisabledReason: string | null = null;
   if (resolveOpen) {
     if (!resolveTargets.length) {
