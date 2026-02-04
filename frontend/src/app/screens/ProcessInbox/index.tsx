@@ -4,7 +4,6 @@ import AppShell from "../../components/AppShell";
 import { type ResolveChoice, type ResolveRule } from "../../components/ResolveModal";
 import ToastUndo from "../../components/ToastUndo";
 import ConfirmSheet from "../../components/ConfirmSheet";
-import Modal from "../../components/Modal";
 import SideSheet from "../../components/SideSheet";
 import { resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../../api/domains";
@@ -17,7 +16,7 @@ import {
   dismissObservedPattern,
   ignoreObservedPattern,
 } from "../../api/observedPatterns";
-import { Cross2Icon, FileIcon } from "@radix-ui/react-icons";
+import { FileIcon } from "@radix-ui/react-icons";
 import { Button, Card, Checkbox, Input, Radio, Select, Spacer } from "../../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../../shared/lib/noteDisplay";
@@ -25,6 +24,10 @@ import InboxList from "./components/InboxList";
 import InboxToolbar from "./components/InboxToolbar";
 import FocusPanel from "./components/FocusPanel";
 import InboxResolveModal from "./components/InboxResolveModal";
+import CreateRuleModal from "./components/CreateRuleModal";
+import ConfirmDeleteModal from "./components/ConfirmDeleteModal";
+import ImagePreviewModal from "./components/ImagePreviewModal";
+import TagModal from "./components/TagModal";
 import useInboxResolve from "./hooks/useInboxResolve";
 import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
@@ -1942,131 +1945,30 @@ export default function ProcessInbox(props: { token: string }) {
           focusDelete();
         }}
       />
-      {createRuleOpen ? (
-        <Modal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
-          <div className="font-bold mb-2">Создать правило</div>
-          <div className="col gap-2">
-            <label className="row gap-2">
-              <Radio
-                name="create-rule-mode"
-                checked={createRuleMode === "domain"}
-                onChange={() => setCreateRuleMode("domain")}
-              />
-              По домену
-            </label>
-            <label className="row gap-2">
-              <Radio
-                name="create-rule-mode"
-                checked={createRuleMode === "type"}
-                onChange={() => setCreateRuleMode("type")}
-              />
-              По типу файла
-            </label>
-            <label className="row gap-2">
-              <Radio
-                name="create-rule-mode"
-                checked={createRuleMode === "extension"}
-                onChange={() => setCreateRuleMode("extension")}
-              />
-              По расширению
-            </label>
-          </div>
-          {createRuleMode === "domain" ? (
-            <div className="col gap-2.5 mt-3">
-              <div className="small">Домен</div>
-              <Input
-                placeholder="example.com"
-                value={createRuleDomain}
-                onChange={(e) => setCreateRuleDomain(e.target.value)}
-              />
-              <div className="small">Тег</div>
-              <Input
-                placeholder="#tag"
-                value={createRuleTag}
-                onChange={(e) => setCreateRuleTag(e.target.value)}
-              />
-            </div>
-          ) : (
-            <div className="col gap-2.5 mt-3">
-              <div className="small">
-                {createRuleMode === "type" ? "Тип файла" : "Расширение файла"}
-              </div>
-              <Input
-                placeholder={createRuleMode === "type" ? "image/*, audio/*" : ".pdf"}
-                value={createRuleFileKind}
-                onChange={(e) => setCreateRuleFileKind(e.target.value)}
-              />
-              <div className="small">Домен</div>
-              {domains.length ? (
-                <Select
-                  value={createRuleDomain}
-                  onChange={(e) => setCreateRuleDomain(e.target.value)}
-                >
-                  {domains.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt === "unsorted" ? "Входящие" : opt}
-                    </option>
-                  ))}
-                </Select>
-              ) : (
-                <div className="small">Нет доменов. Добавьте в настройках.</div>
-              )}
-              <div className="small">Тег</div>
-              <Input
-                placeholder="#tag"
-                value={createRuleTag}
-                onChange={(e) => setCreateRuleTag(e.target.value)}
-              />
-            </div>
-          )}
-          <div className="row gap-2.5 mt-3">
-            <Button variant="secondary" onClick={closeCreateRule}>
-              Отмена
-            </Button>
-            <Button onClick={() => void submitCreateRule()} disabled={createRuleBusy}>
-              {createRuleBusy ? "Создаём..." : "Создать"}
-            </Button>
-          </div>
-        </Modal>
-      ) : null}
-      {confirmDelete.open ? (
-        <Modal
-          open={confirmDelete.open}
-          onClose={() => setConfirmDelete({ open: false, noteIds: [] })}
-          align="top"
-          testId="manual-confirm-delete"
-        >
-          <div className="font-bold mb-2">
-            {confirmDelete.noteIds.length > 1
-              ? `Удалить ${confirmDelete.noteIds.length} заметок?`
-              : "Удалить эту заметку?"}
-          </div>
-          {confirmDelete.noteIds.length > 1 ? (
-            <div className="small mb-2">
-              Заметки попадут в корзину и их можно будет восстановить.
-            </div>
-          ) : null}
-          <div className="row mt-3">
-            <Button
-              data-testid="manual-confirm-delete-no"
-              className="flex-1"
-              onClick={() => setConfirmDelete({ open: false, noteIds: [] })}
-              disabled={actionBusy}
-            >
-              Отмена
-            </Button>
-            <Button
-              data-testid="manual-confirm-delete-yes"
-              variant="primary"
-              className="flex-1"
-              onClick={() => void applyBulkDelete(confirmDelete.noteIds)}
-              disabled={actionBusy}
-            >
-              Удалить
-            </Button>
-          </div>
-        </Modal>
-      ) : null}
+      <CreateRuleModal
+        open={createRuleOpen}
+        mode={createRuleMode}
+        domain={createRuleDomain}
+        target={createRuleTarget}
+        tag={createRuleTag}
+        fileKind={createRuleFileKind}
+        domains={domains}
+        busy={createRuleBusy}
+        onClose={closeCreateRule}
+        onModeChange={setCreateRuleMode}
+        onDomainChange={setCreateRuleDomain}
+        onTargetChange={setCreateRuleTarget}
+        onTagChange={setCreateRuleTag}
+        onFileKindChange={setCreateRuleFileKind}
+        onSubmit={() => void submitCreateRule()}
+      />
+      <ConfirmDeleteModal
+        open={confirmDelete.open}
+        noteCount={confirmDelete.noteIds.length}
+        busy={actionBusy}
+        onClose={() => setConfirmDelete({ open: false, noteIds: [] })}
+        onConfirm={() => void applyBulkDelete(confirmDelete.noteIds)}
+      />
       <ConfirmSheet
         open={confirmIgnore.open}
         title="Игнорировать выбранные файлы?"
@@ -2088,59 +1990,21 @@ export default function ProcessInbox(props: { token: string }) {
         onCancel={() => setConfirmArchive({ open: false, noteIds: [] })}
         onConfirm={() => void confirmArchiveApply()}
       />
-      {imageModal.open ? (
-        <Modal open={imageModal.open} onClose={closeImageModal} align="center" testId="image-viewer-modal">
-          <div className="row items-center justify-between mb-2">
-            <div className="font-semibold truncate">{imageModal.title || "Без названия"}</div>
-            <button type="button" onClick={closeImageModal} className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[var(--border)]">
-              <Cross2Icon width={14} height={14} className="text-[var(--text)]" />
-            </button>
-          </div>
-          <div className="rounded border border-[var(--border)] bg-[var(--surface)] p-2">
-            <img src={imageModal.src} alt="" className="w-full max-h-[70vh] object-contain" />
-          </div>
-          <div className="row mt-3">
-            <a href={imageModal.src} target="_blank" rel="noreferrer" className="small muted underline">
-              Открыть/скачать
-            </a>
-          </div>
-        </Modal>
-      ) : null}
-      {tagModal.open ? (
-        <Modal
-          open={tagModal.open}
-          onClose={() => setTagModal({ open: false, noteIds: [] })}
-          align="top"
-          testId="manual-tag-modal"
-        >
-          <div className="font-bold mb-2">Добавить тег</div>
-          <Input
-            data-testid="manual-tag-input"
-            placeholder="#tag"
-            value={tagValue}
-            onChange={(e) => setTagValue(e.target.value)}
-          />
-          <div className="row mt-3">
-            <Button
-              data-testid="manual-tag-cancel"
-              className="flex-1"
-              onClick={() => setTagModal({ open: false, noteIds: [] })}
-              disabled={actionBusy}
-            >
-              Отмена
-            </Button>
-            <Button
-              data-testid="manual-tag-apply"
-              variant="primary"
-              className="flex-1"
-              onClick={() => void applyBulkTag(tagModal.noteIds)}
-              disabled={actionBusy || !normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
-            >
-              Добавить
-            </Button>
-          </div>
-        </Modal>
-      ) : null}
+      <ImagePreviewModal
+        open={imageModal.open}
+        src={imageModal.src}
+        title={imageModal.title}
+        onClose={closeImageModal}
+      />
+      <TagModal
+        open={tagModal.open}
+        value={tagValue}
+        busy={actionBusy}
+        disableApply={!normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
+        onChange={setTagValue}
+        onClose={() => setTagModal({ open: false, noteIds: [] })}
+        onApply={() => void applyBulkTag(tagModal.noteIds)}
+      />
       <ToastUndo
         open={toastOpen}
         message={toastMsg}
