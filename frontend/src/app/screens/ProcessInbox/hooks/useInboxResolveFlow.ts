@@ -105,6 +105,7 @@ export default function useInboxResolveFlow(params: {
   }
 
   const openResolve = (item: PreviewItem) => {
+    void loadDomains();
     const noteId = item.note_id ?? 0;
     setResolveMode("single");
     setResolveItem(item);
@@ -117,6 +118,7 @@ export default function useInboxResolveFlow(params: {
   };
 
   const openResolveBulk = (ids: number[]) => {
+    void loadDomains();
     if (ids.length === 1) {
       const item = previewItems.find((entry) => entry.note_id === ids[0]);
       if (item) {

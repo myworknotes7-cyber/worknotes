@@ -54,8 +54,8 @@ export default function useInboxDomains(params: {
     loadPreview,
   } = params;
 
-  const [domains, setDomains] = useState<string[]>([]);
-  const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
+  const [domains, setDomains] = useState<string[]>(["unsorted"]);
+  const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("ready");
   const [domainsError, setDomainsError] = useState<string | null>(null);
   const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
   const [ruleSuggestion, setRuleSuggestion] = useState<RuleSuggestion | null>(null);
