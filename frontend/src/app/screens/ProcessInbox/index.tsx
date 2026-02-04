@@ -6,17 +6,15 @@ import ToastUndo from "../../components/ToastUndo";
 import ConfirmSheet from "../../components/ConfirmSheet";
 import Modal from "../../components/Modal";
 import SideSheet from "../../components/SideSheet";
-import { previewAutoSort, resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../../api/inbox";
+import { resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../../api/domains";
-import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, listNotes, NoteItem } from "../../api/notes";
+import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, NoteItem } from "../../api/notes";
 import { addTag, removeTag } from "../../api/tags";
 import { createFileKindRule } from "../../api/fileKindRules";
 import { HttpError } from "../../api/http";
 import {
   acceptObservedPattern,
   dismissObservedPattern,
-  getObservedPatternSuggestion,
-  ObservedPatternSuggestion,
   ignoreObservedPattern,
 } from "../../api/observedPatterns";
 import {
@@ -47,6 +45,9 @@ import { AudioPlayer, FileVisual, ImageViewer } from "./components/MediaPreview"
 import InboxList from "./components/InboxList";
 import InboxToolbar from "./components/InboxToolbar";
 import InboxResolveModal from "./components/InboxResolveModal";
+import useInboxResolve from "./hooks/useInboxResolve";
+import useInboxSelection from "./hooks/useInboxSelection";
+import useInboxState from "./hooks/useInboxState";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -54,9 +55,6 @@ import {
   FOCUS_SHAKE_MS,
   GROUPS,
   HELPER_NO_RULE,
-  PREVIEW_MAX_LIMIT,
-  PREVIEW_PAGE_SIZE,
-  PREVIEW_PAGE_STEP,
   RULE_SUGGESTION_THRESHOLD,
   SORT_OPTIONS,
   VIRTUAL_GROUP_GAP,
@@ -86,40 +84,72 @@ import {
   type ConfirmState,
   type GroupKey,
   type PreviewItem,
-  type SortMode,
   type TagState,
 } from "./utils/inboxUtils";
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
-  const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadMoreBusy, setLoadMoreBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showIgnored, setShowIgnored] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [sortMode, setSortMode] = useState<SortMode>("newest");
-  const [draftShowIgnored, setDraftShowIgnored] = useState(false);
-  const [draftSortMode, setDraftSortMode] = useState<SortMode>("newest");
-  const [search, setSearch] = useState("");
-  const [hasMorePreview, setHasMorePreview] = useState(true);
-  const [selected, setSelected] = useState<Record<number, true>>({});
+  const {
+    previewItems,
+    setPreviewItems,
+    loading,
+    loadMoreBusy,
+    error,
+    showIgnored,
+    setShowIgnored,
+    filtersOpen,
+    setFiltersOpen,
+    sortMode,
+    setSortMode,
+    draftShowIgnored,
+    setDraftShowIgnored,
+    draftSortMode,
+    setDraftSortMode,
+    search,
+    setSearch,
+    hasMorePreview,
+    observedSuggestion,
+    setObservedSuggestion,
+    inboxItems,
+    inboxTotal,
+    loadPreview,
+    loadMorePreview,
+    applyProcessFilters,
+    resetProcessFilters,
+    closeFilters,
+  } = useInboxState({ token: props.token });
+  const {
+    resolveOpen,
+    setResolveOpen,
+    resolveItem,
+    setResolveItem,
+    resolveMode,
+    setResolveMode,
+    resolveTargetIds,
+    setResolveTargetIds,
+    resolveChoice,
+    setResolveChoice,
+    resolveError,
+    setResolveError,
+    resolveLoading,
+    setResolveLoading,
+    resolveReport,
+    setResolveReport,
+  } = useInboxResolve();
+  const {
+    selected,
+    setSelected,
+    selectedIds,
+    hasSelection,
+    selectionBarHidden,
+    setSelectionBarHidden,
+    setSelectedFor,
+    selectAllVisible,
+    clearSelection,
+  } = useInboxSelection({ previewItems });
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [selectionBarHidden, setSelectionBarHidden] = useState(false);
   const [localTags, setLocalTags] = useState<Record<number, string[]>>({});
   const [actionBusy, setActionBusy] = useState(false);
   const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
-  const [resolveOpen, setResolveOpen] = useState(false);
-  const [resolveItem, setResolveItem] = useState<PreviewItem | null>(null);
-  const [resolveMode, setResolveMode] = useState<"single" | "bulk">("single");
-  const [resolveTargetIds, setResolveTargetIds] = useState<number[]>([]);
-  const [resolveChoice, setResolveChoice] = useState<ResolveChoice>({
-    domain: "",
-    ruleId: "",
-    applySystemTags: true,
-  });
-  const [resolveError, setResolveError] = useState<string | null>(null);
-  const [resolveLoading, setResolveLoading] = useState(false);
-  const [resolveReport, setResolveReport] = useState<{ failed: Array<{ id: number; error: string }> } | null>(null);
   const [domains, setDomains] = useState<string[]>([]);
   const [domainsStatus, setDomainsStatus] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [domainsError, setDomainsError] = useState<string | null>(null);
@@ -155,7 +185,6 @@ export default function ProcessInbox(props: { token: string }) {
     src: "",
     title: "",
   });
-  const [inboxItems, setInboxItems] = useState<NoteItem[]>([]);
   const [resumeFocus, setResumeFocus] = useState<{ ids: number[]; index: number } | null>(null);
   const [focusSelectionMode, setFocusSelectionMode] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState>({ open: false, noteIds: [] });
@@ -173,16 +202,8 @@ export default function ProcessInbox(props: { token: string }) {
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
   const [scrollTop, setScrollTop] = useState<number>(() => (typeof window !== "undefined" ? window.scrollY : 0));
   const [listOffsetTop, setListOffsetTop] = useState(0);
-  const [observedSuggestion, setObservedSuggestion] = useState<ObservedPatternSuggestion | null>(null);
   const [observedBusy, setObservedBusy] = useState(false);
-  const [inboxTotal, setInboxTotal] = useState<number | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    setDraftShowIgnored(showIgnored);
-  }, [showIgnored]);
-  useEffect(() => {
-    setDraftSortMode(sortMode);
-  }, [sortMode]);
   function formatErrorMessage(err: any, fallback: string) {
     const detail = err?.detail || err?.message;
     if (detail === "NOTE_NOT_FOUND") return "Заметка не найдена";
@@ -239,23 +260,6 @@ export default function ProcessInbox(props: { token: string }) {
     await Promise.all(Array.from({ length: concurrency }, runWorker));
     return { succeeded, failed };
   }
-  function applyProcessFilters() {
-    setShowIgnored(draftShowIgnored);
-    setSortMode(draftSortMode);
-    setFiltersOpen(false);
-  }
-  function resetProcessFilters() {
-    setDraftShowIgnored(false);
-    setDraftSortMode("newest");
-    setShowIgnored(false);
-    setSortMode("newest");
-    setFiltersOpen(false);
-  }
-  function closeFilters() {
-    setFiltersOpen(false);
-    setDraftShowIgnored(showIgnored);
-    setDraftSortMode(sortMode);
-  }
   function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
     const ruleId = ruleIdRaw != null ? String(ruleIdRaw).trim() : "";
     if (!ruleId || ruleSuggestion) return;
@@ -270,89 +274,7 @@ export default function ProcessInbox(props: { token: string }) {
     counts[ruleId] = nextCount;
     saveRuleSuggestionCounts(counts);
   }
-  function mergePreviewItems(prev: PreviewItem[], next: PreviewItem[]): PreviewItem[] {
-    if (!prev.length) return next.slice();
-    if (!next.length) return prev.slice();
-    const merged = prev.slice();
-    const indexById = new Map<number, number>();
-    prev.forEach((item, idx) => {
-      if (item.note_id != null) indexById.set(item.note_id, idx);
-    });
-    for (const item of next) {
-      const id = item.note_id;
-      if (id != null && indexById.has(id)) {
-        merged[indexById.get(id)!] = item;
-      } else {
-        merged.push(item);
-        if (id != null) indexById.set(id, merged.length - 1);
-      }
-    }
-    return merged;
-  }
-  async function loadPreview(options?: { limit?: number; offset?: number; append?: boolean }) {
-    if (!props.token) return [] as PreviewItem[];
-    setLoading(true);
-    setError(null);
-    try {
-      const limit = options?.limit ?? Math.max(previewItems.length, PREVIEW_PAGE_SIZE);
-      const offset = options?.offset ?? 0;
-      const append = options?.append ?? false;
-      const [res, suggestion] = await Promise.all([
-        previewAutoSort(props.token, { include_tagged: false, include_ignored: showIgnored, limit, offset }),
-        getObservedPatternSuggestion(props.token).catch(() => null),
-      ]);
-      const items = (res?.items ?? []) as PreviewItem[];
-      let mergedItems = items;
-      setPreviewItems((prev) => {
-        mergedItems = append ? mergePreviewItems(prev, items) : items;
-        return mergedItems;
-      });
-      setHasMorePreview(items.length >= limit && mergedItems.length < PREVIEW_MAX_LIMIT);
-      setObservedSuggestion(suggestion);
-      try {
-        const inboxRes = await listNotes({ status: "inbox", page: 1, page_size: 200 }, props.token);
-        setInboxItems(inboxRes.items ?? []);
-        setInboxTotal(typeof inboxRes.total === "number" ? inboxRes.total : null);
-      } catch {
-        setInboxItems([]);
-        setInboxTotal(null);
-      }
-      const allowed = new Set(
-        mergedItems.filter(isManualCandidate).map((item) => item.note_id).filter((id): id is number => Boolean(id))
-      );
-      setSelected((prev) => {
-        const next: Record<number, true> = {};
-        for (const key of Object.keys(prev)) {
-          const id = Number(key);
-          if (allowed.has(id)) next[id] = true;
-        }
-        if (Object.keys(next).length) {
-          setSelectionBarHidden(false);
-        }
-        return next;
-      });
-      setLocalTags((prev) => {
-        const next: Record<number, string[]> = {};
-        for (const key of Object.keys(prev)) {
-          const id = Number(key);
-          if (allowed.has(id)) next[id] = prev[id];
-        }
-        return next;
-      });
-      setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
-      return mergedItems;
-    } catch (e: any) {
-      setError(e?.message ?? "Не удалось загрузить авторазбор.");
-      return [] as PreviewItem[];
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    setHasMorePreview(true);
-    void loadPreview({ limit: PREVIEW_PAGE_SIZE, offset: 0, append: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.token, showIgnored]);
+  
   function rulesForDomain(domain: string): ResolveRule[] {
     if (!domain) return [];
     return domainRules
@@ -729,6 +651,34 @@ export default function ProcessInbox(props: { token: string }) {
     [previewItems, showIgnored]
   );
   const filteredItems = useMemo(() => manualItems.filter((item) => matchQuery(item, search)), [manualItems, search]);
+  useEffect(() => {
+    const allowed = new Set(
+      previewItems
+        .filter(isManualCandidate)
+        .map((item) => item.note_id)
+        .filter((id): id is number => Boolean(id))
+    );
+    setSelected((prev) => {
+      const next: Record<number, true> = {};
+      for (const key of Object.keys(prev)) {
+        const id = Number(key);
+        if (allowed.has(id)) next[id] = true;
+      }
+      if (Object.keys(next).length) {
+        setSelectionBarHidden(false);
+      }
+      return next;
+    });
+    setLocalTags((prev) => {
+      const next: Record<number, string[]> = {};
+      for (const key of Object.keys(prev)) {
+        const id = Number(key);
+        if (allowed.has(id)) next[id] = prev[id];
+      }
+      return next;
+    });
+    setActiveId((prev) => (prev && allowed.has(prev) ? prev : null));
+  }, [previewItems, setActiveId, setLocalTags, setSelected, setSelectionBarHidden]);
   const filterKey = `${search}|${showIgnored}|${sortMode}`;
   const prevFilterKey = useRef(filterKey);
   const grouped = useMemo(() => {
@@ -747,10 +697,6 @@ export default function ProcessInbox(props: { token: string }) {
       items: buckets[group.key],
     })).filter((group) => group.items.length);
   }, [filteredItems]);
-  const selectedIds = Object.keys(selected)
-    .map((x) => parseInt(x, 10))
-    .filter((n) => Number.isFinite(n));
-  const hasSelection = selectedIds.length > 0;
   const focusOpen = focusIds.length > 0;
   const mode: "queue" | "focus" = focusOpen ? "focus" : "queue";
   const allVisibleSelected = filteredItems.length > 0 && selectedIds.length === filteredItems.length;
@@ -758,28 +704,12 @@ export default function ProcessInbox(props: { token: string }) {
   const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
   const rowHeight = mode === "focus" ? 56 : 150;
   useEffect(() => {
-    if (!Object.keys(selected).length) return;
-    const ids = new Set(
-      previewItems
-        .map((item) => item.note_id)
-        .filter((id): id is number => typeof id === "number")
-    );
-    setSelected((prev) => {
-      const next: Record<number, true> = {};
-      for (const key of Object.keys(prev)) {
-        const id = parseInt(key, 10);
-        if (Number.isFinite(id) && ids.has(id)) next[id] = true;
-      }
-      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
-    });
-  }, [previewItems, selected]);
-  useEffect(() => {
     if (focusOpen) return;
     if (prevFilterKey.current !== filterKey && selectedIds.length) {
       clearSelection();
     }
     prevFilterKey.current = filterKey;
-  }, [filterKey, focusOpen, selectedIds.length]);
+  }, [clearSelection, filterKey, focusOpen, selectedIds.length]);
   const viewportStart = Math.max(0, scrollTop - listOffsetTop);
   const viewportEnd = viewportStart + (viewportHeight || 800);
   const virtualGroups = useMemo(() => {
@@ -1207,51 +1137,9 @@ export default function ProcessInbox(props: { token: string }) {
       .sort((a, b) => b.count - a.count);
     return { types, sources };
   }, [focusIds, focusMulti, getFocusNote, previewItems]);
-  function setSelectedFor(noteId: number, checked: boolean) {
-    setSelected((prev) => {
-      const next = { ...prev };
-      if (checked) next[noteId] = true;
-      else delete next[noteId];
-      syncFocusSelection(
-        Object.keys(next)
-          .map((x) => parseInt(x, 10))
-          .filter((n) => Number.isFinite(n))
-      );
-      return next;
-    });
-    setSelectionBarHidden(false);
-  }
-  function selectAllVisible() {
-    const next: Record<number, true> = {};
-    for (const item of filteredItems) {
-      const id = item.note_id ?? 0;
-      if (id) next[id] = true;
-    }
-    setSelected(next);
-    setSelectionBarHidden(false);
-  }
-  function clearSelection() {
-    setSelected({});
-    setSelectionBarHidden(false);
-  }
   function openArchiveConfirm(noteIds: number[]) {
     if (!noteIds.length) return;
     setConfirmArchive({ open: true, noteIds });
-  }
-  async function loadMorePreview() {
-    if (loadMoreBusy || !hasMorePreview) return;
-    if (previewItems.length >= PREVIEW_MAX_LIMIT) return;
-    setLoadMoreBusy(true);
-    try {
-      const prevCount = previewItems.length;
-      const merged = await loadPreview({ limit: PREVIEW_PAGE_STEP, offset: prevCount, append: true });
-      if (merged.length <= prevCount) {
-        const nextLimit = Math.min(prevCount + PREVIEW_PAGE_STEP, PREVIEW_MAX_LIMIT);
-        await loadPreview({ limit: nextLimit, offset: 0, append: false });
-      }
-    } finally {
-      setLoadMoreBusy(false);
-    }
   }
   async function applyBulkIgnore(noteIds: number[]) {
     if (!props.token || actionBusy || !noteIds.length) return;
@@ -1862,7 +1750,7 @@ export default function ProcessInbox(props: { token: string }) {
                 hasItems={filteredItems.length > 0}
                 focusActionLabel={focusActionLabel}
                 focusEnabled={focusEnabled}
-                onSelectAll={selectAllVisible}
+                onSelectAll={() => selectAllVisible(filteredItems)}
                 onClearSelection={clearSelection}
                 onTag={() => setTagModal({ open: true, noteIds: selectedIds })}
                 onFocus={() => openFocusIds(selectedIds, undefined, true)}
