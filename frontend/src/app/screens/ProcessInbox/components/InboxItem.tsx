@@ -1,4 +1,4 @@
-﻿import { Button, Checkbox } from "../../../ui/primitives";
+import { Button, Checkbox } from "../../../../ui/primitives";
 
 import { ImageViewer, FileVisual } from "./MediaPreview";
 import {
@@ -51,10 +51,10 @@ export default function InboxItem(props: {
   const label = getNoteLabel({ ...item, ...(note ?? {}), id: noteId });
   const metaSource = getSourceLabel(item, note);
   const metaTime = formatShortDate(note?.created_at ?? "");
-  const meta = [metaSource, metaTime].filter(Boolean).join(" В· ");
+  const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
   const suggestionTag = getSuggestionTag(item, note);
   const hasSuggestion = Boolean(suggestionTag) && hasHardSignal(item, note);
-  const statusLabel = hasSuggestion ? `в†’ ${suggestionTag}` : "Р‘РµР· РїСЂР°РІРёР»Р°";
+  const statusLabel = hasSuggestion ? `→ ${suggestionTag}` : "Без правила";
   const visual = getNoteVisual(item, note);
   const showThumb = mode !== "focus" && visual.kind === "image";
   const isIgnored = !!item.ignored;
@@ -110,14 +110,14 @@ export default function InboxItem(props: {
             {meta ? <div className="fileMeta">{meta}</div> : null}
             {isQueueMode ? (
               <>
-                {isProcessing ? <div className="fileNotice muted">РРЅРґРµРєСЃРёСЂСѓРµС‚СЃСЏ...</div> : null}
+                {isProcessing ? <div className="fileNotice muted">Индексируется...</div> : null}
                 {hasSuggestion ? (
                   <div className="fileStatus" data-testid="file-status-suggestion">
-                    РџСЂРµРґР»РѕР¶РµРЅРёРµ: {statusLabel}
+                    Предложение: {statusLabel}
                   </div>
                 ) : (
                   <div className="fileStatus" data-testid="file-status-norule">
-                    Р‘РµР· РїСЂР°РІРёР»Р°
+                    Без правила
                   </div>
                 )}
                 {!hasSuggestion ? (
@@ -125,8 +125,8 @@ export default function InboxItem(props: {
                     {HELPER_NO_RULE}
                   </div>
                 ) : null}
-                {item.needs_review ? <div className="fileNotice">РќСѓР¶РЅР° РїСЂРѕРІРµСЂРєР°</div> : null}
-                {isIgnored ? <div className="fileNotice muted">РёРіРЅРѕСЂ</div> : null}
+                {item.needs_review ? <div className="fileNotice">Нужна проверка</div> : null}
+                {isIgnored ? <div className="fileNotice muted">игнор</div> : null}
                 {visual.kind === "image" ? (
                   <div className="mt-2" data-testid={`queue-image-preview-${noteId}`}>
                     <ImageViewer src={getImageSrc(noteId)} heightClass="h-24" />
@@ -144,9 +144,9 @@ export default function InboxItem(props: {
                 variant="secondary"
                 onClick={() => onOpenFocus(item)}
                 disabled={!noteId}
-                aria-label="РЎР»СѓС€Р°С‚СЊ"
+                aria-label="Слушать"
               >
-                РЎР»СѓС€Р°С‚СЊ
+                Слушать
               </Button>
             ) : null}
             <Button
@@ -154,7 +154,7 @@ export default function InboxItem(props: {
               onClick={() => (item.conflict_reason || item.needs_review ? onOpenResolve(item) : onOpenFocus(item))}
               disabled={!noteId}
             >
-              Р Р°Р·РѕР±СЂР°С‚СЊ РІСЂСѓС‡РЅСѓСЋ
+              Разобрать вручную
             </Button>
             <Button
               variant="secondary"
@@ -162,7 +162,7 @@ export default function InboxItem(props: {
               onClick={() => void onIgnore(item, !isIgnored)}
               disabled={!canIgnore || ignoreBusy}
             >
-              {isIgnored ? "Р’РµСЂРЅСѓС‚СЊ" : "РРіРЅРѕСЂ"}
+              {isIgnored ? "Вернуть" : "Игнор"}
             </Button>
           </div>
         ) : null}

@@ -1,4 +1,4 @@
-﻿import {
+import {
   ArchiveIcon,
   BadgeIcon,
   CheckIcon,
@@ -8,7 +8,7 @@
   TrashIcon,
 } from "@radix-ui/react-icons";
 
-import { Button, Card } from "../../../ui/primitives";
+import { Button, Card } from "../../../../ui/primitives";
 
 export default function InboxToolbar(props: {
   hasSelection: boolean;
@@ -48,37 +48,37 @@ export default function InboxToolbar(props: {
       {hasSelection ? (
         <div className="selectionActions" data-testid="selection-actionbar">
           <div data-testid="selection-count" className="flex items-center gap-2">
-            Р’С‹Р±СЂР°РЅРѕ:
+            Выбрано:
             <span className="pillAccent">{selectedCount}</span>
           </div>
-          {actionBusy ? <div className="small muted">РћР±СЂР°Р±Р°С‚С‹РІР°РµС‚СЃСЏ...</div> : null}
+          {actionBusy ? <div className="small muted">Обрабатывается...</div> : null}
           <Button
             data-testid="action-selectall"
             variant="ghost"
-            title={allVisibleSelected ? "РЎРЅСЏС‚СЊ РІС‹РґРµР»РµРЅРёРµ" : "Р’С‹Р±СЂР°С‚СЊ РІСЃРµ"}
+            title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
             onClick={allVisibleSelected ? onClearSelection : onSelectAll}
             disabled={actionBusy || !hasItems}
-            aria-label={allVisibleSelected ? "РЎРЅСЏС‚СЊ РІС‹РґРµР»РµРЅРёРµ" : "Р’С‹Р±СЂР°С‚СЊ РІСЃРµ"}
+            aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
           >
             <CheckIcon width={14} height={14} className="text-current" />
           </Button>
           <Button
             data-testid="action-clear-selection"
             variant="ghost"
-            title="РЎРЅСЏС‚СЊ РІС‹РґРµР»РµРЅРёРµ"
+            title="Снять выделение"
             onClick={onClearSelection}
             disabled={actionBusy}
-            aria-label="РЎРЅСЏС‚СЊ РІС‹РґРµР»РµРЅРёРµ"
+            aria-label="Снять выделение"
           >
             <Cross2Icon width={14} height={14} className="text-current" />
           </Button>
           <Button
             data-testid="selection-tag"
             variant="ghost"
-            title="РўРµРі"
+            title="Тег"
             onClick={onTag}
             disabled={actionBusy}
-            aria-label="РўРµРі"
+            aria-label="Тег"
           >
             <BadgeIcon width={14} height={14} className="text-current" />
           </Button>
@@ -95,30 +95,30 @@ export default function InboxToolbar(props: {
           <Button
             data-testid="selection-archive"
             variant="ghost"
-            title="РђСЂС…РёРІ"
+            title="Архив"
             onClick={onArchive}
             disabled={actionBusy}
-            aria-label="РђСЂС…РёРІ"
+            aria-label="Архив"
           >
             <ArchiveIcon width={14} height={14} className="text-current" />
           </Button>
           <Button
             data-testid="selection-ignore"
             variant="ghost"
-            title="РРіРЅРѕСЂ"
+            title="Игнор"
             onClick={onIgnore}
             disabled={actionBusy}
-            aria-label="РРіРЅРѕСЂ"
+            aria-label="Игнор"
           >
             <CircleBackslashIcon width={14} height={14} className="text-current" />
           </Button>
           <Button
             data-testid="selection-delete"
             variant="ghost"
-            title="РЈРґР°Р»РёС‚СЊ"
+            title="Удалить"
             onClick={onDelete}
             disabled={actionBusy}
-            aria-label="РЈРґР°Р»РёС‚СЊ"
+            aria-label="Удалить"
           >
             <TrashIcon width={14} height={14} className="text-current" />
           </Button>

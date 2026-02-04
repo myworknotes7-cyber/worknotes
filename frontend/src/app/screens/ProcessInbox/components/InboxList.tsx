@@ -1,6 +1,6 @@
 ﻿import type { RefObject } from "react";
 
-import { Card, Spacer } from "../../../ui/primitives";
+import { Card, Spacer } from "../../../../ui/primitives";
 import type { NoteItem } from "../../../api/notes";
 import type { GroupKey, PreviewItem } from "../utils/inboxUtils";
 

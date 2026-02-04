@@ -1814,7 +1814,7 @@ export default function ProcessInbox(props: { token: string }) {
           </div>
         </SideSheet>
         <div className="relative">
-          {!selectionBarHidden ? (
+          {!selectionBarHidden && hasSelection ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
               <InboxToolbar
                 hasSelection={hasSelection}
@@ -1835,93 +1835,93 @@ export default function ProcessInbox(props: { token: string }) {
             </div>
           ) : null}
           <div className={hasSelection ? "selectionSpacer" : undefined}>
-          {resolveReport ? (
-            <Card className="p-3 mt-2.5" data-testid="resolve-report">
-              <div className="font-semibold">Ошибки разбора</div>
-              <details className="mt-2">
-                <summary className="small">Показать ошибки</summary>
-                <div className="col gap-1 mt-1.5">
-                  {resolveReport.failed.map((entry) => (
-                    <div key={entry.id} className="small">
-                      #{entry.id}: {entry.error}
-                    </div>
-                  ))}
+            {resolveReport ? (
+              <Card className="p-3 mt-2.5" data-testid="resolve-report">
+                <div className="font-semibold">???????????? ??????????????</div>
+                <details className="mt-2">
+                  <summary className="small">???????????????? ????????????</summary>
+                  <div className="col gap-1 mt-1.5">
+                    {resolveReport.failed.map((entry) => (
+                      <div key={entry.id} className="small">
+                        #{entry.id}: {entry.error}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+                <div className="row mt-2.5">
+                  <Button variant="secondary" onClick={() => setResolveReport(null)}>
+                    ??????????????
+                  </Button>
                 </div>
-              </details>
-              <div className="row mt-2.5">
-                <Button variant="secondary" onClick={() => setResolveReport(null)}>
-                  Закрыть
-                </Button>
-              </div>
-            </Card>
-          ) : null}
-          {bulkReport ? (
-            <Card className="p-3 mt-2.5" data-testid="bulk-report">
-              <div className="font-semibold">{bulkReport.title}</div>
-              <details className="mt-2">
-                <summary className="small">Показать ошибки</summary>
-                <div className="col gap-1 mt-1.5">
-                  {bulkReport.failed.map((entry) => (
-                    <div key={entry.id} className="small">
-                      #{entry.id}: {entry.error}
-                    </div>
-                  ))}
+              </Card>
+            ) : null}
+            {bulkReport ? (
+              <Card className="p-3 mt-2.5" data-testid="bulk-report">
+                <div className="font-semibold">{bulkReport.title}</div>
+                <details className="mt-2">
+                  <summary className="small">???????????????? ????????????</summary>
+                  <div className="col gap-1 mt-1.5">
+                    {bulkReport.failed.map((entry) => (
+                      <div key={entry.id} className="small">
+                        #{entry.id}: {entry.error}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+                <div className="row mt-2.5">
+                  <Button variant="secondary" onClick={() => setBulkReport(null)}>
+                    ??????????????
+                  </Button>
                 </div>
-              </details>
-              <div className="row mt-2.5">
-                <Button variant="secondary" onClick={() => setBulkReport(null)}>
-                  Закрыть
-                </Button>
-              </div>
-            </Card>
-          ) : null}
-          {loading ? <LoadingCard message="Загрузка ручной очереди..." /> : null}
-          {!loading && error ? (
-            <ErrorState title="Не удалось загрузить" message={error} actionLabel="Повторить" onAction={() => void loadPreview()} />
-          ) : null}
-          {!loading && !error && filteredItems.length === 0 ? (
-            <EmptyState
-              title="Ручная очередь пуста"
-              hint={search ? "Ничего не найдено по этому запросу." : "Нет оставшихся элементов."}
+              </Card>
+            ) : null}
+            {loading ? <LoadingCard message="???????????????? ???????????? ??????????????..." /> : null}
+            {!loading && error ? (
+              <ErrorState title="???? ?????????????? ??????????????????" message={error} actionLabel="??????????????????" onAction={() => void loadPreview()} />
+            ) : null}
+            {!loading && !error && filteredItems.length === 0 ? (
+              <EmptyState
+                title="???????????? ?????????????? ??????????"
+                hint={search ? "???????????? ???? ?????????????? ???? ?????????? ??????????????." : "?????? ???????????????????? ??????????????????."}
+              />
+            ) : null}
+            <InboxList
+              groups={virtualGroups}
+              listRef={listRef}
+              noteById={noteById}
+              mode={mode}
+              hasSelection={hasSelection}
+              selected={selected}
+              selectedIds={selectedIds}
+              activeId={activeId}
+              ignoreBusyId={ignoreBusyId}
+              onActivate={setActiveId}
+              onSelect={setSelectedFor}
+              onOpenFocus={openFocus}
+              onOpenResolve={openResolve}
+              onOpenImage={openImageModal}
+              onIgnore={onIgnore}
             />
-          ) : null}
-          <InboxList
-            groups={virtualGroups}
-            listRef={listRef}
-            noteById={noteById}
-            mode={mode}
-            hasSelection={hasSelection}
-            selected={selected}
-            selectedIds={selectedIds}
-            activeId={activeId}
-            ignoreBusyId={ignoreBusyId}
-            onActivate={setActiveId}
-            onSelect={setSelectedFor}
-            onOpenFocus={openFocus}
-            onOpenResolve={openResolve}
-            onOpenImage={openImageModal}
-            onIgnore={onIgnore}
-          /></div>
-        {!loading && !error && (hasMorePreview || previewItems.length) ? (
-          <div className="mt-2" ref={loadMoreRef}>
-            <div className="small muted mb-1.5">
-              {search
-                ? `Показано ${filteredItems.length}`
-                : `Показано ${previewItems.length}${inboxTotal != null ? ` из ${inboxTotal}` : ""}`}
-            </div>
-            <Button
-              data-testid="manual-load-more"
-              onClick={() => void loadMorePreview()}
-              disabled={loadMoreBusy}
-              variant="secondary"
-              className="w-full"
-            >
-              {loadMoreBusy ? "Загрузка..." : "Показать ещё"}
-            </Button>
+            {!loading && !error && (hasMorePreview || previewItems.length) ? (
+              <div className="mt-2" ref={loadMoreRef}>
+                <div className="small muted mb-1.5">
+                  {search
+                    ? `???????????????? ${filteredItems.length}`
+                    : `???????????????? ${previewItems.length}${inboxTotal != null ? ` ???? ${inboxTotal}` : ""}`}
+                </div>
+                <Button
+                  data-testid="manual-load-more"
+                  onClick={() => void loadMorePreview()}
+                  disabled={loadMoreBusy}
+                  variant="secondary"
+                  className="w-full"
+                >
+                  {loadMoreBusy ? "????????????????..." : "???????????????? ??????"}
+                </Button>
+              </div>
+            ) : null}
           </div>
-        ) : null}
         </div>
-      </div>
       </div>
       <InboxResolveModal
         open={resolveOpen}
