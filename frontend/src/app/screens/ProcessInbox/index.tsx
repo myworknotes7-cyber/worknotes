@@ -4,7 +4,6 @@ import AppShell from "../../components/AppShell";
 import { type ResolveChoice, type ResolveRule } from "../../components/ResolveModal";
 import ToastUndo from "../../components/ToastUndo";
 import ConfirmSheet from "../../components/ConfirmSheet";
-import SideSheet from "../../components/SideSheet";
 import { resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../../api/domains";
 import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, NoteItem } from "../../api/notes";
@@ -17,7 +16,7 @@ import {
   ignoreObservedPattern,
 } from "../../api/observedPatterns";
 import { FileIcon } from "@radix-ui/react-icons";
-import { Button, Card, Checkbox, Input, Radio, Select, Spacer } from "../../../ui/primitives";
+import { Button, Card, Input, Select, Spacer } from "../../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../../shared/lib/noteDisplay";
 import InboxList from "./components/InboxList";
@@ -28,6 +27,8 @@ import CreateRuleModal from "./components/CreateRuleModal";
 import ConfirmDeleteModal from "./components/ConfirmDeleteModal";
 import ImagePreviewModal from "./components/ImagePreviewModal";
 import TagModal from "./components/TagModal";
+import ObservedPatternBanner from "./components/ObservedPatternBanner";
+import ProcessFiltersSheet from "./components/ProcessFiltersSheet";
 import useInboxResolve from "./hooks/useInboxResolve";
 import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
@@ -1635,38 +1636,13 @@ export default function ProcessInbox(props: { token: string }) {
       backFallback="/"
     >
       <div className="col" data-testid="manual-queue">
-        {observedSuggestion ? (
-          <Card className="p-3" data-testid="observed-pattern-banner">
-            <div className="font-semibold">
-              Вы {observedSuggestion.count} раз перемещали файлы {observedSuggestion.file_kind} в "{observedSuggestion.target.title}".
-            </div>
-            <div className="row gap-2.5 mt-2.5">
-              <Button
-                data-testid="observed-pattern-accept"
-                onClick={onAcceptObserved}
-                disabled={observedBusy}
-              >
-                Создать правило
-              </Button>
-              <Button
-                data-testid="observed-pattern-dismiss"
-                variant="secondary"
-                onClick={onDismissObserved}
-                disabled={observedBusy}
-              >
-                Не сейчас
-              </Button>
-              <Button
-                data-testid="observed-pattern-ignore"
-                variant="ghost"
-                onClick={onIgnoreObserved}
-                disabled={observedBusy}
-              >
-                Не предлагать
-              </Button>
-            </div>
-          </Card>
-        ) : null}
+        <ObservedPatternBanner
+          suggestion={observedSuggestion}
+          busy={observedBusy}
+          onAccept={onAcceptObserved}
+          onDismiss={onDismissObserved}
+          onIgnore={onIgnoreObserved}
+        />
         <div className="row gap-2.5 items-center">
           <Input
             data-testid="manual-search"
@@ -1681,44 +1657,16 @@ export default function ProcessInbox(props: { token: string }) {
             Обновить
           </Button>
         </div>
-        <SideSheet isOpen={filtersOpen} onClose={closeFilters} title="Фильтры">
-          <div className="col gap-4">
-            <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Показ</div>
-              <label className="mt-2 flex items-center gap-2 text-sm text-[var(--text)]">
-                <Checkbox
-                  checked={draftShowIgnored}
-                  onChange={(e) => setDraftShowIgnored(e.target.checked)}
-                />
-                Показывать игнор
-              </label>
-            </div>
-            <div>
-              <div className="text-xs uppercase tracking-widest text-[var(--muted2)]">Сортировка</div>
-              <div className="mt-2 flex flex-col gap-2">
-                {SORT_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 text-sm text-[var(--text)]">
-                    <Radio
-                      name="process-sort"
-                      value={opt.value}
-                      checked={draftSortMode === opt.value}
-                      onChange={() => setDraftSortMode(opt.value)}
-                    />
-                    {opt.label}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div className="row gap-2.5 mt-2">
-              <Button variant="secondary" onClick={resetProcessFilters}>
-                Сбросить всё
-              </Button>
-              <Button onClick={applyProcessFilters}>
-                Применить
-              </Button>
-            </div>
-          </div>
-        </SideSheet>
+        <ProcessFiltersSheet
+          open={filtersOpen}
+          draftShowIgnored={draftShowIgnored}
+          draftSortMode={draftSortMode}
+          onClose={closeFilters}
+          onReset={resetProcessFilters}
+          onApply={applyProcessFilters}
+          onDraftShowIgnoredChange={setDraftShowIgnored}
+          onDraftSortModeChange={setDraftSortMode}
+        />
         <div className="relative">
           {!selectionBarHidden ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
