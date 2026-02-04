@@ -29,10 +29,12 @@ import useInboxConfirmations from "./hooks/useInboxConfirmations";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxDomains from "./hooks/useInboxDomains";
 import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
+import useInboxKeyboardShortcuts from "./hooks/useInboxKeyboardShortcuts";
 import useInboxToastUndo from "./hooks/useInboxToastUndo";
 import { useInboxFocusDerived } from "./hooks/useInboxFocusDerived";
 import useInboxFocusNotes from "./hooks/useInboxFocusNotes";
 import useInboxFocusMedia from "./hooks/useInboxFocusMedia";
+import useInboxScrollMetrics from "./hooks/useInboxScrollMetrics";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -719,126 +721,36 @@ export default function ProcessInbox(props: { token: string }) {
     openResolve,
     openResolveBulk,
   });
-  useEffect(() => {
-    const updateMetrics = () => {
-      setViewportHeight(window.innerHeight || 800);
-      setScrollTop(window.scrollY || 0);
-      if (listRef.current) {
-        const rect = listRef.current.getBoundingClientRect();
-        setListOffsetTop(rect.top + window.scrollY);
-      }
-    };
-    updateMetrics();
-    window.addEventListener("scroll", updateMetrics, { passive: true });
-    window.addEventListener("resize", updateMetrics);
-  return () => {
-      window.removeEventListener("scroll", updateMetrics);
-      window.removeEventListener("resize", updateMetrics);
-    };
-  }, []);
-  useEffect(() => {
-    if (!listRef.current) return;
-    const rect = listRef.current.getBoundingClientRect();
-    setListOffsetTop(rect.top + (window.scrollY || 0));
-  }, [grouped.length, previewItems.length, search, hasSelection]);
-  useEffect(() => {
-    if (!focusOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      const key = event.key;
-      if (key === "Escape") {
-        event.preventDefault();
-        closeFocus();
-        return;
-      }
-      if (focusActionBusy) return;
-      if (key === "Enter") {
-        event.preventDefault();
-        if (focusMulti) {
-          triggerFocusPress("bulk-resolve");
-          focusResolveBulk();
-        } else {
-          triggerFocusPress("resolve");
-          focusResolve();
-        }
-        return;
-      }
-      if (key.toLowerCase() === "a") {
-        event.preventDefault();
-        if (focusMulti) {
-          triggerFocusPress("bulk-archive");
-          applyFocusBulkArchive();
-        } else {
-          triggerFocusPress("archive");
-          focusArchive();
-        }
-        return;
-      }
-      if (key.toLowerCase() === "t") {
-        event.preventDefault();
-        if (focusMulti) {
-          triggerFocusPress("bulk-tag");
-          setTagModal({ open: true, noteIds: focusIds });
-        } else {
-          triggerFocusPress("tag");
-          focusTag();
-        }
-        return;
-      }
-      if (key.toLowerCase() === "i") {
-        event.preventDefault();
-        if (focusMulti) {
-          triggerFocusPress("bulk-ignore");
-          setConfirmIgnore({ open: true, noteIds: focusIds });
-        } else {
-          triggerFocusPress("ignore");
-          void focusIgnore();
-        }
-        return;
-      }
-      if (key.toLowerCase() === "d") {
-        event.preventDefault();
-        if (focusMulti) {
-          triggerFocusPress("bulk-delete");
-          setConfirmDelete({ open: true, noteIds: focusIds });
-        } else {
-          triggerFocusPress("delete");
-          focusDelete();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-  return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    applyFocusBulkArchive,
-    applyFocusBulkIgnore,
-    closeFocus,
-    focusActionBusy,
-    focusArchive,
-    focusCount,
-    focusDelete,
-    focusIgnore,
+  useInboxScrollMetrics({
+    listRef,
+    groupedLength: grouped.length,
+    previewLength: previewItems.length,
+    search,
+    hasSelection,
+    setViewportHeight,
+    setScrollTop,
+    setListOffsetTop,
+  });
+  useInboxKeyboardShortcuts({
     focusOpen,
+    focusActionBusy,
+    focusMulti,
+    focusIds,
+    closeFocus,
     focusResolve,
     focusResolveBulk,
+    focusArchive,
+    applyFocusBulkArchive,
     focusTag,
-    focusIds,
-    focusMulti,
-  ]);
-  useEffect(() => {
-    if (!hasSelection || focusOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        clearSelection();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-  return () => window.removeEventListener("keydown", onKeyDown);
-  }, [clearSelection, focusOpen, hasSelection]);
+    setTagModal,
+    focusIgnore,
+    setConfirmIgnore,
+    focusDelete,
+    setConfirmDelete,
+    triggerFocusPress,
+    clearSelection,
+    hasSelection,
+  });
   const resolveNote = resolveNoteId ? noteById.get(resolveNoteId) ?? null : null;
   const resolvePreviewTitle = resolveNoteId
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
