@@ -31,6 +31,7 @@ import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
 import useInboxBulkActions from "./hooks/useInboxBulkActions";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
+import useInboxToastUndo from "./hooks/useInboxToastUndo";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -175,10 +176,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [confirmIgnore, setConfirmIgnore] = useState<ConfirmState>({ open: false, noteIds: [] });
   const [tagModal, setTagModal] = useState<TagState>({ open: false, noteIds: [] });
   const [tagValue, setTagValue] = useState("");
-  const [undoAction, setUndoAction] = useState<null | (() => Promise<void>)>(null);
-  const [undoBusy, setUndoBusy] = useState(false);
-  const [toastOpen, setToastOpen] = useState(false);
-  const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
   const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
   const {
@@ -234,24 +231,10 @@ export default function ProcessInbox(props: { token: string }) {
     if (!resolveChoice.domain) return "Выберите домен";
     return detail || "Не удалось применить разбор";
   }
-  function showToast(message: string, undo?: (() => Promise<void>) | null) {
-    setToastMsg(message);
-    setToastOpen(true);
-    setUndoAction(undo ? () => undo : null);
-  }
-  async function runUndo() {
-    if (!undoAction || undoBusy) return;
-    const action = undoAction;
-    setUndoBusy(true);
-    setUndoAction(null);
-    try {
-      await action();
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось отменить действие"));
-    } finally {
-      setUndoBusy(false);
-    }
-  }
+  const { toastOpen, setToastOpen, toastMsg, showToast, runUndo, undoBusy, canUndo } = useInboxToastUndo({
+    formatErrorMessage,
+    undoErrorFallback: "Failed to undo action",
+  });
   const {
     applyBulkIgnore,
     applyBulkArchive,
@@ -1521,9 +1504,9 @@ export default function ProcessInbox(props: { token: string }) {
         open={toastOpen}
         message={toastMsg}
         onClose={() => setToastOpen(false)}
-        onUndo={undoAction ? () => void runUndo() : undefined}
+        onUndo={canUndo ? () => void runUndo() : undefined}
         undoLabel="Undo"
-        disableUndo={!undoAction || undoBusy}
+        disableUndo={!canUndo || undoBusy}
       />
     </AppShell>
   );
