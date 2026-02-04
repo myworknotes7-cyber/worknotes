@@ -3,16 +3,30 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select, func, delete, update, or_, cast, String, text, table, column, case
 from sqlalchemy.orm import selectinload
 
-from worknotes.db.models import Note, Tag, DomainRule, Folder, note_tags
+from worknotes.db.models import Note, Tag, note_tags
 from worknotes.db.session import SessionLocal
-from worknotes.schemas import UserRules, BoxesSummary, NotesPage
-from worknotes.services.user_service import get_user_rules
-from worknotes.services.domain_service import list_rules
-from worknotes.services.domain_service import SYSTEM_UNSORTED_SLUG
-from worknotes.services.rule_matcher import match_note
-from worknotes.services.file_kind_rule_service import file_kind_from_note, find_rule as find_file_kind_rule
-from worknotes.services.observed_patterns_service import record_observed_pattern
-from worknotes.services.note_folder_service import apply_folder_match, derive_file_kind_from_note
+from worknotes.schemas import BoxesSummary, NotesPage
+from worknotes.services.note_service_rules import (
+    SYSTEM_TAGS,
+    BOX_TO_SYS_TAG,
+    _first_url,
+    _get_or_create_tag,
+)
+from worknotes.services.note_service_crud import (
+    create_note,
+    add_tag_to_note,
+    remove_tag_from_note,
+    move_note_to_folder,
+    replace_note_tags,
+    toggle_pin,
+    archive_note,
+    unarchive_note,
+    delete_note,
+    restore_note,
+    purge_deleted,
+    delete_all_user_data,
+)
+from worknotes.services.note_service_side_effects import apply_matching_for_note
 
 
 try:
@@ -39,250 +53,13 @@ except Exception:
 
         return " ".join(parts)
 
-URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
-
-SYSTEM_TAGS = {
-    "video": "#video",
-    "audio": "#audio",
-    "voice": "#audio",
-    "photo": "#photo",
-    "document": "#doc",
-    "linkfile": "#linkfile",
-}
-BOX_TO_SYS_TAG = {
-    "video": "#video",
-    "audio": "#audio",
-    "photo": "#photo",
-    "doc": "#doc",
-    "linkfile": "#linkfile",
-}
 ACTIVE_STATUSES = ("active", "processing")
-
-def _infer_type(message_type: str, text: str | None) -> str:
-    if message_type in {"photo","document","voice","audio","video"}:
-        return message_type
-    if text and URL_RE.search(text):
-        return "link"
-    return "text" if text else "other"
 
 def _preview(text: str | None, limit: int = 520) -> str:
     if not text:
         return ""
     t = text.strip()
     return t if len(t) <= limit else t[:limit].rstrip() + "…"
-
-def _first_url(text: str | None) -> str | None:
-    if not text:
-        return None
-    m = URL_RE.search(text)
-    return m.group(0) if m else None
-
-def _url_endswith(text: str | None, exts: list[str]) -> bool:
-    url = _first_url(text)
-    if not url:
-        return False
-    url_l = url.lower().split("?")[0].split("#")[0]
-    return any(url_l.endswith("." + e.lower().lstrip(".")) for e in exts)
-
-async def _get_or_create_tag(s, user_id: int, name: str) -> Tag:
-    norm = (name or "").strip()
-    if not norm:
-        raise ValueError("empty tag")
-    if not norm.startswith("#"):
-        norm = "#" + norm
-    if len(norm) > 32:
-        raise ValueError("tag too long")
-
-    res = await s.execute(select(Tag).where(Tag.user_id == user_id, Tag.name == norm))
-    tag = res.scalar_one_or_none()
-    if tag:
-        return tag
-
-    res = await s.execute(
-        select(Tag).where(Tag.user_id == user_id, func.lower(Tag.name) == norm.lower())
-    )
-    tag = res.scalar_one_or_none()
-    if tag:
-        return tag
-
-    tag = Tag(user_id=user_id, name=norm)
-    s.add(tag)
-    await s.flush()
-    return tag
-
-
-async def _apply_domain_rule_tag(s, user_id: int, note: Note, domain: str) -> None:
-    res = await s.execute(
-        select(DomainRule).where(DomainRule.user_id == user_id, DomainRule.domain == domain)
-    )
-    rule = res.scalar_one_or_none()
-    if not rule or not rule.tag_name:
-        return
-    tag = await _get_or_create_tag(s, user_id, rule.tag_name)
-    if all(t.id != tag.id for t in note.tags):
-        note.tags.append(tag)
-
-
-async def _apply_file_kind_rule(s, user_id: int, note: Note) -> None:
-    file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
-    if not file_kind:
-        return
-    rule = await find_file_kind_rule(user_id, file_kind)
-    if not rule:
-        return
-    if rule.action == "delete":
-        note.status = "deleted"
-        return
-    if rule.action == "move_to_inbox":
-        note.domain = SYSTEM_UNSORTED_SLUG
-        return
-    if rule.action == "move_to_domain":
-        note.domain = rule.target_id
-        await _apply_domain_rule_tag(s, user_id, note, rule.target_id)
-
-async def _domain_suggestion(user_id: int, note: Note) -> tuple[str | None, str | None, str | None]:
-    """Return (mode, tag_name, matched_domain) if rule matches note's url."""
-    rules = await list_rules(user_id)
-    matched = match_note(note, rules)
-    if not matched:
-        return None, None, None
-    rule = matched.rule
-    return getattr(rule, "mode", None), getattr(rule, "tag_name", None), getattr(rule, "domain", None)
-
-async def _apply_auto_rules_to_note(user_id: int, note: Note) -> str | None:
-    rules_dict = await get_user_rules(user_id)
-    rules = UserRules(**rules_dict)
-
-    if note.type == "video" and rules.auto_video:
-        return SYSTEM_TAGS["video"]
-    if note.type in {"audio", "voice"} and rules.auto_audio:
-        return SYSTEM_TAGS["audio"]
-    if note.type == "photo" and rules.auto_photo:
-        return SYSTEM_TAGS["photo"]
-    if note.type == "document" and rules.auto_document:
-        return SYSTEM_TAGS["document"]
-    if note.type == "link" and rules.auto_link_files and _url_endswith(note.text, rules.link_file_exts):
-        return SYSTEM_TAGS["linkfile"]
-    return None
-
-async def create_note(
-    user_id: int,
-    message_type: str,
-    text: str | None,
-    file_id: str | None,
-    file_name: str | None = None,
-    mime: str | None = None,
-) -> Note:
-    from worknotes.tasks.file_processing import enqueue_file_processing
-
-    inferred_type = _infer_type(message_type, text)
-    needs_processing = bool(
-        file_id
-        and mime
-        and mime.startswith("text/")
-        and inferred_type in {"document", "audio", "video", "photo", "voice"}
-        and not (text or "").strip()
-    )
-    async with SessionLocal() as s:
-        note = Note(
-            user_id=user_id,
-            type=inferred_type,
-            text=text,
-            file_id=file_id,
-            file_name=file_name,
-            mime=mime,
-            status="processing" if needs_processing else "active",
-        )
-        s.add(note)
-        await s.flush()
-
-        # Observed-pattern rule can auto-move or delete notes by file kind
-        await _apply_file_kind_rule(s, user_id, note)
-
-        if note.status == "deleted":
-            await s.commit()
-            await s.refresh(note)
-            return note
-
-        await apply_folder_match(user_id, note)
-
-        # domain auto-rule (если включено)
-        await apply_folder_match(user_id, note)
-
-        dom_mode, dom_tag, dom_domain = await _domain_suggestion(user_id, note)
-        if dom_mode == "auto" and dom_tag:
-            tag = await _get_or_create_tag(s, user_id, dom_tag)
-            note.tags.append(tag)
-
-        sys_tag = await _apply_auto_rules_to_note(user_id, note)
-        if sys_tag:
-            tag = await _get_or_create_tag(s, user_id, sys_tag)
-            note.tags.append(tag)
-
-        await s.commit()
-        await s.refresh(note)
-        note_id = note.id
-
-    if needs_processing and note.status == "processing":
-        await enqueue_file_processing(note_id)
-        async with SessionLocal() as s:
-            res = await s.execute(
-                select(Note)
-                .where(Note.id == note_id, Note.user_id == user_id)
-                .options(selectinload(Note.tags))
-            )
-            return res.scalar_one()
-
-    return note
-
-async def apply_matching_for_note(note_id: int) -> dict:
-    async with SessionLocal() as s:
-        res = await s.execute(
-            select(Note)
-            .where(Note.id == note_id)
-            .options(selectinload(Note.tags))
-        )
-        note = res.scalar_one_or_none()
-        if not note:
-            raise ValueError("NOTE_NOT_FOUND")
-
-        user_id = note.user_id
-        await _apply_file_kind_rule(s, user_id, note)
-        if note.status not in ACTIVE_STATUSES:
-            await s.commit()
-            await s.refresh(note)
-            return {
-                "note_id": note.id,
-                "status": note.status,
-                "applied_tags": [],
-                "matched_domain": None,
-                "match_mode": None,
-            }
-
-        dom_mode, dom_tag, dom_domain = await _domain_suggestion(user_id, note)
-        applied_tags: list[str] = []
-        if dom_mode == "auto" and dom_tag:
-            tag = await _get_or_create_tag(s, user_id, dom_tag)
-            if all(t.id != tag.id for t in note.tags):
-                note.tags.append(tag)
-                applied_tags.append(tag.name)
-
-        sys_tag = await _apply_auto_rules_to_note(user_id, note)
-        if sys_tag:
-            tag = await _get_or_create_tag(s, user_id, sys_tag)
-            if all(t.id != tag.id for t in note.tags):
-                note.tags.append(tag)
-                applied_tags.append(tag.name)
-
-        await s.commit()
-        await s.refresh(note)
-        return {
-            "note_id": note.id,
-            "status": note.status,
-            "applied_tags": applied_tags,
-            "matched_domain": dom_domain,
-            "match_mode": dom_mode,
-        }
 
 def _active_filter():
     return Note.status.in_(ACTIVE_STATUSES)
@@ -332,189 +109,6 @@ async def list_tags(user_id: int, query: str | None, limit: int, offset: int) ->
         total = int((await s.execute(q_total)).scalar_one())
         items = list((await s.execute(q_items)).scalars().all())
         return items, total
-
-async def add_tag_to_note(user_id: int, note_id: int, tag_name: str) -> None:
-    name = tag_name.strip()
-    if not name:
-        raise ValueError("empty tag")
-    if not name.startswith("#"):
-        name = "#" + name
-    if len(name) > 32:
-        raise ValueError("tag too long")
-
-    async with SessionLocal() as s:
-        res = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id).options(selectinload(Note.tags)))
-        note = res.scalar_one()
-        tag = await _get_or_create_tag(s, user_id, name)
-
-        if all(t.id != tag.id for t in note.tags):
-            note.tags.append(tag)
-
-        await s.commit()
-
-async def remove_tag_from_note(user_id: int, note_id: int, tag_name: str) -> None:
-    name = tag_name.strip()
-    if not name:
-        raise ValueError("empty tag")
-    if not name.startswith("#"):
-        name = "#" + name
-    async with SessionLocal() as s:
-        res = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id).options(selectinload(Note.tags)))
-        note = res.scalar_one()
-        note.tags = [t for t in note.tags if t.name != name]
-        await s.commit()
-
-
-async def move_note_to_folder(user_id: int, note_id: int, folder_id: int | None) -> None:
-    async with SessionLocal() as s:
-        res = await s.execute(
-            select(Note).where(Note.id == note_id, Note.user_id == user_id)
-        )
-        note = res.scalar_one_or_none()
-        if not note:
-            raise ValueError("NOTE_NOT_FOUND")
-
-        target_folder_id = int(folder_id) if folder_id else 0
-        if target_folder_id:
-            res_folder = await s.execute(
-                select(Folder).where(Folder.id == target_folder_id, Folder.user_id == user_id)
-            )
-            folder = res_folder.scalar_one_or_none()
-            if not folder:
-                raise ValueError("FOLDER_NOT_FOUND")
-            note.folder_id = target_folder_id
-        else:
-            note.folder_id = None
-
-        await s.commit()
-
-    if target_folder_id:
-        file_kind = derive_file_kind_from_note(note)
-        if file_kind:
-            await record_observed_pattern(
-                user_id,
-                file_kind=file_kind,
-                action="move_to_folder",
-                target_id=str(target_folder_id),
-            )
-
-
-async def replace_note_tags(user_id: int, note_id: int, tag_names: list[str]) -> Note:
-    """Replace note tags with the provided list.
-
-    Used by the manual inbox flow (PATCH /api/notes/{id}).
-    - Normalizes tag names (#prefix, trimming)
-    - De-duplicates while preserving order
-    - Creates missing tags for the user
-    """
-    # Normalize + validate
-    norm: list[str] = []
-    seen: set[str] = set()
-    for raw in (tag_names or []):
-        name = (raw or "").strip()
-        if not name:
-            continue
-        if not name.startswith("#"):
-            name = "#" + name
-        if len(name) > 32:
-            raise ValueError("tag too long")
-        if name not in seen:
-            seen.add(name)
-            norm.append(name)
-
-    async with SessionLocal() as s:
-        res = await s.execute(
-            select(Note)
-            .where(Note.id == note_id, Note.user_id == user_id)
-            .options(selectinload(Note.tags))
-        )
-        note = res.scalar_one()
-
-        tags: list[Tag] = []
-        for name in norm:
-            tags.append(await _get_or_create_tag(s, user_id, name))
-
-        # Relationship is loaded via selectinload, safe to replace.
-        note.tags = tags
-        await s.commit()
-
-        # Re-load with tags eagerly to avoid async lazy-load issues.
-        res2 = await s.execute(
-            select(Note)
-            .where(Note.id == note_id, Note.user_id == user_id)
-            .options(selectinload(Note.tags))
-        )
-        return res2.scalar_one()
-
-async def toggle_pin(user_id: int, note_id: int) -> bool:
-    async with SessionLocal() as s:
-        res = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id))
-        note = res.scalar_one()
-        note.is_pinned = not note.is_pinned
-        await s.commit()
-        return bool(note.is_pinned)
-
-async def archive_note(user_id: int, note_id: int) -> None:
-    async with SessionLocal() as s:
-        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="archived"))
-        if res.rowcount == 0:
-            await s.rollback()
-            raise ValueError("NOTE_NOT_FOUND")
-        await s.commit()
-
-async def unarchive_note(user_id: int, note_id: int) -> None:
-    async with SessionLocal() as s:
-        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
-        if res.rowcount == 0:
-            await s.rollback()
-            raise ValueError("NOTE_NOT_FOUND")
-        await s.commit()
-
-async def delete_note(user_id: int, note_id: int) -> None:
-    # soft delete to allow Undo
-    async with SessionLocal() as s:
-        res_note = await s.execute(select(Note).where(Note.id == note_id, Note.user_id == user_id))
-        note = res_note.scalar_one_or_none()
-        if not note:
-            raise ValueError("NOTE_NOT_FOUND")
-        file_kind = file_kind_from_note(file_name=note.file_name, mime=note.mime, text=note.text)
-
-        await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="deleted"))
-        await s.commit()
-
-    await record_observed_pattern(
-        user_id,
-        file_kind=file_kind,
-        action="delete",
-        target_id="trash",
-    )
-
-async def restore_note(user_id: int, note_id: int) -> None:
-    async with SessionLocal() as s:
-        res = await s.execute(update(Note).where(Note.id == note_id, Note.user_id == user_id).values(status="active"))
-        if res.rowcount == 0:
-            await s.rollback()
-            raise ValueError("NOTE_NOT_FOUND")
-        await s.commit()
-
-async def purge_deleted(user_id: int) -> int:
-    async with SessionLocal() as s:
-        res = await s.execute(select(func.count()).select_from(Note).where(Note.user_id==user_id, Note.status=="deleted"))
-        cnt = int(res.scalar_one())
-        await s.execute(delete(Note).where(Note.user_id == user_id, Note.status == "deleted"))
-        await s.commit()
-        return cnt
-
-async def delete_all_user_data(user_id: int) -> int:
-    async with SessionLocal() as s:
-        res = await s.execute(select(func.count()).select_from(Note).where(Note.user_id == user_id))
-        cnt = int(res.scalar_one())
-        await s.execute(delete(Note).where(Note.user_id == user_id))
-        await s.execute(delete(Tag).where(Tag.user_id == user_id))
-        await s.commit()
-        return cnt
-
-import asyncio
 
 def note_to_out(note: Note, suggested_tag: str | None = None, suggested_domain: str | None = None):
     from worknotes.schemas import NoteOut
