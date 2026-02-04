@@ -30,6 +30,7 @@ import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
 import useInboxBulkActions from "./hooks/useInboxBulkActions";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
+import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
 import useInboxToastUndo from "./hooks/useInboxToastUndo";
 import { useInboxFocusDerived } from "./hooks/useInboxFocusDerived";
 import useInboxFocusNotes from "./hooks/useInboxFocusNotes";
@@ -848,6 +849,35 @@ export default function ProcessInbox(props: { token: string }) {
     focusAudioIds,
     setImageModal,
   });
+  const {
+    focusArchive,
+    focusIgnore,
+    focusResolve,
+    focusResolveBulk,
+    focusTag,
+    focusDelete,
+    applyFocusBulkArchive,
+    applyFocusBulkIgnore,
+  } = useInboxFocusItemActions({
+    focusId,
+    focusItem,
+    focusIds,
+    focusIndex,
+    setResumeFocus,
+    setTagModal,
+    setConfirmDelete,
+    openArchiveConfirm,
+    setPendingFocusAction,
+    clearPendingFocusAction,
+    onIgnore,
+    applyBulkIgnore,
+    triggerFocusShake,
+    showToast,
+    clearSelection,
+    closeFocus,
+    openResolve,
+    openResolveBulk,
+  });
   useEffect(() => {
     if (!resolveOpen) return;
     void loadDomains();
@@ -870,7 +900,7 @@ export default function ProcessInbox(props: { token: string }) {
     updateMetrics();
     window.addEventListener("scroll", updateMetrics, { passive: true });
     window.addEventListener("resize", updateMetrics);
-    return () => {
+  return () => {
       window.removeEventListener("scroll", updateMetrics);
       window.removeEventListener("resize", updateMetrics);
     };
@@ -961,7 +991,7 @@ export default function ProcessInbox(props: { token: string }) {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+  return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     applyFocusBulkArchive,
     applyFocusBulkIgnore,
@@ -989,7 +1019,7 @@ export default function ProcessInbox(props: { token: string }) {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+  return () => window.removeEventListener("keydown", onKeyDown);
   }, [clearSelection, focusOpen, hasSelection]);
   const resolveNote = resolveNoteId ? noteById.get(resolveNoteId) ?? null : null;
   const resolvePreviewTitle = resolveNoteId
@@ -1089,69 +1119,14 @@ export default function ProcessInbox(props: { token: string }) {
         if (!cancelled) {
           showToast(formatErrorMessage(e, "Не удалось загрузить детали заметки"));
         }
-      } finally {
-        if (!cancelled) setFocusBusy(false);
-      }
-    })();
-    return () => {
+    } finally {
+      if (!cancelled) setFocusBusy(false);
+    }
+  })();
+  return () => {
       cancelled = true;
     };
   }, [focusIds.join(","), noteById, props.token]);
-
-  function focusArchive() {
-    if (!focusId) return;
-    openArchiveConfirm([focusId]);
-  }
-  async function focusIgnore() {
-    if (!focusItem) return;
-    const removedId = focusItem.note_id ?? 0;
-    if (!removedId) return;
-    setPendingFocusAction("ignore", [removedId]);
-    const ok = await onIgnore(focusItem, true);
-    clearPendingFocusAction();
-    if (!ok) {
-      triggerFocusShake([removedId]);
-      return;
-    }
-    clearSelection();
-    closeFocus();
-  }
-  function focusResolve() {
-    if (!focusItem) return;
-    setResumeFocus({ ids: focusIds, index: focusIndex });
-    closeFocus();
-    openResolve(focusItem);
-  }
-  function focusResolveBulk() {
-    if (!focusIds.length) return;
-    closeFocus();
-    openResolveBulk(focusIds);
-  }
-  function focusTag() {
-    if (!focusId) return;
-    setTagModal({ open: true, noteIds: [focusId] });
-  }
-  function focusDelete() {
-    if (!focusId) return;
-    setConfirmDelete({ open: true, noteIds: [focusId] });
-  }
-  function applyFocusBulkArchive() {
-    if (!focusIds.length) return;
-    openArchiveConfirm(focusIds);
-  }
-  async function applyFocusBulkIgnore() {
-    if (!focusIds.length) return;
-    setPendingFocusAction("bulk-ignore", focusIds);
-    const result = await applyBulkIgnore(focusIds);
-    clearPendingFocusAction();
-    if (!result) return;
-    if (result.failed.length) {
-      triggerFocusShake(result.failed.map((entry) => entry.id));
-      showToast("Не удалось, попробуйте ещё раз.");
-    }
-    clearSelection();
-    closeFocus();
-  }
   return (
     <AppShell
       title="Ручная очередь"

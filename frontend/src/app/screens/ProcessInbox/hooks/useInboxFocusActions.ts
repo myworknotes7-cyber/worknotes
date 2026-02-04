@@ -1,4 +1,4 @@
-﻿import { useCallback, type Dispatch, type SetStateAction } from "react";
+import { useCallback, type Dispatch, type SetStateAction } from "react";
 import { FOCUS_PRESS_MS, FOCUS_PULSE_MS, FOCUS_REMOVE_ANIM_MS, FOCUS_SHAKE_MS, type PreviewItem } from "../utils/inboxUtils";
 import type { NoteItem } from "../../../api/notes";
 
