@@ -6,8 +6,7 @@ import ToastUndo from "../../components/ToastUndo";
 import ConfirmSheet from "../../components/ConfirmSheet";
 import { resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../../api/inbox";
 import { DomainRule, createDomainRule, listDomains, listDomainRules, updateDomainRule } from "../../api/domains";
-import { deleteNote, archiveNote, unarchiveNote, restoreNote, getNote, NoteItem } from "../../api/notes";
-import { addTag, removeTag } from "../../api/tags";
+import { getNote, NoteItem } from "../../api/notes";
 import { createFileKindRule } from "../../api/fileKindRules";
 import { HttpError } from "../../api/http";
 import {
@@ -30,6 +29,7 @@ import ProcessFiltersSheet from "./components/ProcessFiltersSheet";
 import useInboxResolve from "./hooks/useInboxResolve";
 import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
+import useInboxBulkActions from "./hooks/useInboxBulkActions";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -218,30 +218,41 @@ export default function ProcessInbox(props: { token: string }) {
       setUndoBusy(false);
     }
   }
-  async function runBulkOperation(
-    ids: number[],
-    op: (id: number) => Promise<void>,
-    errorFallback: string
-  ): Promise<{ succeeded: number[]; failed: Array<{ id: number; error: string }> }> {
-    const queue = [...ids];
-    const succeeded: number[] = [];
-    const failed: Array<{ id: number; error: string }> = [];
-    const concurrency = Math.min(4, queue.length);
-    const runWorker = async () => {
-      while (queue.length) {
-        const id = queue.shift();
-        if (!id) continue;
-        try {
-          await op(id);
-          succeeded.push(id);
-        } catch (e: any) {
-          failed.push({ id, error: formatErrorMessage(e, errorFallback) });
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: concurrency }, runWorker));
-    return { succeeded, failed };
-  }
+  const {
+    applyBulkIgnore,
+    applyBulkArchive,
+    applyBulkDelete,
+    applyBulkTag,
+    confirmArchiveApply,
+    confirmIgnoreApply,
+  } = useInboxBulkActions({
+    token: props.token,
+    actionBusy,
+    focusIds,
+    setActionBusy,
+    setBulkReport,
+    setSelected,
+    setSelectionBarHidden,
+    setConfirmArchive,
+    setConfirmIgnore,
+    setConfirmDelete,
+    setTagModal,
+    setTagValue,
+    setLocalTags,
+    setPreviewItems,
+    showToast,
+    clearSelection,
+    closeFocus,
+    loadPreview,
+    formatErrorMessage,
+    triggerFocusShake,
+    triggerFocusPulse,
+    setPendingFocusAction,
+    clearPendingFocusAction,
+    getTagValue: () => tagValue,
+    getConfirmArchiveIds: () => confirmArchive.noteIds,
+    getConfirmIgnoreIds: () => confirmIgnore.noteIds,
+  });
   function trackRuleSuggestion(ruleIdRaw: string | number | null | undefined, domain?: string | null) {
     const ruleId = ruleIdRaw != null ? String(ruleIdRaw).trim() : "";
     if (!ruleId || ruleSuggestion) return;
@@ -1119,282 +1130,6 @@ export default function ProcessInbox(props: { token: string }) {
   function openArchiveConfirm(noteIds: number[]) {
     if (!noteIds.length) return;
     setConfirmArchive({ open: true, noteIds });
-  }
-  async function applyBulkIgnore(noteIds: number[]) {
-    if (!props.token || actionBusy || !noteIds.length) return;
-    const focusActionType = focusIds.length > 1 ? "bulk-ignore" : "ignore";
-    setPendingFocusAction(focusActionType, noteIds);
-    setActionBusy(true);
-    try {
-      const targets = [...noteIds];
-      const result = await runBulkOperation(
-        targets,
-        async (id) => {
-          await ignoreAutoSort(props.token, { note_id: id, ignored: true });
-        },
-        "Не удалось применить игнор"
-      );
-      if (result.failed.length) {
-        setBulkReport({ title: "Ошибки при игноре", failed: result.failed });
-        setSelected(
-          result.failed.reduce<Record<number, true>>((acc, entry) => {
-            acc[entry.id] = true;
-            return acc;
-          }, {})
-        );
-        setSelectionBarHidden(false);
-        if (focusIds.length) {
-          triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("Не удалось, попробуйте ещё раз.");
-        }
-      } else {
-        setBulkReport(null);
-        clearSelection();
-      }
-      await loadPreview();
-      if (result.succeeded.length) {
-        const message = result.failed.length
-          ? `Игнор: ${result.succeeded.length}, ошибки: ${result.failed.length}`
-          : `Игнор: ${result.succeeded.length}`;
-        showToast(message, async () => {
-          for (const id of result.succeeded) {
-            await ignoreAutoSort(props.token, { note_id: id, ignored: false });
-          }
-          await loadPreview();
-          showToast("Откат выполнен.");
-        });
-      } else if (result.failed.length) {
-        showToast("Не удалось применить игнор.");
-      }
-      return result;
-    } finally {
-      setActionBusy(false);
-      clearPendingFocusAction();
-    }
-  }
-  async function applyBulkArchive(noteIds: number[]) {
-    if (!props.token || actionBusy || !noteIds.length) return;
-    const focusActionType = focusIds.length > 1 ? "bulk-archive" : "archive";
-    setPendingFocusAction(focusActionType, noteIds);
-    setActionBusy(true);
-    try {
-      const targets = [...noteIds];
-      const result = await runBulkOperation(
-        targets,
-        (id) => archiveNote(props.token, id),
-        "Не удалось архивировать"
-      );
-      if (result.failed.length) {
-        setBulkReport({ title: "Ошибки при архивировании", failed: result.failed });
-        setSelected(
-          result.failed.reduce<Record<number, true>>((acc, entry) => {
-            acc[entry.id] = true;
-            return acc;
-          }, {})
-        );
-        setSelectionBarHidden(false);
-        if (focusIds.length) {
-          triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("Не удалось, попробуйте ещё раз.");
-        }
-      } else {
-        setBulkReport(null);
-        clearSelection();
-      }
-      await loadPreview();
-      if (result.succeeded.length) {
-        const message = result.failed.length
-          ? `Архив: ${result.succeeded.length}, ошибки: ${result.failed.length}`
-          : `Архив: ${result.succeeded.length}`;
-        showToast(message, async () => {
-          for (const id of result.succeeded) {
-            await unarchiveNote(props.token, id);
-          }
-          await loadPreview();
-          showToast("Откат выполнен.");
-        });
-      } else if (result.failed.length) {
-        showToast("Не удалось архивировать.");
-      }
-      return result;
-    } finally {
-      setActionBusy(false);
-      clearPendingFocusAction();
-    }
-  }
-  async function confirmArchiveApply() {
-    if (!confirmArchive.noteIds.length) return;
-    const ids = [...confirmArchive.noteIds];
-    setConfirmArchive({ open: false, noteIds: [] });
-    const focusActionType = focusIds.length > 1 ? "bulk-archive" : "archive";
-    setPendingFocusAction(focusActionType, ids);
-    const result = await applyBulkArchive(ids);
-    clearPendingFocusAction();
-    if (!result) return;
-    if (result.failed.length && focusIds.length) {
-      triggerFocusShake(result.failed.map((entry) => entry.id));
-      showToast("Не удалось, попробуйте ещё раз.");
-    }
-    if (focusIds.length) {
-      clearSelection();
-      closeFocus();
-    }
-  }
-  async function confirmIgnoreApply() {
-    if (!confirmIgnore.noteIds.length) return;
-    const ids = [...confirmIgnore.noteIds];
-    setConfirmIgnore({ open: false, noteIds: [] });
-    setPendingFocusAction("bulk-ignore", ids);
-    const result = await applyBulkIgnore(ids);
-    clearPendingFocusAction();
-    if (!result) return;
-    if (result.failed.length) {
-      triggerFocusShake(result.failed.map((entry) => entry.id));
-      showToast("Не удалось, попробуйте ещё раз.");
-    }
-    clearSelection();
-    closeFocus();
-  }
-  async function applyBulkDelete(noteIds: number[]) {
-    if (!props.token || actionBusy || !noteIds.length) return;
-    const inFocus = focusIds.length > 0;
-    const focusActionType = focusIds.length > 1 ? "bulk-delete" : "delete";
-    setPendingFocusAction(focusActionType, noteIds);
-    setActionBusy(true);
-    try {
-      const targets = [...noteIds];
-      const result = await runBulkOperation(
-        targets,
-        (id) => deleteNote(props.token, id),
-        "Не удалось удалить"
-      );
-      setConfirmDelete({ open: false, noteIds: [] });
-      if (result.failed.length) {
-        setBulkReport({ title: "Ошибки при удалении", failed: result.failed });
-        if (!inFocus) {
-          setSelected(
-            result.failed.reduce<Record<number, true>>((acc, entry) => {
-              acc[entry.id] = true;
-              return acc;
-            }, {})
-          );
-          setSelectionBarHidden(false);
-        }
-        if (focusIds.length) {
-          triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("Не удалось, попробуйте ещё раз.");
-        }
-      } else {
-        setBulkReport(null);
-        clearSelection();
-      }
-      if (inFocus) {
-        clearSelection();
-        closeFocus();
-      }
-      await loadPreview();
-      if (result.succeeded.length) {
-        const message = result.failed.length
-          ? `Удалено: ${result.succeeded.length}, ошибки: ${result.failed.length}`
-          : `Удалено: ${result.succeeded.length}`;
-        showToast(message, async () => {
-          for (const id of result.succeeded) {
-            await restoreNote(props.token, id);
-          }
-          await loadPreview();
-          showToast("Откат выполнен.");
-        });
-      } else if (result.failed.length) {
-        showToast("Не удалось удалить.");
-      }
-      return result;
-    } finally {
-      setActionBusy(false);
-      clearPendingFocusAction();
-    }
-  }
-  async function applyBulkTag(noteIds: number[]) {
-    const normalized = normalizeTagName(tagValue);
-    if (!props.token || actionBusy || !noteIds.length || !normalized) return;
-    const inFocus = focusIds.length > 0;
-    if (isSystemTag(normalized)) {
-      showToast("Системные типы нельзя назначать вручную.");
-      return;
-    }
-    setActionBusy(true);
-    try {
-      const targets = [...noteIds];
-      const result = await runBulkOperation(
-        targets,
-        async (id) => {
-          await addTag(props.token, id, normalized);
-        },
-        "Не удалось добавить тег"
-      );
-      setTagValue("");
-      setTagModal({ open: false, noteIds: [] });
-      if (focusIds.length && result.succeeded.length) {
-        triggerFocusPulse(result.succeeded);
-      }
-      if (result.failed.length) {
-        setBulkReport({ title: "Ошибки при добавлении тега", failed: result.failed });
-        if (!inFocus) {
-          setSelected(
-            result.failed.reduce<Record<number, true>>((acc, entry) => {
-              acc[entry.id] = true;
-              return acc;
-            }, {})
-          );
-          setSelectionBarHidden(false);
-        }
-        if (focusIds.length) {
-          triggerFocusShake(result.failed.map((entry) => entry.id));
-          showToast("Не удалось, попробуйте ещё раз.");
-        }
-      } else {
-        setBulkReport(null);
-        clearSelection();
-      }
-      if (inFocus) {
-        clearSelection();
-        closeFocus();
-      }
-      await loadPreview();
-      if (result.succeeded.length) {
-        setPreviewItems((prev) =>
-          prev.map((item) => {
-            const id = item.note_id ?? 0;
-            if (!id || !result.succeeded.includes(id)) return item;
-            const merged = Array.from(new Set([...(item.tags_to_add ?? []), normalized]));
-            return { ...item, tags_to_add: merged };
-          })
-        );
-        setLocalTags((prev) => {
-          const next: Record<number, string[]> = { ...prev };
-          for (const id of result.succeeded) {
-            const existing = next[id] ?? [];
-            if (!existing.includes(normalized)) next[id] = [...existing, normalized];
-          }
-          return next;
-        });
-        const message = result.failed.length
-          ? `Тег: ${normalized} (${result.succeeded.length}, ошибки: ${result.failed.length})`
-          : `Тег добавлен: ${normalized}`;
-        showToast(message, async () => {
-          for (const id of result.succeeded) {
-            await removeTag(props.token, id, normalized);
-          }
-          await loadPreview();
-          showToast("Откат выполнен.");
-        });
-      } else if (result.failed.length) {
-        showToast("Не удалось добавить тег.");
-      }
-      return result;
-    } finally {
-      setActionBusy(false);
-      clearPendingFocusAction();
-    }
   }
   function openFocusIds(ids: number[], startId?: number, fromSelection = false) {
     if (!ids.length) return;
