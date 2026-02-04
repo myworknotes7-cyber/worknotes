@@ -1,10 +1,9 @@
 ﻿import type { RefObject } from "react";
 
-import { Card, Spacer } from "../../../../ui/primitives";
 import type { NoteItem } from "../../../api/notes";
 import type { GroupKey, PreviewItem } from "../utils/inboxUtils";
 
-import InboxItem from "./InboxItem";
+import InboxGroups from "./InboxGroups";
 
 export type InboxGroup = {
   key: GroupKey;
@@ -50,43 +49,22 @@ export default function InboxList(props: {
   } = props;
 
   return (
-    <div className="col mt-3" ref={listRef}>
-      {groups.map((group, index) => (
-        <Card
-          key={group.key}
-          data-testid={`manual-group-${group.key}`}
-          className={`p-3 ${index < groups.length - 1 ? "mb-3" : ""}`.trim()}
-        >
-          <div className="font-semibold">{group.label}</div>
-          <div className="col mt-2.5">
-            {group.topSpacer ? <Spacer height={group.topSpacer} /> : null}
-            {group.visibleItems.map((item) => {
-              const noteId = item.note_id ?? 0;
-              const note = noteById.get(noteId) ?? null;
-              return (
-                <InboxItem
-                  key={noteId}
-                  item={item}
-                  note={note}
-                  mode={mode}
-                  hasSelection={hasSelection}
-                  selectedIds={selectedIds}
-                  checked={!!selected[noteId]}
-                  active={activeId === noteId}
-                  ignoreBusyId={ignoreBusyId}
-                  onActivate={onActivate}
-                  onSelect={onSelect}
-                  onOpenFocus={onOpenFocus}
-                  onOpenResolve={onOpenResolve}
-                  onOpenImage={onOpenImage}
-                  onIgnore={onIgnore}
-                />
-              );
-            })}
-            {group.bottomSpacer ? <Spacer height={group.bottomSpacer} /> : null}
-          </div>
-        </Card>
-      ))}
-    </div>
+    <InboxGroups
+      groups={groups}
+      listRef={listRef}
+      noteById={noteById}
+      mode={mode}
+      hasSelection={hasSelection}
+      selected={selected}
+      selectedIds={selectedIds}
+      activeId={activeId}
+      ignoreBusyId={ignoreBusyId}
+      onActivate={onActivate}
+      onSelect={onSelect}
+      onOpenFocus={onOpenFocus}
+      onOpenResolve={onOpenResolve}
+      onOpenImage={onOpenImage}
+      onIgnore={onIgnore}
+    />
   );
 }
