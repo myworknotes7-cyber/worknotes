@@ -1,4 +1,4 @@
-import { Button, Card, Input, Select } from "../../../ui/primitives";
+import { Button, Card, Input, Select } from "../../../../ui/primitives";
 import type { DomainRule } from "../../api/domains";
 
 type SettingsDomainRulesCardProps = {

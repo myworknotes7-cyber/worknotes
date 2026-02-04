@@ -1,4 +1,4 @@
-import { Card } from "../../../ui/primitives";
+import { Card } from "../../../../ui/primitives";
 
 export default function SettingsPrivacyCard() {
   return (

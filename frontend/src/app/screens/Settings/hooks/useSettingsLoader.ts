@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { getRules, type UserRules } from "../../api/rules";
-import { listDomainRules, type DomainRule } from "../../api/domains";
-import { getSubscription, getTributeLinks, type Subscription, type TributeLinks } from "../../api/subscription";
+import { getRules, type UserRules } from "../../../api/rules";
+import { listDomainRules, type DomainRule } from "../../../api/domains";
+import { getSubscription, getTributeLinks, type Subscription, type TributeLinks } from "../../../api/subscription";
 
 export default function useSettingsLoader(token: string) {
   const [rules, setRulesState] = useState<UserRules | null>(null);

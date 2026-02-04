@@ -1,4 +1,4 @@
-import { Button, Card } from "../../../ui/primitives";
+import { Button, Card } from "../../../../ui/primitives";
 
 type SettingsDataCardProps = {
   purged: string;

@@ -1,4 +1,4 @@
-import { Button, Card } from "../../../ui/primitives";
+import { Button, Card } from "../../../../ui/primitives";
 import type { Subscription, TributeLinks } from "../../api/subscription";
 
 type SettingsSubscriptionCardProps = {

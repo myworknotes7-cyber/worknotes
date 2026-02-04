@@ -1,4 +1,4 @@
-import { Button } from "../../../ui/primitives";
+import { Button } from "../../../../ui/primitives";
 
 type SettingsDangerZoneProps = {
   confirm: boolean;

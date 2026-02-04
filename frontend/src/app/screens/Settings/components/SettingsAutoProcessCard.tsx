@@ -1,4 +1,4 @@
-import { Card } from "../../../ui/primitives";
+import { Card } from "../../../../ui/primitives";
 import Toggle from "../../components/Toggle";
 import type { UserRules } from "../../api/rules";
 
