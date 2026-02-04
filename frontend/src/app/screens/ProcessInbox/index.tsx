@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell";
 import ToastUndo from "../../components/ToastUndo";
 import ConfirmSheet from "../../components/ConfirmSheet";
-import { ignoreAutoSort } from "../../api/inbox";
 import { getNote, NoteItem } from "../../api/notes";
 import { Button, Input, Select } from "../../../ui/primitives";
 import { DisplayNote } from "../../../shared/lib/noteDisplay";
@@ -24,6 +23,7 @@ import useInboxConfirmations from "./hooks/useInboxConfirmations";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxDomains from "./hooks/useInboxDomains";
 import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
+import useInboxIgnoreAction from "./hooks/useInboxIgnoreAction";
 import useInboxKeyboardShortcuts from "./hooks/useInboxKeyboardShortcuts";
 import useInboxObservedPatterns from "./hooks/useInboxObservedPatterns";
 import useInboxResolveFlow from "./hooks/useInboxResolveFlow";
@@ -126,7 +126,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [localTags, setLocalTags] = useState<Record<number, string[]>>({});
   const [actionBusy, setActionBusy] = useState(false);
-  const [ignoreBusyId, setIgnoreBusyId] = useState<number | null>(null);
   const [focusIds, setFocusIds] = useState<number[]>([]);
   const [focusIndex, setFocusIndex] = useState(0);
   const [focusNote, setFocusNote] = useState<NoteItem | null>(null);
@@ -266,36 +265,16 @@ export default function ProcessInbox(props: { token: string }) {
       const file = note.mime ? `${note.file_name} (${note.mime})` : note.file_name;
       if (!parts.includes(file)) parts.push(file);
     }
-    return parts.join(" · ");
+    return parts.join(" ? ");
   }
-  async function onIgnore(item: PreviewItem, ignored: boolean): Promise<boolean> {
-    if (!props.token || ignoreBusyId) return false;
-    const noteId = item.note_id ?? 0;
-    if (!noteId) return false;
-    setIgnoreBusyId(noteId);
-    try {
-      await ignoreAutoSort(props.token, { note_id: noteId, ignored });
-      setPreviewItems((prev) => {
-        if (!showIgnored && ignored) {
-          return prev.filter((entry) => entry.note_id !== noteId);
-        }
-        return prev.map((entry) => (entry.note_id === noteId ? { ...entry, ignored } : entry));
-      });
-      await loadPreview();
-      const message = ignored ? "Игнор включен" : "Игнор снят";
-      showToast(message, async () => {
-        await ignoreAutoSort(props.token, { note_id: noteId, ignored: !ignored });
-        await loadPreview();
-        showToast("Игнор отменен.");
-      });
-      return true;
-    } catch (e: any) {
-      showToast(formatErrorMessage(e, "Не удалось применить игнор"));
-      return false;
-    } finally {
-      setIgnoreBusyId(null);
-    }
-  }
+  const { onIgnore, ignoreBusyId } = useInboxIgnoreAction({
+    token: props.token,
+    showIgnored,
+    setPreviewItems,
+    loadPreview,
+    showToast,
+    formatErrorMessage,
+  });
   const manualItems = useMemo(
     () => previewItems.filter(isManualCandidate).filter((item) => showIgnored || !item.ignored),
     [previewItems, showIgnored]
