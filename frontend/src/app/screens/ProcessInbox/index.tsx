@@ -33,6 +33,7 @@ import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxToastUndo from "./hooks/useInboxToastUndo";
 import { useInboxFocusDerived } from "./hooks/useInboxFocusDerived";
 import useInboxFocusNotes from "./hooks/useInboxFocusNotes";
+import useInboxFocusMedia from "./hooks/useInboxFocusMedia";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -158,13 +159,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [focusPressedAction, setFocusPressedAction] = useState<string | null>(null);
   const [focusPulseIds, setFocusPulseIds] = useState<Record<number, true>>({});
   const [focusShakeIds, setFocusShakeIds] = useState<Record<number, true>>({});
-  const [focusAudioStatus, setFocusAudioStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [focusAudioError, setFocusAudioError] = useState<string | null>(null);
-  const [focusAudioStatusMulti, setFocusAudioStatusMulti] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [focusAudioErrorMulti, setFocusAudioErrorMulti] = useState<string | null>(null);
-  const [focusAudioIndex, setFocusAudioIndex] = useState(0);
-  const [focusInlineAudioId, setFocusInlineAudioId] = useState<number | null>(null);
-  const [focusInlineImageId, setFocusInlineImageId] = useState<number | null>(null);
   const [imageModal, setImageModal] = useState<{ open: boolean; src: string; title: string }>({
     open: false,
     src: "",
@@ -749,9 +743,6 @@ export default function ProcessInbox(props: { token: string }) {
       return slice;
     });
   }, [grouped, rowHeight, viewportEnd, viewportStart]);
-  useEffect(() => {
-    setFocusInlineAudioId(null);
-  }, [focusIds.join(",")]);
   const syncFocusSelection = useCallback(
     (nextSelectedIds: number[]) => {
       if (!focusOpen || !focusSelectionMode) return;
@@ -833,6 +824,29 @@ export default function ProcessInbox(props: { token: string }) {
     previewItems,
     noteById,
     getFocusNote,
+  });
+  const {
+    focusAudioStatus,
+    setFocusAudioStatus,
+    focusAudioError,
+    setFocusAudioError,
+    focusAudioStatusMulti,
+    setFocusAudioStatusMulti,
+    focusAudioErrorMulti,
+    setFocusAudioErrorMulti,
+    focusAudioIndex,
+    setFocusAudioIndex,
+    focusInlineAudioId,
+    setFocusInlineAudioId,
+    focusInlineImageId,
+    setFocusInlineImageId,
+  } = useInboxFocusMedia({
+    focusId,
+    focusIds,
+    focusMulti,
+    focusAudioEligible,
+    focusAudioIds,
+    setImageModal,
   });
   useEffect(() => {
     if (!resolveOpen) return;
@@ -1084,21 +1098,6 @@ export default function ProcessInbox(props: { token: string }) {
     };
   }, [focusIds.join(","), noteById, props.token]);
 
-  useEffect(() => {
-    setFocusAudioStatus("idle");
-    setFocusAudioError(null);
-  }, [focusId, focusAudioEligible]);
-  useEffect(() => {
-    setFocusAudioStatusMulti("idle");
-    setFocusAudioErrorMulti(null);
-    setFocusAudioIndex(0);
-  }, [focusMulti, focusAudioIds.join(",")]);
-  useEffect(() => {
-    setFocusInlineImageId(null);
-  }, [focusIds.join(","), focusMulti]);
-  useEffect(() => {
-    setImageModal({ open: false, src: "", title: "" });
-  }, [focusId, focusMulti]);
   function focusArchive() {
     if (!focusId) return;
     openArchiveConfirm([focusId]);
