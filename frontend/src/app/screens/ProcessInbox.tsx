@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
@@ -43,6 +43,9 @@ import {
 import { Button, Card, Checkbox, Input, Radio, Select, Spacer } from "../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
+import { AudioPlayer, FileVisual, ImageViewer } from "./ProcessInbox/components/MediaPreview";
+import InboxList from "./ProcessInbox/components/InboxList";
+import InboxToolbar from "./ProcessInbox/components/InboxToolbar";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -85,272 +88,6 @@ import {
   type SortMode,
   type TagState,
 } from "./ProcessInbox/utils/inboxUtils";
-function AudioPlayer(props: {
-  src: string;
-  hasPrev?: boolean;
-  hasNext?: boolean;
-  onPrev?: () => void;
-  onNext?: () => void;
-  autoPlay?: boolean;
-  onLoadStart?: () => void;
-  onCanPlay?: () => void;
-  onError?: () => void;
-}) {
-  const { src, hasPrev, hasNext, onPrev, onNext, autoPlay, onLoadStart, onCanPlay, onError } = props;
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [current, setCurrent] = useState(0);
-  const [volume, setVolume] = useState(1);
-  const [muted, setMuted] = useState(false);
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.pause();
-    setPlaying(false);
-    setCurrent(0);
-    setDuration(0);
-  }, [src]);
-  useEffect(() => {
-    if (!autoPlay) return;
-    const audio = audioRef.current;
-    if (!audio) return;
-    const play = async () => {
-      try {
-        await audio.play();
-        setPlaying(true);
-      } catch {
-        setPlaying(false);
-      }
-    };
-    void play();
-  }, [autoPlay, src]);
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    function handleTime() {
-      setCurrent(audio.currentTime || 0);
-    }
-    function handleMeta() {
-      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
-    }
-    function handleEnded() {
-      setPlaying(false);
-    }
-    function handleVolume() {
-      setVolume(audio.volume);
-      setMuted(audio.muted);
-    }
-    audio.addEventListener("timeupdate", handleTime);
-    audio.addEventListener("loadedmetadata", handleMeta);
-    audio.addEventListener("ended", handleEnded);
-    audio.addEventListener("volumechange", handleVolume);
-    return () => {
-      audio.removeEventListener("timeupdate", handleTime);
-      audio.removeEventListener("loadedmetadata", handleMeta);
-      audio.removeEventListener("ended", handleEnded);
-      audio.removeEventListener("volumechange", handleVolume);
-    };
-  }, []);
-  async function togglePlay() {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) {
-      try {
-        await audio.play();
-        setPlaying(true);
-      } catch {
-        setPlaying(false);
-      }
-    } else {
-      audio.pause();
-      setPlaying(false);
-    }
-  }
-  function updateSeek(next: number) {
-    const audio = audioRef.current;
-    if (!audio || !Number.isFinite(next)) return;
-    audio.currentTime = next;
-    setCurrent(next);
-  }
-  function updateVolume(next: number) {
-    const audio = audioRef.current;
-    if (!audio || !Number.isFinite(next)) return;
-    audio.volume = Math.min(1, Math.max(0, next));
-    if (audio.volume == 0) audio.muted = true;
-    else audio.muted = false;
-  }
-  function toggleMute() {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.muted = !audio.muted;
-    setMuted(audio.muted);
-  }
-  return (
-    <div className="flex flex-nowrap items-center gap-1 rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface2)] px-2 py-1 w-full max-w-full">
-      <button
-        type="button"
-        className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
-        onClick={hasPrev ? onPrev : undefined}
-        disabled={!hasPrev}
-        aria-label="Предыдущий трек"
-      >
-        <TrackPreviousIcon width={13} height={13} className="text-[var(--text)]" />
-      </button>
-      <button
-        type="button"
-        className="h-7 w-7 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
-        onClick={togglePlay}
-        aria-label={playing ? "Пауза" : "Воспроизвести"}
-      >
-        {playing ? <PauseIcon width={15} height={15} /> : <PlayIcon width={15} height={15} />}
-      </button>
-      <div className={`flex items-center gap-0.5 shrink-0 ${playing ? "" : "opacity-40"}`} aria-hidden="true">
-        <span className={`h-1.5 w-0.5 rounded-full bg-[var(--muted)] ${playing ? "animate-pulse" : ""}`} style={{ animationDelay: "0ms" }} />
-        <span className={`h-2.5 w-0.5 rounded-full bg-[var(--muted)] ${playing ? "animate-pulse" : ""}`} style={{ animationDelay: "120ms" }} />
-        <span className={`h-1.5 w-0.5 rounded-full bg-[var(--muted)] ${playing ? "animate-pulse" : ""}`} style={{ animationDelay: "240ms" }} />
-      </div>
-      <div className="text-[10px] tabular-nums min-w-[44px] shrink-0 whitespace-nowrap">
-        -{formatPlayerTime(Math.max(0, duration - current))}
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={Math.max(0.1, duration || 0)}
-        step={0.1}
-        value={Math.min(current, duration || 0)}
-        onChange={(e) => updateSeek(Number(e.target.value))}
-        className="flex-1 min-w-[64px] accent-[var(--accent)]"
-        aria-label="Перемотка"
-      />
-      <button
-        type="button"
-        className={`h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center ${muted ? "opacity-60" : ""}`}
-        onClick={toggleMute}
-        aria-label={muted ? "Включить звук" : "Выключить звук"}
-      >
-        <SpeakerLoudIcon width={13} height={13} />
-      </button>
-      <input
-        type="range"
-        min={0}
-        max={1}
-        step={0.01}
-        value={muted ? 0 : volume}
-        onChange={(e) => updateVolume(Number(e.target.value))}
-        className="w-12 min-w-[36px] accent-[var(--accent)]"
-        aria-label="Громкость"
-      />
-      <button
-        type="button"
-        className="h-6 w-6 shrink-0 rounded-full bg-[var(--surface)] border border-[var(--glass-border)] flex items-center justify-center"
-        onClick={hasNext ? onNext : undefined}
-        disabled={!hasNext}
-        aria-label="Следующий трек"
-      >
-        <TrackNextIcon width={13} height={13} className="text-[var(--text)]" />
-      </button>
-      <audio
-        ref={audioRef}
-        src={src}
-        preload="metadata"
-        onLoadStart={onLoadStart}
-        onCanPlay={onCanPlay}
-        onError={onError}
-      />
-    </div>
-  );
-}
-function ImageViewer(props: {
-  src: string;
-  testId?: string;
-  onOpen?: () => void;
-  showLink?: boolean;
-  linkLabel?: string;
-  heightClass?: string;
-}) {
-  const { src, testId, onOpen, showLink, linkLabel, heightClass } = props;
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  useEffect(() => {
-    if (!src) {
-      setStatus("error");
-      return;
-    }
-    setStatus("loading");
-  }, [src]);
-  return (
-    <div data-testid={testId}>
-      {status === "loading" ? <div className="small muted mb-2">{"Загрузка изображения..."}</div> : null}
-      {status === "error" ? (
-        <div className="small text-[var(--danger)] mb-2">{"Не удалось загрузить изображение."}</div>
-      ) : null}
-      {src ? (
-        onOpen ? (
-          <button
-            type="button"
-            className="block w-full"
-            onClick={onOpen}
-            aria-label="Открыть изображение"
-          >
-            <img
-              src={src}
-              alt=""
-              className={`w-full ${heightClass || "max-h-[320px]"} object-contain rounded border border-[var(--border)] bg-[var(--surface)]`}
-              onLoad={() => setStatus("ready")}
-              onError={() => setStatus("error")}
-            />
-          </button>
-        ) : (
-          <div className="w-full">
-            <img
-              src={src}
-              alt=""
-              className={`w-full ${heightClass || "max-h-[320px]"} object-contain rounded border border-[var(--border)] bg-[var(--surface)]`}
-              onLoad={() => setStatus("ready")}
-              onError={() => setStatus("error")}
-            />
-          </div>
-        )
-      ) : null}
-      {showLink && src ? (
-        <div className="row mt-2">
-          <a href={src} target="_blank" rel="noreferrer" className="small muted underline">
-            {linkLabel || "Открыть/скачать"}
-          </a>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-function FileVisual(props: {
-  visual: { kind: string; icon: ReactNode; thumbUrl?: string };
-  size: number;
-  showThumb?: boolean;
-  iconTestId?: string;
-  thumbTestId?: string;
-}) {
-  const { visual, size, showThumb, iconTestId = "file-icon", thumbTestId = "file-thumb" } = props;
-  const sizeClass =
-    size >= 56
-      ? "h-14 w-14"
-      : size >= 36
-        ? "h-9 w-9"
-        : size >= 32
-          ? "h-8 w-8"
-          : "h-7 w-7";
-  if (showThumb && visual.kind === "image" && visual.thumbUrl) {
-    return (
-      <div className={`fileThumb ${sizeClass}`} data-testid={thumbTestId}>
-        <img src={visual.thumbUrl} alt="" className="h-full w-full object-cover" />
-      </div>
-    );
-  }
-  return (
-    <div className={`fileIcon ${sizeClass}`} data-testid={iconTestId}>
-      {visual.icon}
-    </div>
-  );
-}
 export default function ProcessInbox(props: { token: string }) {
   const nav = useNavigate();
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
@@ -2078,91 +1815,22 @@ export default function ProcessInbox(props: { token: string }) {
         <div className="relative">
           {!selectionBarHidden ? (
             <div className="selectionOverlay" data-testid="selection-toolbar">
-              <Card className="selectionCard">
-                {hasSelection ? (
-                  <div className="selectionActions" data-testid="selection-actionbar">
-                    <div data-testid="selection-count" className="flex items-center gap-2">
-                        Выбрано:
-                        <span className="pillAccent">{selectedIds.length}</span>
-                      </div>
-                    {actionBusy ? <div className="small muted">Обрабатывается...</div> : null}
-                    <Button
-                        data-testid="action-selectall"
-                        variant="ghost"
-                        title={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                        onClick={allVisibleSelected ? clearSelection : selectAllVisible}
-                        disabled={actionBusy || !filteredItems.length}
-                        aria-label={allVisibleSelected ? "Снять выделение" : "Выбрать все"}
-                      >
-                        <CheckIcon width={14} height={14} className="text-current" />
-                    </Button>
-                    <Button
-                        data-testid="action-clear-selection"
-                        variant="ghost"
-                        title="Снять выделение"
-                        onClick={clearSelection}
-                        disabled={actionBusy}
-                        aria-label="Снять выделение"
-                      >
-                        <Cross2Icon width={14} height={14} className="text-current" />
-                    </Button>
-                    <Button
-                        data-testid="selection-tag"
-                        variant="ghost"
-                        title="Тег"
-                        onClick={() => setTagModal({ open: true, noteIds: selectedIds })}
-                        disabled={actionBusy}
-                        aria-label="Тег"
-                      >
-                        <BadgeIcon width={14} height={14} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="action-focus"
-                      variant="primary"
-                      title={focusActionLabel}
-                      onClick={() => openFocusIds(selectedIds, undefined, true)}
-                      disabled={actionBusy || !focusEnabled}
-                      aria-label={focusActionLabel}
-                    >
-                      <EyeOpenIcon width={14} height={14} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-archive"
-                      variant="ghost"
-                      title="Архив"
-                      onClick={() => openArchiveConfirm(selectedIds)}
-                      disabled={actionBusy}
-                      aria-label="Архив"
-                    >
-                      <ArchiveIcon width={14} height={14} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-ignore"
-                      variant="ghost"
-                      title="Игнор"
-                      onClick={() => void applyBulkIgnore(selectedIds)}
-                      disabled={actionBusy}
-                      aria-label="Игнор"
-                    >
-                      <CircleBackslashIcon width={14} height={14} className="text-current" />
-                    </Button>
-                    <Button
-                      data-testid="selection-delete"
-                      variant="ghost"
-                      title="Удалить"
-                      onClick={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-                      disabled={actionBusy}
-                      aria-label="Удалить"
-                    >
-                      <TrashIcon width={14} height={14} className="text-current" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="selectionActions" data-testid="selection-hint">
-                    Select items for actions.
-                  </div>
-                )}
-              </Card>
+              <InboxToolbar
+                hasSelection={hasSelection}
+                selectedCount={selectedIds.length}
+                actionBusy={actionBusy}
+                allVisibleSelected={allVisibleSelected}
+                hasItems={filteredItems.length > 0}
+                focusActionLabel={focusActionLabel}
+                focusEnabled={focusEnabled}
+                onSelectAll={selectAllVisible}
+                onClearSelection={clearSelection}
+                onTag={() => setTagModal({ open: true, noteIds: selectedIds })}
+                onFocus={() => openFocusIds(selectedIds, undefined, true)}
+                onArchive={() => openArchiveConfirm(selectedIds)}
+                onIgnore={() => void applyBulkIgnore(selectedIds)}
+                onDelete={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+              />
             </div>
           ) : null}
           <div className={hasSelection ? "selectionSpacer" : undefined}>
@@ -2216,158 +1884,23 @@ export default function ProcessInbox(props: { token: string }) {
               hint={search ? "Ничего не найдено по этому запросу." : "Нет оставшихся элементов."}
             />
           ) : null}
-          <div className="col mt-3" ref={listRef}>
-            {virtualGroups.map((group, index) => (
-              <Card
-                key={group.key}
-                data-testid={`manual-group-${group.key}`}
-                className={`p-3 ${index < virtualGroups.length - 1 ? "mb-3" : ""}`.trim()}
-              >
-                <div className="font-semibold">{group.label}</div>
-                <div className="col mt-2.5">
-                  {group.topSpacer ? <Spacer height={group.topSpacer} /> : null}
-                  {group.visibleItems.map((item) => {
-                    const noteId = item.note_id ?? 0;
-                  const note = noteById.get(noteId) ?? null;
-                  const label = getNoteLabel({ ...item, ...(note ?? {}), id: noteId });
-                  const metaSource = getSourceLabel(item, note);
-                  const metaTime = formatShortDate(note?.created_at ?? "");
-                  const meta = [metaSource, metaTime].filter(Boolean).join(" · ");
-                  const suggestionTag = getSuggestionTag(item, note);
-                  const hasSuggestion = Boolean(suggestionTag) && hasHardSignal(item, note);
-                  const statusLabel = hasSuggestion ? `→ ${suggestionTag}` : "Без правила";
-                  const visual = getNoteVisual(item, note);
-                  const showThumb = mode !== "focus" && visual.kind === "image";
-                  const isIgnored = !!item.ignored;
-                  const isProcessing = note?.content_status === "processing";
-                  const ignoreBusy = ignoreBusyId === noteId;
-                  const canIgnore = !!noteId && !ignoreBusyId;
-                  const checked = !!selected[noteId];
-                  const isActive = activeId === noteId;
-                  const isSelectionMode = hasSelection;
-                  const isQueueMode = mode !== "focus" && !isSelectionMode;
-                  const isAudio = visual.kind === "audio";
-                  return (
-                    <div
-                      key={noteId}
-                      className="manualItem py-1"
-                      data-testid={`manual-item-${noteId}`}
-                      onClick={() => {
-                        setActiveId(noteId);
-                        if (isSelectionMode && selectedIds.length > 1 && selectedIds.includes(noteId)) {
-                          openFocus(item);
-                        }
-                      }}
-                    >
-                      <div
-                        className={`${isQueueMode ? "fileCard" : "fileRow"}${isActive ? " fileActive" : ""}`}
-                        data-testid={isQueueMode ? "file-card" : "file-row"}
-                      >
-                        <Checkbox
-                          checked={checked}
-                          data-testid={`manual-item-checkbox-${noteId}`}
-                          onClick={(event) => event.stopPropagation()}
-                          onChange={(e) => setSelectedFor(noteId, e.target.checked)}
-                        />
-                        <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
-                          <FileVisual visual={visual} size={isQueueMode ? 56 : 36} showThumb={showThumb} />
-                          <div className="fileMain">
-                            {visual.kind === "image" ? (
-                              <button
-                                type="button"
-                                className="fileTitle text-left"
-                                data-testid={`inbox-label-${noteId}`}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  const src = getImageSrc(noteId);
-                                  openImageModal(src, label);
-                                }}
-                              >
-                                {label}
-                              </button>
-                            ) : (
-                              <div className="fileTitle" data-testid={`inbox-label-${noteId}`}>
-                                {label}
-                              </div>
-                            )}
-                            {meta ? (
-                              <div className="fileMeta">
-                                {meta}
-                              </div>
-                            ) : null}
-                            {isQueueMode ? (
-                              <>
-                                {isProcessing ? (
-                                  <div className="fileNotice muted">Индексируется...</div>
-                                ) : null}
-                                {hasSuggestion ? (
-                                  <div className="fileStatus" data-testid="file-status-suggestion">
-                                    Предложение: {statusLabel}
-                                  </div>
-                                ) : (
-                                  <div className="fileStatus" data-testid="file-status-norule">
-                                    Без правила
-                                  </div>
-                                )}
-                                {!hasSuggestion ? (
-                                  <div className="fileHelper" data-testid="file-helper">
-                                    {HELPER_NO_RULE}
-                                  </div>
-                                ) : null}
-                                {item.needs_review ? (
-                                  <div className="fileNotice">Нужна проверка</div>
-                                ) : null}
-                                {isIgnored ? (
-                                  <div className="fileNotice muted">игнор</div>
-                                ) : null}
-                                {visual.kind === "image" ? (
-                                  <div className="mt-2" data-testid={`queue-image-preview-${noteId}`}>
-                                    <ImageViewer src={getImageSrc(noteId)} heightClass="h-24" />
-                                  </div>
-                                ) : null}
-                              </>
-                            ) : null}
-                          </div>
-                        </div>
-                        {isQueueMode ? (
-                          <div className="fileActions">
-                            {isAudio ? (
-                              <Button
-                                data-testid={`manual-listen-${noteId}`}
-                                variant="secondary"
-                                onClick={() => openFocus(item)}
-                                disabled={!noteId}
-                                aria-label="Слушать"
-                              >
-                                Слушать
-                              </Button>
-                            ) : null}
-                            <Button
-                              data-testid={`manual-resolve-${noteId}`}
-                              onClick={() => (item.conflict_reason || item.needs_review ? openResolve(item) : openFocus(item))}
-                              disabled={!noteId}
-                            >
-                              Разобрать вручную
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              data-testid={`manual-ignore-${noteId}`}
-                              onClick={() => void onIgnore(item, !isIgnored)}
-                              disabled={!canIgnore || ignoreBusy}
-                            >
-                              {isIgnored ? "Вернуть" : "Игнор"}
-                            </Button>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })}
-                {group.bottomSpacer ? <Spacer height={group.bottomSpacer} /> : null}
-              </div>
-            </Card>
-          ))}
-        </div>
+          <InboxList
+            groups={virtualGroups}
+            listRef={listRef}
+            noteById={noteById}
+            mode={mode}
+            hasSelection={hasSelection}
+            selected={selected}
+            selectedIds={selectedIds}
+            activeId={activeId}
+            ignoreBusyId={ignoreBusyId}
+            onActivate={setActiveId}
+            onSelect={setSelectedFor}
+            onOpenFocus={openFocus}
+            onOpenResolve={openResolve}
+            onOpenImage={openImageModal}
+            onIgnore={onIgnore}
+          /></div>
         {!loading && !error && (hasMorePreview || previewItems.length) ? (
           <div className="mt-2" ref={loadMoreRef}>
             <div className="small muted mb-1.5">
