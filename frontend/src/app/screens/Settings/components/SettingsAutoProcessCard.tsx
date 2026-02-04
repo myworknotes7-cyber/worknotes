@@ -1,5 +1,5 @@
 import { Card } from "../../../../ui/primitives";
-import Toggle from "../../components/Toggle";
+import Toggle from "../../../components/Toggle";
 import type { UserRules } from "../../api/rules";
 
 type SettingsAutoProcessCardProps = {
