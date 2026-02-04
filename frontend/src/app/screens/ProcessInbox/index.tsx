@@ -32,6 +32,7 @@ import useInboxBulkActions from "./hooks/useInboxBulkActions";
 import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxToastUndo from "./hooks/useInboxToastUndo";
 import { useInboxFocusDerived } from "./hooks/useInboxFocusDerived";
+import useInboxFocusNotes from "./hooks/useInboxFocusNotes";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -796,52 +797,12 @@ export default function ProcessInbox(props: { token: string }) {
   const focusActionBusy = actionBusy || !!focusPendingAction;
   const focusPendingIds = focusPendingAction?.ids ?? [];
   const focusPendingType = focusPendingAction?.type ?? "";
-  const noteById = useMemo(() => {
-    const map = new Map<number, NoteItem>();
-    for (const item of inboxItems) {
-      map.set(item.id, item);
-    }
-    return map;
-  }, [inboxItems]);
-  const [focusNotesById, setFocusNotesById] = useState<Map<number, NoteItem>>(new Map());
-  const getFocusNote = useCallback(
-    (id: number) => noteById.get(id) ?? focusNotesById.get(id) ?? null,
-    [noteById, focusNotesById]
-  );
-  useEffect(() => {
-    if (!focusIds.length || focusIds.length <= 1) {
-      setFocusNotesById(new Map());
-      return;
-    }
-    const missing = focusIds.filter((id) => !noteById.has(id));
-    if (!missing.length) {
-      setFocusNotesById(new Map());
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      const entries = await Promise.all(
-        missing.map(async (id) => {
-          try {
-            const note = await getNote(props.token, id);
-            return note ? ([id, note] as const) : null;
-          } catch {
-            return null;
-          }
-        })
-      );
-      if (cancelled) return;
-      const map = new Map<number, NoteItem>();
-      for (const entry of entries) {
-        if (entry) map.set(entry[0], entry[1]);
-      }
-      setFocusNotesById(map);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [focusIds.join(","), noteById, props.token]);
-
+  const { noteById, getFocusNote } = useInboxFocusNotes({
+    focusIds,
+    inboxItems,
+    token: props.token,
+    getNote,
+  });
   const {
     focusId,
     focusItem,
