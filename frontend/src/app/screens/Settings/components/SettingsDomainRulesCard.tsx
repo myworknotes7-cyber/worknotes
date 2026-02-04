@@ -40,13 +40,13 @@ export default function SettingsDomainRulesCard({
 }: SettingsDomainRulesCardProps) {
   return (
     <Card id="domains" className="p-4">
-      <div className="font-bold">РџСЂР°РІРёР»Р° РґРѕРјРµРЅРѕРІ</div>
+      <div className="font-bold">Правила доменов</div>
       <div className="small mt-1.5">
-        Р”РѕР±Р°РІСЊС‚Рµ РґРѕРјРµРЅ (РЅР°РїСЂРёРјРµСЂ, test.ru) Рё РІС‹Р±РµСЂРёС‚Рµ СЂРµР¶РёРј: Р°РІС‚Рѕ вЂ” Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё СЃС‚Р°РІРёС‚СЊ С‚РµРі; РїСЂРµРґР»Р°РіР°С‚СЊ вЂ” РїРѕРєР°Р·С‹РІР°С‚СЊ С‚РµРі
-        РІ СЂСѓС‡РЅРѕРј СЂР°Р·Р±РѕСЂРµ; РІСЂСѓС‡РЅСѓСЋ вЂ” С‚РѕР»СЊРєРѕ РІСЂСѓС‡РЅСѓСЋ.
+        Добавьте домен (например, test.ru) и выберите режим: авто — автоматически ставить тег; предлагать — показывать тег
+        в ручном разборе; вручную — только вручную.
         <br />
         <span className="muted">
-          Р›РёРјРёС‚С‹ Р±РµСЃРїР»Р°С‚РЅРѕРіРѕ С‚Р°СЂРёС„Р°: РґРѕ 2 РїСЂР°РІРёР», Р°РІС‚Рѕ Р·Р°РїСЂРµС‰С‘РЅ, РЅР° Р“Р»Р°РІРЅРѕР№ вЂ” 1 Р·Р°РєСЂРµРїР»РµРЅРёРµ. РћСЃС‚Р°Р»СЊРЅРѕРµ вЂ” Pro.
+          Лимиты бесплатного тарифа: до 2 правил, авто запрещён, на Главной — 1 закрепление. Остальное — Pro.
         </span>
       </div>
       <div className="col mt-2.5">
@@ -54,31 +54,31 @@ export default function SettingsDomainRulesCard({
           placeholder="domain.ru"
           value={newDomain}
           onChange={(e) => onNewDomainChange(e.target.value)}
-          aria-label="РќРѕРІС‹Р№ РґРѕРјРµРЅ"
+          aria-label="Новый домен"
         />
         <div className="row">
           <Select
             className="flex-1"
             value={newMode}
             onChange={(e) => onNewModeChange(e.target.value as any)}
-            aria-label="Р РµР¶РёРј"
+            aria-label="Режим"
             disabled={busy}
           >
-            <option value="auto">Р°РІС‚Рѕ</option>
-            <option value="suggest">РїСЂРµРґР»Р°РіР°С‚СЊ</option>
-            <option value="manual">РІСЂСѓС‡РЅСѓСЋ</option>
+            <option value="auto">авто</option>
+            <option value="suggest">предлагать</option>
+            <option value="manual">вручную</option>
           </Select>
           <Input
             placeholder="#tag"
             value={newTag}
             onChange={(e) => onNewTagChange(e.target.value)}
             className="flex-1"
-            aria-label="РќРѕРІС‹Р№ С‚РµРі"
+            aria-label="Новый тег"
           />
         </div>
         <div className="row">
           <Button variant="secondary" className="flex-1 text-left justify-start" onClick={onToggleSub} disabled={busy}>
-            РџРѕРґРґРѕРјРµРЅС‹: <b>{newSub ? "РґР°" : "РЅРµС‚"}</b>
+            Поддомены: <b>{newSub ? "да" : "нет"}</b>
           </Button>
           <Button
             variant="secondary"
@@ -86,11 +86,11 @@ export default function SettingsDomainRulesCard({
             onClick={onTogglePinned}
             disabled={busy}
           >
-            РќР° Р“Р»Р°РІРЅРѕР№: <b>{newPinned ? "РґР°" : "РЅРµС‚"}</b>
+            На Главной: <b>{newPinned ? "да" : "нет"}</b>
           </Button>
         </div>
         <Button variant="primary" disabled={busy} onClick={onAddRule}>
-          Р”РѕР±Р°РІРёС‚СЊ РїСЂР°РІРёР»Рѕ
+          Добавить правило
         </Button>
       </div>
       {saved ? <div className="small mt-2">{saved}</div> : null}
@@ -102,8 +102,8 @@ export default function SettingsDomainRulesCard({
                 {r.domain} <span className="muted">В· {r.mode}</span>
               </div>
               <div className="small mt-1.5">
-                РўРµРі: <b>{r.tag_name}</b> В· РџРѕРґРґРѕРјРµРЅС‹: {r.include_subdomains ? "РґР°" : "РЅРµС‚"} В· РќР° Р“Р»Р°РІРЅРѕР№:{" "}
-                {r.is_pinned ? "РґР°" : "РЅРµС‚"}
+                Тег: <b>{r.tag_name}</b> · Поддомены: {r.include_subdomains ? "да" : "нет"} · На Главной:{" "}
+                {r.is_pinned ? "да" : "нет"}
               </div>
               <div className="row mt-2.5">
                 <Button
@@ -112,16 +112,16 @@ export default function SettingsDomainRulesCard({
                   disabled={busy}
                   onClick={() => onToggleRulePinned(r)}
                 >
-                  {r.is_pinned ? "РЈР±СЂР°С‚СЊ СЃ Р“Р»Р°РІРЅРѕР№" : "РџРѕРєР°Р·Р°С‚СЊ РЅР° Р“Р»Р°РІРЅРѕР№"}
+                  {r.is_pinned ? "Убрать с Главной" : "Показать на Главной"}
                 </Button>
                 <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => onDeleteRule(r)}>
-                  РЈРґР°Р»РёС‚СЊ
+                  Удалить
                 </Button>
               </div>
             </Card>
           ))
         ) : (
-          <div className="small mt-2">РџСЂР°РІРёР» РґРѕРјРµРЅРѕРІ РїРѕРєР° РЅРµС‚.</div>
+          <div className="small mt-2">Правил доменов пока нет.</div>
         )}
       </div>
     </Card>

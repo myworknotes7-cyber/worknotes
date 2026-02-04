@@ -276,7 +276,7 @@ const [subMsg, setSubMsg] = useState("");
   async function refreshSubscription() {
     const s = await getSubscription(props.token);
     setSub(s);
-    setSubMsg("РћР±РЅРѕРІР»РµРЅРѕ");
+    setSubMsg("Обновлено");
     setTimeout(() => setSubMsg(""), 1200);
   }
   function handleOpenPro() {
@@ -314,7 +314,7 @@ const [subMsg, setSubMsg] = useState("");
     const res = await purgeDeleted(props.token);
     invalidateSummaryCache();
     invalidatePinnedDomainsCache();
-    setPurged(`РћС‡РёС‰РµРЅРѕ: ${res.purged}`);
+    setPurged(`Очищено: ${res.purged}`);
     setTimeout(() => setPurged(""), 1600);
   }
   async function handleDevSeed() {
@@ -322,7 +322,7 @@ const [subMsg, setSubMsg] = useState("");
     setDevMsg("");
     try {
       await devSeed(props.token, true);
-      setDevMsg("Р“РѕС‚РѕРІРѕ. РџРµСЂРµР·Р°РіСЂСѓР¶Р°СЋ...");
+      setDevMsg("Готово. Перезагружаю...");
       nav("/");
       setTimeout(() => window.location.reload(), 100);
     } catch (e: any) {

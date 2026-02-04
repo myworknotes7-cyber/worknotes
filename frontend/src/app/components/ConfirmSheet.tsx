@@ -30,7 +30,7 @@ export default function ConfirmSheet(props: {
 
       <div className="row mt-3">
         <Button className="flex-1" onClick={props.onCancel} data-testid={cancelTestId}>
-          РћС‚РјРµРЅР°
+          Отмена
         </Button>
         <Button className="flex-1" variant={confirmVariant} onClick={props.onConfirm} data-testid={confirmTestId}>
           {props.confirmText}

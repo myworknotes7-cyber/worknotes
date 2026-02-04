@@ -193,7 +193,7 @@ export default function useInboxDomains(params: {
       setDomains([]);
       setDomainRules([]);
       setDomainsStatus("error");
-      setDomainsError("РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РґРѕРјРµРЅС‹. РџРѕРІС‚РѕСЂРёС‚СЊ?");
+      setDomainsError("Не удалось загрузить домены. Повторить?");
     }
   }, [domainsStatus, token]);
 
@@ -210,11 +210,11 @@ export default function useInboxDomains(params: {
         const domain = createRuleDomain.trim();
         const tag = normalizeTagName(createRuleTag);
         if (!domain) {
-          setCreateRuleError("Р’РІРµРґРёС‚Рµ РґРѕРјРµРЅ.");
+          setCreateRuleError("Введите домен.");
           return;
         }
         if (!tag) {
-          setCreateRuleError("Р’РІРµРґРёС‚Рµ С‚РµРі.");
+          setCreateRuleError("Введите тег.");
           return;
         }
         await createDomainRule(token, {
@@ -227,7 +227,7 @@ export default function useInboxDomains(params: {
       } else {
         let kind = createRuleFileKind.trim();
         if (!kind) {
-          setCreateRuleError("Р’РІРµРґРёС‚Рµ С‚РёРї РёР»Рё СЂР°СЃС€РёСЂРµРЅРёРµ.");
+          setCreateRuleError("Введите тип или расширение.");
           return;
         }
         if (!kind.includes("/") && !kind.startsWith(".")) {
@@ -235,7 +235,7 @@ export default function useInboxDomains(params: {
         }
         const target = createRuleTarget.trim();
         if (!target) {
-          setCreateRuleError("Р’С‹Р±РµСЂРёС‚Рµ С†РµР»РµРІСѓСЋ РїР°РїРєСѓ.");
+          setCreateRuleError("Выберите целевую папку.");
           return;
         }
         await createFileKindRule(token, {
@@ -244,7 +244,7 @@ export default function useInboxDomains(params: {
           target_id: target,
         });
       }
-      showToast("РџСЂР°РІРёР»Рѕ СЃРѕР·РґР°РЅРѕ.");
+      showToast("Правило создано.");
       closeCreateRule();
       void loadDomains();
     } catch (e: any) {
@@ -254,14 +254,14 @@ export default function useInboxDomains(params: {
           e.detail === "RULE_DUPLICATE" ||
           e.detail?.startsWith("RULE_CONFLICT")
         ) {
-          const msg = "РџРѕС…РѕР¶РµРµ РїСЂР°РІРёР»Рѕ СѓР¶Рµ СЃСѓС‰РµСЃС‚РІСѓРµС‚.";
+          const msg = "Похожее правило уже существует.";
           showToast(msg);
           setCreateRuleError(msg);
           return;
         }
         return;
       }
-      setCreateRuleError(formatErrorMessage(e, "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕР·РґР°С‚СЊ РїСЂР°РІРёР»Рѕ."));
+      setCreateRuleError(formatErrorMessage(e, "Не удалось создать правило."));
     } finally {
       setCreateRuleBusy(false);
       clearPendingFocusAction();
@@ -291,11 +291,11 @@ export default function useInboxDomains(params: {
       const rules = await listDomainRules(token);
       const rule = rules.find((item) => String(item.id) === ruleSuggestion.ruleId);
       if (!rule) {
-        showToast("РџСЂР°РІРёР»Рѕ РЅРµ РЅР°Р№РґРµРЅРѕ.");
+        showToast("Правило не найдено.");
         return;
       }
       if (rule.mode === "auto") {
-        showToast("РџСЂР°РІРёР»Рѕ СѓР¶Рµ РїСЂРёРјРµРЅСЏРµС‚СЃСЏ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё.");
+        showToast("Правило уже применяется автоматически.");
         return;
       }
       await updateDomainRule(token, rule.id, {
@@ -305,10 +305,10 @@ export default function useInboxDomains(params: {
         include_subdomains: rule.include_subdomains,
         is_pinned: rule.is_pinned,
       });
-      showToast(`РџСЂР°РІРёР»Рѕ РґР»СЏ ${rule.domain} РІРєР»СЋС‡РµРЅРѕ РІ Р°РІС‚РѕСЂР°Р·Р±РѕСЂ.`);
+      showToast(`Правило для ${rule.domain} включено в авторазбор.`);
       await loadPreview();
     } catch (e: any) {
-      showToast(formatErrorMessage(e, "РќРµ СѓРґР°Р»РѕСЃСЊ РѕР±РЅРѕРІРёС‚СЊ РїСЂР°РІРёР»Рѕ"));
+      showToast(formatErrorMessage(e, "Не удалось обновить правило"));
     } finally {
       setRuleSuggestion(null);
       setRuleSuggestionBusy(false);

@@ -94,13 +94,13 @@ export default function useInboxResolveFlow(params: {
   let resolveDisabledReason: string | null = null;
   if (resolveOpen) {
     if (!resolveTargets.length) {
-      resolveDisabledReason = "РќРµС‚ Р·Р°РјРµС‚РѕРє РґР»СЏ СЂР°Р·Р±РѕСЂР°";
+      resolveDisabledReason = "Нет заметок для разбора";
     } else if (domainsStatus === "loading" && !domains.length) {
-      resolveDisabledReason = "Р”РѕРјРµРЅС‹ Р·Р°РіСЂСѓР¶Р°СЋС‚СЃСЏ";
+      resolveDisabledReason = "Домены загружаются";
     } else if (domainsStatus === "error" && !domains.length) {
-      resolveDisabledReason = "РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РґРѕРјРµРЅС‹. РџРѕРІС‚РѕСЂРёС‚Рµ РїРѕРїС‹С‚РєСѓ.";
+      resolveDisabledReason = "Не удалось загрузить домены. Повторите попытку.";
     } else if (!resolveChoice.domain) {
-      resolveDisabledReason = "Р’С‹Р±РµСЂРёС‚Рµ РґРѕРјРµРЅ";
+      resolveDisabledReason = "Выберите домен";
     }
   }
 
@@ -185,8 +185,8 @@ export default function useInboxResolveFlow(params: {
         await Promise.all(Array.from({ length: concurrency }, runWorker));
         setResolveReport(failed.length ? { failed } : null);
         const message = failed.length
-          ? `Р Р°Р·СЂСѓР»РµРЅРѕ: ${resolved.length}, РѕС€РёР±РєРё: ${failed.length}`
-          : `Р Р°Р·СЂСѓР»РµРЅРѕ: ${resolved.length}`;
+          ? `Разрулено: ${resolved.length}, ошибки: ${failed.length}`
+          : `Разрулено: ${resolved.length}`;
         showToast(
           message,
           runIds.length
@@ -195,7 +195,7 @@ export default function useInboxResolveFlow(params: {
                   await undoAutoSort(token, runId);
                 }
                 await loadPreview();
-                showToast("РћС‚РєР°С‚ РІС‹РїРѕР»РЅРµРЅ.");
+                showToast("Откат выполнен.");
               }
             : null
         );
@@ -224,12 +224,12 @@ export default function useInboxResolveFlow(params: {
       const addedCount = res.added_tags?.length ?? 0;
       const runId = res.run_id ?? null;
       showToast(
-        `РџСЂРёРјРµРЅРµРЅРѕ: ${addedCount}`,
+        `Применено: ${addedCount}`,
         runId
           ? async () => {
               await undoAutoSort(token, runId);
               await loadPreview();
-              showToast("РћС‚РєР°С‚ РІС‹РїРѕР»РЅРµРЅ.");
+              showToast("Откат выполнен.");
             }
           : null
       );

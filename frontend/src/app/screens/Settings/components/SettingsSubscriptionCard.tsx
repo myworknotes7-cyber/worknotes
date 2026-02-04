@@ -18,22 +18,22 @@ export default function SettingsSubscriptionCard({
 }: SettingsSubscriptionCardProps) {
   return (
     <Card className="p-4">
-      <div className="font-bold">РџРѕРґРїРёСЃРєР° Pro</div>
+      <div className="font-bold">Подписка Pro</div>
       <div className="small mt-1.5">
-        Pro РІРєР»СЋС‡Р°РµС‚: РїСЂР°РІРёР»Р° РґРѕРјРµРЅРѕРІ, Р°РІС‚РѕСЂР°Р·Р±РѕСЂ (РїРѕ С‚РёРїР°Рј/РїСЂР°РІРёР»Р°Рј), Р±С‹СЃС‚СЂС‹Рµ РїР°РїРєРё РЅР° Р“Р»Р°РІРЅРѕР№.
+        Pro включает: правила доменов, авторазбор (по типам/правилам), быстрые папки на Главной.
       </div>
       {!sub ? (
-        <div className="small mt-2.5">Р—Р°РіСЂСѓР·РєР° СЃС‚Р°С‚СѓСЃР°вЂ¦</div>
+        <div className="small mt-2.5">Загрузка статуса…</div>
       ) : (
         <div className="mt-2.5">
           <div className="row items-center">
             <div className="font-bold">
               {sub.plan === "pro" && (sub.status === "active" || sub.status === "canceled")
-                ? "Pro Р°РєС‚РёРІРµРЅ"
-                : "Р‘РµСЃРїР»Р°С‚РЅС‹Р№"}
+                ? "Pro активен"
+                : "Бесплатный"}
             </div>
             <div className="muted small ml-auto">
-              {sub.current_period_end ? `РґРѕ ${new Date(sub.current_period_end).toLocaleDateString()}` : ""}
+              {sub.current_period_end ? `до ${new Date(sub.current_period_end).toLocaleDateString()}` : ""}
             </div>
           </div>
           <div className="row mt-2.5">
@@ -42,16 +42,16 @@ export default function SettingsSubscriptionCard({
               disabled={!links?.telegram_url && !links?.web_url}
               onClick={onOpenPro}
             >
-              РџРѕР»СѓС‡РёС‚СЊ Pro
+              Получить Pro
             </Button>
             <Button variant="secondary" onClick={onRefresh}>
-              РћР±РЅРѕРІРёС‚СЊ
+              Обновить
             </Button>
           </div>
           {subMsg ? <div className="small mt-2">{subMsg}</div> : null}
           {!links?.telegram_url && !links?.web_url ? (
             <div className="small mt-2">
-              РЎСЃС‹Р»РєР° РѕРїР»Р°С‚С‹ РЅРµ РЅР°СЃС‚СЂРѕРµРЅР° (РЅСѓР¶РЅС‹ TRIBUTE_* РїРµСЂРµРјРµРЅРЅС‹Рµ РЅР° backend).
+              Ссылка оплаты не настроена (нужны TRIBUTE_* переменные на backend).
             </div>
           ) : null}
         </div>

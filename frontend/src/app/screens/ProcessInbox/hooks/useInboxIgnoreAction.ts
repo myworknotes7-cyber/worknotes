@@ -28,15 +28,15 @@ export default function useInboxIgnoreAction(params: {
           return prev.map((entry) => (entry.note_id === noteId ? { ...entry, ignored } : entry));
         });
         await loadPreview();
-        const message = ignored ? "РРіРЅРѕСЂ РІРєР»СЋС‡РµРЅ" : "РРіРЅРѕСЂ СЃРЅСЏС‚";
+        const message = ignored ? "Игнор включен" : "Игнор снят";
         showToast(message, async () => {
           await ignoreAutoSort(token, { note_id: noteId, ignored: !ignored });
           await loadPreview();
-          showToast("РРіРЅРѕСЂ РѕС‚РјРµРЅРµРЅ.");
+          showToast("Игнор отменен.");
         });
         return true;
       } catch (e: any) {
-        showToast(formatErrorMessage(e, "РќРµ СѓРґР°Р»РѕСЃСЊ РїСЂРёРјРµРЅРёС‚СЊ РёРіРЅРѕСЂ"));
+        showToast(formatErrorMessage(e, "Не удалось применить игнор"));
         return false;
       } finally {
         setIgnoreBusyId(null);
