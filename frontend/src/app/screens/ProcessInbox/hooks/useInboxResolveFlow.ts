@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { resolveAutoSortApply, undoAutoSort } from "../../../api/inbox";
-import type { ResolveChoice } from "../../../components/ResolveModal";
+import type { ResolveChoice, ResolveRule } from "../../../components/ResolveModal";
 import type { NoteItem } from "../../../api/notes";
 import type { PreviewItem } from "../utils/inboxUtils";
 
@@ -13,7 +13,11 @@ export default function useInboxResolveFlow(params: {
   resolveChoice: ResolveChoice;
   resolveLoading: boolean;
   resolveTargets: PreviewItem[];
+  domains: string[];
   domainsStatus: "idle" | "loading" | "error" | "ready";
+  domainsError: string | null;
+  resolveRules: ResolveRule[];
+  resolveError: string | null;
   previewItems: PreviewItem[];
   noteById: Map<number, NoteItem>;
   resumeFocus: { ids: number[]; index: number } | null;
@@ -33,6 +37,8 @@ export default function useInboxResolveFlow(params: {
   formatResolveError: (err: any) => string;
   trackRuleSuggestion: (ruleId: string | number | null | undefined, domain?: string | null) => void;
   showToast: (message: string, undo?: (() => Promise<void>) | null) => void;
+  loadDomains: () => Promise<void>;
+  updateResolveChoice: (next: ResolveChoice) => void;
   loadPreview: () => Promise<void>;
   clearSelection: () => void;
   getNoteLabel: (note: PreviewItem & Partial<NoteItem> & { id: number }) => string;
@@ -47,7 +53,11 @@ export default function useInboxResolveFlow(params: {
     resolveChoice,
     resolveLoading,
     resolveTargets,
+    domains,
     domainsStatus,
+    domainsError,
+    resolveRules,
+    resolveError,
     previewItems,
     noteById,
     resumeFocus,
@@ -67,6 +77,8 @@ export default function useInboxResolveFlow(params: {
     formatResolveError,
     trackRuleSuggestion,
     showToast,
+    loadDomains,
+    updateResolveChoice,
     loadPreview,
     clearSelection,
     getNoteLabel,
@@ -79,7 +91,6 @@ export default function useInboxResolveFlow(params: {
     ? getNoteLabel({ ...resolveItem, ...resolveNote, id: resolveNoteId })
     : "";
   const resolvePreviewSubtitle = noteMeta(resolveNote);
-
   let resolveDisabledReason: string | null = null;
   if (resolveOpen) {
     if (!resolveTargets.length) {
@@ -241,6 +252,52 @@ export default function useInboxResolveFlow(params: {
     }
   };
 
+  const resolveModalProps = useMemo(
+    () => ({
+      open: resolveOpen,
+      mode: resolveMode,
+      noteId: resolveNoteId,
+      targetIds: resolveTargetIds,
+      domains,
+      domainsStatus,
+      domainsError,
+      rules: resolveRules,
+      primaryDomain: resolveItem?.primary_domain,
+      previewTitle: resolvePreviewTitle,
+      previewSubtitle: resolvePreviewSubtitle,
+      domainsMessage: null,
+      choice: resolveChoice,
+      busy: resolveLoading,
+      error: resolveError ?? null,
+      applyDisabledReason: resolveDisabledReason,
+      topAligned: true,
+      onRetryDomains: loadDomains,
+      onClose: closeResolve,
+      onApply: onResolveApply,
+      onChange: updateResolveChoice,
+    }),
+    [
+      resolveDisabledReason,
+      closeResolve,
+      domains,
+      domainsError,
+      domainsStatus,
+      loadDomains,
+      onResolveApply,
+      resolveChoice,
+      resolveLoading,
+      resolveMode,
+      resolveNoteId,
+      resolvePreviewSubtitle,
+      resolvePreviewTitle,
+      resolveRules,
+      resolveTargetIds,
+      resolveItem,
+      updateResolveChoice,
+      resolveError,
+    ]
+  );
+
   return {
     resolveNoteId,
     resolveNote,
@@ -251,5 +308,6 @@ export default function useInboxResolveFlow(params: {
     openResolveBulk,
     closeResolve,
     onResolveApply,
+    resolveModalProps,
   };
 }

@@ -1,20 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell";
-import ToastUndo from "../../components/ToastUndo";
-import ConfirmSheet from "../../components/ConfirmSheet";
 import { getNote, NoteItem } from "../../api/notes";
-import { Button, Input, Select } from "../../../ui/primitives";
-import { DisplayNote } from "../../../shared/lib/noteDisplay";
-import ProcessInboxQueue from "./components/ProcessInboxQueue";
 import FocusPanel from "./components/FocusPanel";
-import InboxResolveModal from "./components/InboxResolveModal";
-import CreateRuleModal from "./components/CreateRuleModal";
-import ConfirmDeleteModal from "./components/ConfirmDeleteModal";
-import ImagePreviewModal from "./components/ImagePreviewModal";
-import TagModal from "./components/TagModal";
+import ProcessInboxOverlays from "./components/ProcessInboxOverlays";
 import ObservedPatternBanner from "./components/ObservedPatternBanner";
-import ProcessFiltersSheet from "./components/ProcessFiltersSheet";
+import ProcessInboxQueueView from "./components/ProcessInboxQueueView";
 import useInboxResolve from "./hooks/useInboxResolve";
 import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
@@ -24,6 +15,7 @@ import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxDomains from "./hooks/useInboxDomains";
 import useInboxDomainRulesUI from "./hooks/useInboxDomainRulesUI";
 import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
+import useInboxFocusPanelProps from "./hooks/useInboxFocusPanelProps";
 import useInboxIgnoreAction from "./hooks/useInboxIgnoreAction";
 import useInboxKeyboardShortcuts from "./hooks/useInboxKeyboardShortcuts";
 import useInboxListRendering from "./hooks/useInboxListRendering";
@@ -34,6 +26,7 @@ import { useInboxFocusDerived } from "./hooks/useInboxFocusDerived";
 import useInboxFocusNotes from "./hooks/useInboxFocusNotes";
 import useInboxFocusMedia from "./hooks/useInboxFocusMedia";
 import useInboxScrollMetrics from "./hooks/useInboxScrollMetrics";
+import { formatInboxErrorMessage, formatResolveError } from "./utils/inboxErrors";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -192,20 +185,8 @@ export default function ProcessInbox(props: { token: string }) {
   const [scrollTop, setScrollTop] = useState<number>(() => (typeof window !== "undefined" ? window.scrollY : 0));
   const [listOffsetTop, setListOffsetTop] = useState(0);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  function formatErrorMessage(err: any, fallback: string) {
-    const detail = err?.detail || err?.message;
-    if (detail === "NOTE_NOT_FOUND") return "Заметка не найдена";
-    return detail || fallback;
-  }
-  function formatResolveError(err: any) {
-    const detail = err?.detail || err?.message || "";
-    if (detail === "note not found" || detail === "NOTE_NOT_FOUND") return "Заметка не найдена";
-    if (detail === "plan has no items") return "Нет элементов для разбора";
-    if (detail === "conflict_domain_not_allowed") return "Недопустимый домен";
-    if (detail === "chosen_rule_id not in chosen_domain") return "Правило не относится к выбранному домену";
-    if (!resolveChoice.domain) return "Выберите домен";
-    return detail || "Не удалось применить разбор";
-  }
+  const formatErrorMessage = formatInboxErrorMessage;
+  const resolveErrorFormatter = (err: any) => formatResolveError(err, resolveChoice.domain);
   const { toastOpen, setToastOpen, toastMsg, showToast, runUndo, undoBusy, canUndo } = useInboxToastUndo({
     formatErrorMessage,
     undoErrorFallback: "Failed to undo action",
@@ -304,9 +285,6 @@ export default function ProcessInbox(props: { token: string }) {
   const focusEnabled = selectedIds.length >= 1;
   const focusActionLabel = selectedIds.length > 1 ? "Разобрать выбранные" : "Разобрать вручную";
   const focusActionBusy = actionBusy || !!focusPendingAction;
-  const focusPendingIds = focusPendingAction?.ids ?? [];
-  const focusPendingType = focusPendingAction?.type ?? "";
-
   const {
     focusId,
     focusItem,
@@ -314,12 +292,9 @@ export default function ProcessInbox(props: { token: string }) {
     focusSingle,
     focusMulti,
     focusVisual,
-    focusDisplayNote,
-    focusDisplayItem,
     focusDisplayTitle,
     focusDisplayType,
     focusDisplaySource,
-    focusDisplayPreview,
     focusSubtitle,
     focusAudioEligible,
     focusAudioSrc,
@@ -327,8 +302,6 @@ export default function ProcessInbox(props: { token: string }) {
     focusImageSrc,
     focusDisplayItems,
     focusAudioIds,
-    focusAudioCurrentId,
-    focusAudioMultiSrc,
     focusAggregate,
   } = useInboxFocusDerived({
     focusIds,
@@ -422,11 +395,11 @@ export default function ProcessInbox(props: { token: string }) {
     resolveNote,
     resolvePreviewTitle,
     resolvePreviewSubtitle,
-    resolveDisabledReason,
     openResolve,
     openResolveBulk,
     closeResolve,
     onResolveApply,
+    resolveModalProps,
   } = useInboxResolveFlow({
     token: props.token,
     resolveOpen,
@@ -436,7 +409,10 @@ export default function ProcessInbox(props: { token: string }) {
     resolveChoice,
     resolveLoading,
     resolveTargets,
+    domains,
     domainsStatus,
+    domainsError,
+    resolveRules,
     previewItems,
     noteById,
     resumeFocus,
@@ -453,13 +429,16 @@ export default function ProcessInbox(props: { token: string }) {
     setFocusIndex,
     defaultResolveChoice,
     defaultResolveChoiceForItems,
-    formatResolveError,
+    formatResolveError: resolveErrorFormatter,
     trackRuleSuggestion,
     showToast,
+    loadDomains,
+    updateResolveChoice,
     loadPreview,
     clearSelection,
     getNoteLabel,
     noteMeta,
+    resolveError,
   });
   const {
     focusAudioStatus,
@@ -513,7 +492,54 @@ export default function ProcessInbox(props: { token: string }) {
     openResolve,
     openResolveBulk,
   });
-
+  const { focusPanelProps } = useInboxFocusPanelProps({
+    focusOpen,
+    focusPendingAction,
+    focusMulti,
+    focusCount,
+    focusSubtitle,
+    focusDisplayItems,
+    focusAggregate,
+    selected,
+    focusInlineAudioId,
+    focusInlineImageId,
+    focusAudioStatusMulti,
+    focusAudioErrorMulti,
+    setFocusAudioStatusMulti,
+    setFocusAudioErrorMulti,
+    setFocusInlineAudioId,
+    setFocusInlineImageId,
+    setSelectedFor,
+    clearSelection,
+    closeFocus,
+    openImageModal,
+    focusVisual,
+    focusImageEligible,
+    focusImageSrc,
+    focusDisplayTitle,
+    focusDisplayType,
+    focusDisplaySource,
+    focusAudioEligible,
+    focusAudioSrc,
+    focusAudioStatus,
+    focusAudioError,
+    setFocusAudioStatus,
+    setFocusAudioError,
+    focusActionBusy,
+    focusPressedAction,
+    focusId,
+    focusIds,
+    triggerFocusPress,
+    focusResolveBulk,
+    focusResolve,
+    onCreateRule,
+    setTagModal,
+    setConfirmIgnore,
+    setConfirmDelete,
+    focusTag,
+    focusIgnore,
+    focusDelete,
+  });
   useInboxScrollMetrics({
     listRef,
     groupedLength: grouped.length,
@@ -574,247 +600,95 @@ export default function ProcessInbox(props: { token: string }) {
       back
       backFallback="/"
     >
-      <div className="col" data-testid="manual-queue">
-        <ObservedPatternBanner
-          suggestion={observedSuggestion}
-          busy={observedBusy}
-          onAccept={onAcceptObserved}
-          onDismiss={onDismissObserved}
-          onIgnore={onIgnoreObserved}
-        />
-        <div className="row gap-2.5 items-center">
-          <Input
-            data-testid="manual-search"
-            placeholder="Поиск по очереди"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Button variant="secondary" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen}>
-            Фильтры ▾
-          </Button>
-          <Button variant="secondary" onClick={() => void loadPreview()} disabled={loading}>
-            Обновить
-          </Button>
-        </div>
-        <ProcessFiltersSheet
-          open={filtersOpen}
-          draftShowIgnored={draftShowIgnored}
-          draftSortMode={draftSortMode}
-          onClose={closeFilters}
-          onReset={resetProcessFilters}
-          onApply={applyProcessFilters}
-          onDraftShowIgnoredChange={setDraftShowIgnored}
-          onDraftSortModeChange={setDraftSortMode}
-        />
-        <ProcessInboxQueue
-          listRef={listRef}
-          loadMoreRef={loadMoreRef}
-          selectionBarHidden={selectionBarHidden}
-          hasSelection={hasSelection}
-          selectedIds={selectedIds}
-          actionBusy={actionBusy}
-          allVisibleSelected={allVisibleSelected}
-          focusActionLabel={focusActionLabel}
-          focusEnabled={focusEnabled}
-          filteredItems={filteredItems}
-          loading={loading}
-          error={error}
-          search={search}
-          hasMorePreview={hasMorePreview}
-          loadMoreBusy={loadMoreBusy}
-          previewItems={previewItems}
-          inboxTotal={inboxTotal}
-          resolveReport={resolveReport}
-          bulkReport={bulkReport}
-          setResolveReport={setResolveReport}
-          setBulkReport={setBulkReport}
-          onSelectAll={() => selectAllVisible(filteredItems)}
-          onClearSelection={clearSelection}
-          onTag={() => setTagModal({ open: true, noteIds: selectedIds })}
-          onFocus={() => openFocusIds(selectedIds, undefined, true)}
-          onArchive={() => openArchiveConfirm(selectedIds)}
-          onIgnore={() => void applyBulkIgnore(selectedIds)}
-          onDelete={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-          onReload={() => void loadPreview()}
-          onLoadMore={() => void loadMorePreview()}
-          groups={virtualGroups}
-          noteById={noteById}
-          mode={mode}
-          selected={selected}
-          activeId={activeId}
-          ignoreBusyId={ignoreBusyId}
-          onActivate={setActiveId}
-          onSelect={setSelectedFor}
-          onOpenFocus={openFocus}
-          onOpenResolve={openResolve}
-          onOpenImage={openImageModal}
-          onIgnoreItem={onIgnore}
-        />
-      </div>
-      <InboxResolveModal
-        open={resolveOpen}
-        mode={resolveMode}
-        noteId={resolveNoteId}
-        targetIds={resolveTargetIds}
-        domains={domains}
-        domainsStatus={domainsStatus}
-        domainsError={domainsError}
-        rules={resolveRules}
-        primaryDomain={resolveItem?.primary_domain}
-        previewTitle={resolvePreviewTitle}
-        previewSubtitle={resolvePreviewSubtitle}
-        domainsMessage={null}
-        choice={resolveChoice}
-        busy={resolveLoading}
-        error={resolveError}
-        applyDisabledReason={resolveDisabledReason}
-        topAligned
-        onRetryDomains={loadDomains}
-        onClose={closeResolve}
-        onApply={onResolveApply}
-        onChange={updateResolveChoice}
+      <ObservedPatternBanner
+        suggestion={observedSuggestion}
+        busy={observedBusy}
+        onAccept={onAcceptObserved}
+        onDismiss={onDismissObserved}
+        onIgnore={onIgnoreObserved}
       />
-      <ConfirmSheet
-        open={!!ruleSuggestion}
-        title={
-          ruleSuggestion?.domain
-            ? `Добавить правило для ${ruleSuggestion.domain}?`
-            : "Добавить правило?"
-        }
-        confirmText="Создать правило"
-        testId="rule-suggestion"
-        onCancel={() => setRuleSuggestion(null)}
-        onConfirm={() => void applyRuleSuggestion()}
-      />
-      <FocusPanel
-        isOpen={focusIds.length > 0}
-        onClose={closeFocus}
-        ariaBusy={Boolean(focusPendingAction)}
-        title={
-          focusMulti
-            ? "\u041c\u0430\u0441\u0441\u043e\u0432\u044b\u0439 \u0440\u0430\u0437\u0431\u043e\u0440"
-            : "\u0420\u0443\u0447\u043d\u043e\u0439 \u0440\u0430\u0437\u0431\u043e\u0440"
-        }
-        focusMulti={focusMulti}
-        focusCount={focusCount}
-        focusSubtitle={focusSubtitle}
-        focusDisplayItems={focusDisplayItems}
-        focusAggregate={focusAggregate}
+      <ProcessInboxQueueView
+        listRef={listRef}
+        loadMoreRef={loadMoreRef}
+        filtersOpen={filtersOpen}
+        setFiltersOpen={setFiltersOpen}
+        draftShowIgnored={draftShowIgnored}
+        draftSortMode={draftSortMode}
+        closeFilters={closeFilters}
+        resetProcessFilters={resetProcessFilters}
+        applyProcessFilters={applyProcessFilters}
+        setDraftShowIgnored={setDraftShowIgnored}
+        setDraftSortMode={setDraftSortMode}
+        selectionBarHidden={selectionBarHidden}
+        hasSelection={hasSelection}
+        selectedIds={selectedIds}
+        actionBusy={actionBusy}
+        allVisibleSelected={allVisibleSelected}
+        focusActionLabel={focusActionLabel}
+        focusEnabled={focusEnabled}
+        filteredItems={filteredItems}
+        loading={loading}
+        error={error}
+        search={search}
+        setSearch={setSearch}
+        hasMorePreview={hasMorePreview}
+        loadMoreBusy={loadMoreBusy}
+        previewItems={previewItems}
+        inboxTotal={inboxTotal}
+        resolveReport={resolveReport}
+        bulkReport={bulkReport}
+        setResolveReport={setResolveReport}
+        setBulkReport={setBulkReport}
+        onSelectAll={() => selectAllVisible(filteredItems)}
+        onClearSelection={clearSelection}
+        onTag={() => setTagModal({ open: true, noteIds: selectedIds })}
+        onFocus={() => openFocusIds(selectedIds, undefined, true)}
+        onArchive={() => openArchiveConfirm(selectedIds)}
+        onIgnore={() => void applyBulkIgnore(selectedIds)}
+        onDelete={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+        onReload={() => void loadPreview()}
+        onLoadMore={() => void loadMorePreview()}
+        groups={virtualGroups}
+        noteById={noteById}
+        mode={mode}
         selected={selected}
-        focusInlineAudioId={focusInlineAudioId}
-        focusInlineImageId={focusInlineImageId}
-        focusAudioStatusMulti={focusAudioStatusMulti}
-        focusAudioErrorMulti={focusAudioErrorMulti}
-        setFocusAudioStatusMulti={setFocusAudioStatusMulti}
-        setFocusAudioErrorMulti={setFocusAudioErrorMulti}
-        onToggleInlineAudio={(id) => setFocusInlineAudioId((prev) => (prev === id ? null : id))}
-        onToggleInlineImage={(id) => setFocusInlineImageId((prev) => (prev === id ? null : id))}
-        onToggleSelected={setSelectedFor}
-        onClearAll={() => {
-          clearSelection();
-          closeFocus();
-        }}
+        activeId={activeId}
+        ignoreBusyId={ignoreBusyId}
+        onActivate={setActiveId}
+        onSelect={setSelectedFor}
+        onOpenFocus={openFocus}
+        onOpenResolve={openResolve}
         onOpenImage={openImageModal}
-        focusVisual={focusVisual}
-        focusImageEligible={focusImageEligible}
-        focusImageSrc={focusImageSrc}
-        focusDisplayTitle={focusDisplayTitle}
-        focusDisplayType={focusDisplayType}
-        focusDisplaySource={focusDisplaySource}
-        focusAudioEligible={focusAudioEligible}
-        focusAudioSrc={focusAudioSrc}
-        focusAudioStatus={focusAudioStatus}
-        focusAudioError={focusAudioError}
-        setFocusAudioStatus={setFocusAudioStatus}
-        setFocusAudioError={setFocusAudioError}
-        focusActionBusy={focusActionBusy}
-        focusPressedAction={focusPressedAction}
-        focusId={focusId}
-        onResolveBulk={() => {
-          triggerFocusPress("bulk-resolve");
-          focusResolveBulk();
-        }}
-        onResolveSingle={() => {
-          triggerFocusPress("resolve");
-          focusResolve();
-        }}
-        onCreateRule={() => {
-          triggerFocusPress("create-rule");
-          onCreateRule();
-        }}
-        onBulkTag={() => {
-          triggerFocusPress("bulk-tag");
-          setTagModal({ open: true, noteIds: focusIds });
-        }}
-        onBulkIgnore={() => {
-          triggerFocusPress("bulk-ignore");
-          setConfirmIgnore({ open: true, noteIds: focusIds });
-        }}
-        onBulkDelete={() => {
-          triggerFocusPress("bulk-delete");
-          setConfirmDelete({ open: true, noteIds: focusIds });
-        }}
-        onTagSingle={() => {
-          triggerFocusPress("tag");
-          focusTag();
-        }}
-        onIgnoreSingle={() => {
-          triggerFocusPress("ignore");
-          void focusIgnore();
-        }}
-        onDeleteSingle={() => {
-          triggerFocusPress("delete");
-          focusDelete();
-        }}
+        onIgnoreItem={onIgnore}
       />
-      <CreateRuleModal {...createRuleModalProps} />
-      <ConfirmDeleteModal
-        open={confirmDelete.open}
-        noteCount={confirmDelete.noteIds.length}
-        busy={actionBusy}
-        onClose={closeConfirmDelete}
-        onConfirm={() => void applyBulkDelete(confirmDelete.noteIds)}
-      />
-      <ConfirmSheet
-        open={confirmIgnore.open}
-        title="Игнорировать выбранные файлы?"
-        description="Действие будет применено ко всем выбранным файлам"
-        confirmText="Игнорировать"
-        testId="manual-confirm-ignore"
-        onCancel={closeConfirmIgnore}
-        onConfirm={() => void confirmIgnoreApply()}
-      />
-      <ConfirmSheet
-        open={confirmArchive.open}
-        title={
-          confirmArchive.noteIds.length > 1
-            ? `Отправить в архив ${confirmArchive.noteIds.length} заметок?`
-            : "Отправить в архив эту заметку?"
-        }
-        confirmText="В архив"
-        testId="manual-confirm-archive"
-        onCancel={closeConfirmArchive}
-        onConfirm={() => void confirmArchiveApply()}
-      />
-      <ImagePreviewModal
-        open={imageModal.open}
-        src={imageModal.src}
-        title={imageModal.title}
-        onClose={closeImageModal}
-      />
-      <TagModal
-        open={tagModal.open}
-        value={tagValue}
-        busy={actionBusy}
-        disableApply={!normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
-        onChange={setTagValue}
-        onClose={closeTagModal}
-        onApply={() => void applyBulkTag(tagModal.noteIds)}
-      />
-      <ToastUndo
-        open={toastOpen}
-        message={toastMsg}
-        onClose={() => setToastOpen(false)}
+      <FocusPanel {...focusPanelProps} />
+      <ProcessInboxOverlays
+        resolveModalProps={resolveModalProps}
+        ruleSuggestion={ruleSuggestion}
+        onCancelRuleSuggestion={() => setRuleSuggestion(null)}
+        onConfirmRuleSuggestion={() => void applyRuleSuggestion()}
+        createRuleModalProps={createRuleModalProps}
+        confirmDelete={confirmDelete}
+        actionBusy={actionBusy}
+        onCloseConfirmDelete={closeConfirmDelete}
+        onConfirmDelete={() => void applyBulkDelete(confirmDelete.noteIds)}
+        confirmIgnore={confirmIgnore}
+        confirmArchive={confirmArchive}
+        onCloseConfirmIgnore={closeConfirmIgnore}
+        onConfirmIgnore={() => void confirmIgnoreApply()}
+        onCloseConfirmArchive={closeConfirmArchive}
+        onConfirmArchive={() => void confirmArchiveApply()}
+        imageModal={imageModal}
+        onCloseImageModal={closeImageModal}
+        tagModal={tagModal}
+        tagValue={tagValue}
+        onTagChange={setTagValue}
+        onCloseTagModal={closeTagModal}
+        onApplyTag={() => void applyBulkTag(tagModal.noteIds)}
+        disableTagApply={!normalizeTagName(tagValue) || isSystemTag(normalizeTagName(tagValue))}
+        toastOpen={toastOpen}
+        toastMsg={toastMsg}
+        onCloseToast={() => setToastOpen(false)}
         onUndo={canUndo ? () => void runUndo() : undefined}
         undoLabel="Undo"
         disableUndo={!canUndo || undoBusy}
