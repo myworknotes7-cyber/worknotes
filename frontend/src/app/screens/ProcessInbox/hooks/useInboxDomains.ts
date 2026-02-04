@@ -360,7 +360,12 @@ export default function useInboxDomains(params: {
     if (!resolveOpen || domainsStatus !== "ready") return;
     if (resolveChoice.domain) return;
     if (resolveMode === "single" && resolveItem) {
-      setResolveChoice(defaultResolveChoice(resolveItem));
+      const next = defaultResolveChoice(resolveItem);
+      if (!next.domain && domains.length) {
+        setResolveChoice({ domain: domains[0], ruleId: "", applySystemTags: true });
+      } else {
+        setResolveChoice(next);
+      }
       return;
     }
     if (resolveMode === "bulk") {
@@ -369,6 +374,7 @@ export default function useInboxDomains(params: {
   }, [
     defaultResolveChoice,
     defaultResolveChoiceForItems,
+    domains,
     domainsStatus,
     resolveChoice.domain,
     resolveItem,
