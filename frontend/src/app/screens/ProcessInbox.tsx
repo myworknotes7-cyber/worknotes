@@ -1,7 +1,7 @@
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
-import ResolveModal, { ResolveChoice, ResolveRule } from "../components/ResolveModal";
+import { type ResolveChoice, type ResolveRule } from "../components/ResolveModal";
 import ToastUndo from "../components/ToastUndo";
 import ConfirmSheet from "../components/ConfirmSheet";
 import Modal from "../components/Modal";
@@ -46,6 +46,7 @@ import { getDisplayTitle, DisplayNote } from "../../shared/lib/noteDisplay";
 import { AudioPlayer, FileVisual, ImageViewer } from "./ProcessInbox/components/MediaPreview";
 import InboxList from "./ProcessInbox/components/InboxList";
 import InboxToolbar from "./ProcessInbox/components/InboxToolbar";
+import InboxResolveModal from "./ProcessInbox/components/InboxResolveModal";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -1922,7 +1923,7 @@ export default function ProcessInbox(props: { token: string }) {
         </div>
       </div>
       </div>
-      <ResolveModal
+      <InboxResolveModal
         open={resolveOpen}
         mode={resolveMode}
         noteId={resolveNoteId}
