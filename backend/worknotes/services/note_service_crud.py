@@ -4,7 +4,8 @@ from sqlalchemy.orm import selectinload
 
 from worknotes.db.models import Note
 from worknotes.db.session import SessionLocal
-from worknotes.services.note_folder_service import apply_folder_match
+from worknotes.services.note_folder_service import apply_folder_match, derive_file_kind_from_note
+from worknotes.services.observed_patterns_service import record_observed_pattern
 from worknotes.services.note_service_rules import (
     URL_RE,
     _apply_auto_rules_to_note,
@@ -134,6 +135,14 @@ async def move_note_to_folder(user_id: int, note_id: int, folder_id: int | None)
             raise ValueError("NOTE_NOT_FOUND")
         note.folder_id = folder_id
         await s.commit()
+    if folder_id is not None:
+        file_kind = derive_file_kind_from_note(note)
+        await record_observed_pattern(
+            user_id,
+            file_kind=file_kind,
+            action="move_to_folder",
+            target_id=str(folder_id),
+        )
 
 
 async def replace_note_tags(user_id: int, note_id: int, tag_names: list[str]) -> Note:
@@ -160,9 +169,9 @@ async def toggle_pin(user_id: int, note_id: int) -> bool:
         note = res.scalar_one_or_none()
         if not note:
             raise ValueError("NOTE_NOT_FOUND")
-        note.pinned = not note.pinned
+        note.is_pinned = not note.is_pinned
         await s.commit()
-        return note.pinned
+        return note.is_pinned
 
 
 async def archive_note(user_id: int, note_id: int) -> None:
