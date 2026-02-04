@@ -1,4 +1,4 @@
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell";
 import { type ResolveChoice, type ResolveRule } from "../../components/ResolveModal";
@@ -17,33 +17,13 @@ import {
   dismissObservedPattern,
   ignoreObservedPattern,
 } from "../../api/observedPatterns";
-import {
-  ArchiveIcon,
-  BadgeIcon,
-  CheckIcon,
-  CircleBackslashIcon,
-  Cross2Icon,
-  EyeOpenIcon,
-  FileIcon,
-  FileTextIcon,
-  ImageIcon,
-  Link2Icon,
-  MixerHorizontalIcon,
-  PauseIcon,
-  PlayIcon,
-  QuestionMarkCircledIcon,
-  SpeakerLoudIcon,
-  TrackNextIcon,
-  TrackPreviousIcon,
-  TrashIcon,
-  VideoIcon,
-} from "@radix-ui/react-icons";
+import { Cross2Icon, FileIcon } from "@radix-ui/react-icons";
 import { Button, Card, Checkbox, Input, Radio, Select, Spacer } from "../../../ui/primitives";
 import { EmptyState, ErrorState, LoadingCard } from "../../../ui/feedback";
 import { getDisplayTitle, DisplayNote } from "../../../shared/lib/noteDisplay";
-import { AudioPlayer, FileVisual, ImageViewer } from "./components/MediaPreview";
 import InboxList from "./components/InboxList";
 import InboxToolbar from "./components/InboxToolbar";
+import FocusPanel from "./components/FocusPanel";
 import InboxResolveModal from "./components/InboxResolveModal";
 import useInboxResolve from "./hooks/useInboxResolve";
 import useInboxSelection from "./hooks/useInboxSelection";
@@ -1881,374 +1861,87 @@ export default function ProcessInbox(props: { token: string }) {
         onCancel={() => setRuleSuggestion(null)}
         onConfirm={() => void applyRuleSuggestion()}
       />
-      <SideSheet
+      <FocusPanel
         isOpen={focusIds.length > 0}
         onClose={closeFocus}
-        testId="manual-focus"
-        closeTestId="manual-focus-close"
-        closeLabel="Закрыть"
         ariaBusy={Boolean(focusPendingAction)}
-        title={focusMulti ? "Массовый разбор" : "Ручной разбор"}
-      >
-        {focusMulti ? (
-          <>
-            <div className="small" data-testid="focus-subtitle">
-              Выбрано: {focusCount} файлов
-            </div>
-            <div className="small muted mt-1">
-              Действие будет применено ко всем выбранным файлам
-            </div>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                clearSelection();
-                closeFocus();
-              }}
-              className="mt-2 self-start"
-              data-testid="focus-clear-selection"
-            >
-              Снять всё
-            </Button>
-            <Card className="p-2 mt-2.5">
-              <div className="col overscroll-contain gap-2 max-h-[260px] overflow-y-auto" data-testid="focus-selected-list">
-                {focusDisplayItems.length ? (
-                  focusDisplayItems.map((entry) => {
-                    const isAudio = entry.visual.kind === "audio";
-                    const isImage = entry.visual.kind === "image";
-                    const inlineAudioOpen = isAudio && focusInlineAudioId === entry.id;
-                    const inlineImageOpen = isImage && focusInlineImageId === entry.id;
-                    const inlineAudioSrc = entry.id ? `/api/files/${entry.id}/download` : "";
-                    const inlineImageSrc = isImage ? getImageSrc(entry.id) : "";
-                    const toggleInlineAudio = (event: MouseEvent<HTMLElement>) => {
-                      if (!isAudio) return;
-                      event.stopPropagation();
-                      setFocusInlineAudioId((prev) => (prev === entry.id ? null : entry.id));
-                      setFocusAudioStatusMulti("idle");
-                      setFocusAudioErrorMulti(null);
-                    };
-                    const toggleInlineImage = (event: MouseEvent<HTMLElement>) => {
-                      if (!isImage) return;
-                      event.stopPropagation();
-                      setFocusInlineImageId((prev) => (prev === entry.id ? null : entry.id));
-                    };
-                    return (
-                      <div key={entry.id} className="col gap-2">
-                        <div
-                          className="row gap-2.5 items-center"
-                          data-testid={`focus-selected-item-${entry.id}`}
-                          onClick={(event) => {
-                            if (isAudio) {
-                              toggleInlineAudio(event);
-                              return;
-                            }
-                            if (isImage) {
-                              toggleInlineImage(event);
-                              return;
-                            }
-                            setSelectedFor(entry.id, !selected[entry.id]);
-                          }}
-                        >
-                          <Checkbox
-                            checked={!!selected[entry.id]}
-                            onClick={(event) => event.stopPropagation()}
-                            onChange={(event) => setSelectedFor(entry.id, event.target.checked)}
-                            aria-label={`Выбрать файл ${entry.title || "Без названия"}`}
-                          />
-                          {isAudio ? (
-                            <button
-                              type="button"
-                              className="inline-flex items-center"
-                              onClick={toggleInlineAudio}
-                              aria-label="Воспроизвести"
-                            >
-                              <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                            </button>
-                          ) : isImage ? (
-                            <button
-                              type="button"
-                              className="inline-flex items-center"
-                              onClick={toggleInlineImage}
-                              aria-label="Показать изображение"
-                              data-testid={`focus-inline-toggle-${entry.id}`}
-                            >
-                              <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                            </button>
-                          ) : (
-                            <FileVisual visual={entry.visual} size={28} showThumb={false} />
-                          )}
-                          <div className="col gap-0.5 min-w-0">
-                            {isAudio ? (
-                              <button
-                                type="button"
-                                className="font-semibold truncate text-left"
-                                onClick={toggleInlineAudio}
-                              >
-                                {entry.title || "Без названия"}
-                              </button>
-                            ) : isImage ? (
-                              <button
-                                type="button"
-                                className="font-semibold text-left"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openImageModal(inlineImageSrc, entry.title);
-                                }}
-                              >
-                                {entry.title || "Без названия"}
-                              </button>
-                            ) : (
-                              <div className="font-semibold truncate">{entry.title || "Без названия"}</div>
-                            )}
-                            {entry.meta ? <div className="small muted">{entry.meta}</div> : null}
-                          </div>
-                        </div>
-                        {isAudio && inlineAudioOpen ? (
-                          <div className="pl-9">
-                            {focusAudioStatusMulti === "loading" ? (
-                              <div className="small muted mb-2">Загрузка аудио...</div>
-                            ) : null}
-                            {focusAudioStatusMulti === "error" ? (
-                              <div className="small text-[var(--danger)] mb-2">
-                                {focusAudioErrorMulti || "Не удалось воспроизвести аудио."}
-                              </div>
-                            ) : null}
-                            <AudioPlayer
-                              src={inlineAudioSrc}
-                              autoPlay
-                              onLoadStart={() => setFocusAudioStatusMulti("loading")}
-                              onCanPlay={() => setFocusAudioStatusMulti("ready")}
-                              onError={() => {
-                                setFocusAudioStatusMulti("error");
-                                setFocusAudioErrorMulti(null);
-                              }}
-                            />
-                          </div>
-                        ) : null}
-                        {isImage && inlineImageOpen ? (
-                          <div className="pl-9">
-                            <ImageViewer
-                              src={inlineImageSrc}
-                              testId={`focus-inline-image-${entry.id}`}
-                              heightClass="h-24"
-                            />
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="small muted">{"\u041d\u0435\u0442 \u0444\u0430\u0439\u043b\u043e\u0432"}</div>
-                )}
-              </div>
-            </Card>
-            <div className="small muted mt-2">{"\u0422\u0438\u043f\u044b:"} {focusAggregate.types.map((entry) => `${entry.label} \u00d7${entry.count}`).join(", ") || "-"}</div>
-            <div className="small muted mt-1">{"\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u0438:"} {focusAggregate.sources.map((entry) => `${entry.label} \u00d7${entry.count}`).join(", ") || "-"}</div>
-          </>
-        ) : (
-          <>
-            <div className="small" data-testid="focus-subtitle">
-              {focusSubtitle}
-            </div>
-            <Card className="p-3 mt-2.5">
-              <div className="row gap-2.5 items-center">
-                {focusVisual ? <FileVisual visual={focusVisual} size={32} showThumb={false} /> : null}
-                <div className="col gap-1 min-w-0">
-                  {focusImageEligible ? (
-                    <button
-                      type="button"
-                      className="font-semibold text-left"
-                      data-testid="focus-file-name"
-                      onClick={() => openImageModal(focusImageSrc, focusDisplayTitle)}
-                    >
-                      {focusDisplayTitle || "Без названия"}
-                    </button>
-                  ) : (
-                    <div className="font-semibold" data-testid="focus-file-name">
-                      {focusDisplayTitle || "Без названия"}
-                    </div>
-                  )}
-                  <div className="small">Тип: {focusDisplayType || "-"}</div>
-                  <div className="small">Источник: {focusDisplaySource || "-"}</div>
-                </div>
-              </div>
-              {focusAudioEligible ? (
-                <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-audio-player" aria-busy={focusAudioStatus === "loading"}>
-                  {focusAudioStatus === "loading" ? (
-                    <div className="small muted mb-2">{"Загрузка аудио..."}</div>
-                  ) : null}
-                  {focusAudioStatus === "error" ? (
-                    <div className="small text-[var(--danger)] mb-2">
-                      {focusAudioError || "Не удалось загрузить аудио."}
-                    </div>
-                  ) : null}
-                  <AudioPlayer
-                    src={focusAudioSrc}
-                    onLoadStart={() => setFocusAudioStatus("loading")}
-                    onCanPlay={() => setFocusAudioStatus("ready")}
-                    onError={() => {
-                      setFocusAudioStatus("error");
-                      setFocusAudioError(null);
-                    }}
-                  />
-                  <div className="row mt-2">
-                    <a href={focusAudioSrc} target="_blank" rel="noreferrer" className="small muted underline">
-                      {"Открыть/Скачать"}
-                    </a>
-                  </div>
-                </div>
-              ) : null}
-              {focusImageEligible ? (
-                <div className="mt-3 pt-3 border-t border-[var(--border)]" data-testid="focus-image-viewer">
-                  <ImageViewer
-                    src={focusImageSrc}
-                    showLink
-                    heightClass="h-40"
-                  />
-                </div>
-              ) : null}
-            </Card>
-          </>
-        )}
-        <div className="flex flex-col gap-2 mt-3.5" data-testid="focus-actions">
-          {focusMulti ? (
-            <>
-              <Button
-                data-testid="manual-focus-bulk-resolve"
-                onClick={() => {
-                  triggerFocusPress("bulk-resolve");
-                  focusResolveBulk();
-                }}
-                disabled={focusActionBusy}
-                variant={focusPressedAction === "bulk-resolve" ? "primary" : "secondary"}
-                size="sm"
-                className="w-full"
-              >
-                <ArchiveIcon width={16} height={16} className="text-current opacity-85" /> Отправить в библиотеку ({focusCount})
-              </Button>
-              <Button
-                data-testid="focus-create-rule"
-                onClick={() => {
-                  triggerFocusPress("create-rule");
-                  openCreateRule();
-                }}
-                disabled={!focusCount || focusActionBusy}
-                variant="secondary"
-                size="sm"
-                className="w-full"
-              >
-                <MixerHorizontalIcon width={16} height={16} className="text-current opacity-85" /> Создать правило для всех
-              </Button>
-              <Button
-                data-testid="manual-focus-bulk-tag"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("bulk-tag");
-                  setTagModal({ open: true, noteIds: focusIds });
-                }}
-                disabled={focusActionBusy}
-                size="sm"
-                className="w-full"
-              >
-                <BadgeIcon width={16} height={16} className="text-current opacity-85" /> Присвоить тег
-              </Button>
-              <Button
-                data-testid="manual-focus-bulk-ignore"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("bulk-ignore");
-                  setConfirmIgnore({ open: true, noteIds: focusIds });
-                }}
-                disabled={focusActionBusy}
-                size="sm"
-                className="w-full"
-              >
-                <CircleBackslashIcon width={16} height={16} className="text-current opacity-85" /> Игнорировать
-              </Button>
-              <Button
-                data-testid="manual-focus-bulk-delete"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("bulk-delete");
-                  setConfirmDelete({ open: true, noteIds: focusIds });
-                }}
-                disabled={focusActionBusy}
-                size="sm"
-                className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
-              >
-                <TrashIcon width={16} height={16} className="text-current opacity-85" /> Удалить
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                data-testid="manual-focus-resolve"
-                onClick={() => {
-                  triggerFocusPress("resolve");
-                  focusResolve();
-                }}
-                disabled={!focusId || focusActionBusy}
-                variant={focusPressedAction === "resolve" ? "primary" : "secondary"}
-                size="sm"
-                className="w-full"
-              >
-                <ArchiveIcon width={16} height={16} className="text-current opacity-85" /> Отправить в библиотеку
-              </Button>
-              <Button
-                data-testid="focus-create-rule"
-                onClick={() => {
-                  triggerFocusPress("create-rule");
-                  openCreateRule();
-                }}
-                disabled={!focusId || focusActionBusy}
-                variant="secondary"
-                size="sm"
-                className="w-full"
-              >
-                <MixerHorizontalIcon width={16} height={16} className="text-current opacity-85" /> Создать правило
-              </Button>
-              <Button
-                data-testid="manual-focus-tag"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("tag");
-                  focusTag();
-                }}
-                disabled={!focusId || focusActionBusy}
-                size="sm"
-                className="w-full"
-              >
-                <BadgeIcon width={16} height={16} className="text-current opacity-85" /> Присвоить тег
-              </Button>
-              <Button
-                data-testid="manual-focus-ignore"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("ignore");
-                  void focusIgnore();
-                }}
-                disabled={!focusId || focusActionBusy}
-                size="sm"
-                className="w-full"
-              >
-                <CircleBackslashIcon width={16} height={16} className="text-current opacity-85" /> Игнорировать
-              </Button>
-              <Button
-                data-testid="manual-focus-delete"
-                variant="secondary"
-                onClick={() => {
-                  triggerFocusPress("delete");
-                  focusDelete();
-                }}
-                disabled={!focusId || focusActionBusy}
-                size="sm"
-                className="w-full mt-1 border-[var(--danger-border)] text-[var(--danger)] hover:(bg-[var(--danger-bg-hover)] border-[var(--danger-border-strong)])"
-              >
-                <TrashIcon width={16} height={16} className="text-current opacity-85" /> Удалить
-              </Button>
-            </>
-          )}
-        </div>
-      </SideSheet>
+        title={
+          focusMulti
+            ? "\u041c\u0430\u0441\u0441\u043e\u0432\u044b\u0439 \u0440\u0430\u0437\u0431\u043e\u0440"
+            : "\u0420\u0443\u0447\u043d\u043e\u0439 \u0440\u0430\u0437\u0431\u043e\u0440"
+        }
+        focusMulti={focusMulti}
+        focusCount={focusCount}
+        focusSubtitle={focusSubtitle}
+        focusDisplayItems={focusDisplayItems}
+        focusAggregate={focusAggregate}
+        selected={selected}
+        focusInlineAudioId={focusInlineAudioId}
+        focusInlineImageId={focusInlineImageId}
+        focusAudioStatusMulti={focusAudioStatusMulti}
+        focusAudioErrorMulti={focusAudioErrorMulti}
+        setFocusAudioStatusMulti={setFocusAudioStatusMulti}
+        setFocusAudioErrorMulti={setFocusAudioErrorMulti}
+        onToggleInlineAudio={(id) => setFocusInlineAudioId((prev) => (prev === id ? null : id))}
+        onToggleInlineImage={(id) => setFocusInlineImageId((prev) => (prev === id ? null : id))}
+        onToggleSelected={setSelectedFor}
+        onClearAll={() => {
+          clearSelection();
+          closeFocus();
+        }}
+        onOpenImage={openImageModal}
+        focusVisual={focusVisual}
+        focusImageEligible={focusImageEligible}
+        focusImageSrc={focusImageSrc}
+        focusDisplayTitle={focusDisplayTitle}
+        focusDisplayType={focusDisplayType}
+        focusDisplaySource={focusDisplaySource}
+        focusAudioEligible={focusAudioEligible}
+        focusAudioSrc={focusAudioSrc}
+        focusAudioStatus={focusAudioStatus}
+        focusAudioError={focusAudioError}
+        setFocusAudioStatus={setFocusAudioStatus}
+        setFocusAudioError={setFocusAudioError}
+        focusActionBusy={focusActionBusy}
+        focusPressedAction={focusPressedAction}
+        focusId={focusId}
+        onResolveBulk={() => {
+          triggerFocusPress("bulk-resolve");
+          focusResolveBulk();
+        }}
+        onResolveSingle={() => {
+          triggerFocusPress("resolve");
+          focusResolve();
+        }}
+        onCreateRule={() => {
+          triggerFocusPress("create-rule");
+          openCreateRule();
+        }}
+        onBulkTag={() => {
+          triggerFocusPress("bulk-tag");
+          setTagModal({ open: true, noteIds: focusIds });
+        }}
+        onBulkIgnore={() => {
+          triggerFocusPress("bulk-ignore");
+          setConfirmIgnore({ open: true, noteIds: focusIds });
+        }}
+        onBulkDelete={() => {
+          triggerFocusPress("bulk-delete");
+          setConfirmDelete({ open: true, noteIds: focusIds });
+        }}
+        onTagSingle={() => {
+          triggerFocusPress("tag");
+          focusTag();
+        }}
+        onIgnoreSingle={() => {
+          triggerFocusPress("ignore");
+          void focusIgnore();
+        }}
+        onDeleteSingle={() => {
+          triggerFocusPress("delete");
+          focusDelete();
+        }}
+      />
       {createRuleOpen ? (
         <Modal open={createRuleOpen} onClose={closeCreateRule} align="top" testId="manual-create-rule">
           <div className="font-bold mb-2">Создать правило</div>
