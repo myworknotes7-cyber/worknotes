@@ -1,13 +1,23 @@
-﻿from fastapi import APIRouter, Depends, HTTPException, Request
+﻿from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from fastapi.responses import FileResponse
 
 from worknotes.api.deps import current_user_id, get_file_source
-from worknotes.schemas import DocMetaOut, DocContentResponse, DocContentUpdateBody, DocContentUpdateResponse
+from worknotes.schemas import (
+    DocMetaOut, DocContentResponse, DocContentUpdateBody, DocContentUpdateResponse,
+    UserDocsResponse, UserDocListItem, CreateUserDocBody, CreateUserDocResponse,
+    PatchUserDocBody, PatchUserDocResponse, OkResponse,
+)
 from worknotes.services.docs_service import (
     get_doc as get_doc_record,
     ensure_doc_size,
     get_doc_content as get_doc_content_service,
     update_doc_content as update_doc_content_service,
+)
+from worknotes.services.user_text_docs_service import (
+    list_user_text_docs,
+    create_user_text_doc,
+    patch_user_text_doc,
+    delete_user_text_doc,
 )
 from worknotes.services.file_source import FileSourceError
 from worknotes.services.pdf_cache import PdfCache, PdfCacheTooLarge
@@ -108,3 +118,102 @@ async def api_doc_content_put(
             raise HTTPException(status_code=413, detail="CONTENT_TOO_LARGE")
         raise
     return DocContentUpdateResponse(**payload)
+
+
+@router.get("/api/user-docs", response_model=UserDocsResponse)
+async def api_user_docs(
+    folder_id: int | None = Query(default=None),
+    q: str | None = Query(default=None),
+    page: int = Query(default=1),
+    page_size: int = Query(default=50),
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        items, total = await list_user_text_docs(user_id, folder_id, q, page, page_size)
+    except ValueError as e:
+        detail = str(e)
+        if detail == "FOLDER_ID_INVALID":
+            raise HTTPException(status_code=400, detail=detail)
+        if detail == "FOLDER_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+
+    return UserDocsResponse(
+        items=[
+            UserDocListItem(
+                id=d.id,
+                title=d.title,
+                mime=d.mime,
+                updated_at=d.updated_at.isoformat(),
+                folder_id=d.folder_id,
+            )
+            for d in items
+        ],
+        total=total,
+    )
+
+
+@router.post("/api/user-docs", response_model=CreateUserDocResponse)
+async def api_user_docs_create(
+    body: CreateUserDocBody,
+    user_id: int = Depends(current_user_id),
+):
+    mime = "text/markdown" if body.format == "md" else "text/plain"
+    try:
+        doc = await create_user_text_doc(
+            user_id=user_id,
+            title=body.title,
+            mime=mime,
+            content="",
+            folder_id=body.folder_id,
+        )
+    except ValueError as e:
+        detail = str(e)
+        if detail == "FOLDER_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        if detail in {"DOC_INVALID_MIME", "DOC_TITLE_EMPTY"}:
+            raise HTTPException(status_code=400, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+    return CreateUserDocResponse(id=int(doc.id))
+
+
+@router.patch("/api/user-docs/{doc_id}", response_model=PatchUserDocResponse)
+async def api_user_docs_patch(
+    doc_id: int,
+    body: PatchUserDocBody,
+    user_id: int = Depends(current_user_id),
+):
+    fields_set = getattr(body, "model_fields_set", None)
+    if fields_set is None:
+        fields_set = getattr(body, "__fields_set__", set())
+
+    folder_update = None
+    if "folder_id" in fields_set:
+        folder_update = body.folder_id if body.folder_id is not None else 0
+    try:
+        await patch_user_text_doc(user_id, doc_id, title=body.title, folder_id=folder_update)
+    except ValueError as e:
+        detail = str(e)
+        if detail == "DOC_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        if detail == "FOLDER_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        if detail == "DOC_TITLE_EMPTY":
+            raise HTTPException(status_code=400, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+    return PatchUserDocResponse(ok=True)
+
+
+@router.delete("/api/user-docs/{doc_id}", response_model=OkResponse)
+async def api_user_docs_delete(
+    doc_id: int,
+    user_id: int = Depends(current_user_id),
+):
+    try:
+        await delete_user_text_doc(user_id, doc_id)
+    except ValueError as e:
+        detail = str(e)
+        if detail == "DOC_NOT_FOUND":
+            raise HTTPException(status_code=404, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
+    return OkResponse(ok=True)
