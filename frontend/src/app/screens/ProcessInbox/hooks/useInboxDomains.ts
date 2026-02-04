@@ -336,6 +336,12 @@ export default function useInboxDomains(params: {
   }, [createRuleOpen, loadDomains, resolveOpen]);
 
   useEffect(() => {
+    if (!token) return;
+    if (domainsStatus !== "idle") return;
+    void loadDomains();
+  }, [domainsStatus, loadDomains, token]);
+
+  useEffect(() => {
     if (domainsStatus !== "ready") return;
     if (!resolveChoice.domain) return;
     if (!domains.includes(resolveChoice.domain)) {

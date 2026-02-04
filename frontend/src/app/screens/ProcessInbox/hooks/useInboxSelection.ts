@@ -76,7 +76,7 @@ export default function useInboxSelection({
 
   const clearSelection = useCallback(() => {
     setSelected({});
-    setSelectionBarHidden(true);
+    setSelectionBarHidden(false);
   }, []);
 
   return {
