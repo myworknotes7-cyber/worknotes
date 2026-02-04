@@ -119,6 +119,20 @@ async def _create_note(
 
 
 async def _totals(s, user_id: int) -> dict:
+    active_notes = await s.execute(
+        select(func.count())
+        .select_from(Note)
+        .where(Note.user_id == user_id, Note.status.in_(("active", "processing")))
+    )
+    inbox_now = await s.execute(
+        select(func.count())
+        .select_from(Note)
+        .where(
+            Note.user_id == user_id,
+            Note.status.in_(("active", "processing")),
+            ~Note.tags.any(),
+        )
+    )
     notes = await s.execute(select(func.count()).select_from(Note).where(Note.user_id == user_id))
     tags = await s.execute(select(func.count()).select_from(Tag).where(Tag.user_id == user_id))
     rules = await s.execute(select(func.count()).select_from(DomainRule).where(DomainRule.user_id == user_id))
@@ -127,6 +141,8 @@ async def _totals(s, user_id: int) -> dict:
     docs = await s.execute(select(func.count()).select_from(Doc).where(Doc.user_id == user_id))
     folders = await s.execute(select(func.count()).select_from(DocFolder).where(DocFolder.user_id == user_id))
     return {
+        "active_notes": int(active_notes.scalar_one()),
+        "inbox_now": int(inbox_now.scalar_one()),
         "notes": int(notes.scalar_one()),
         "tags": int(tags.scalar_one()),
         "domain_rules": int(rules.scalar_one()),
