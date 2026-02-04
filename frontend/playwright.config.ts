@@ -1,5 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const headlessEnv = process.env.PW_HEADLESS;
+const headless =
+  headlessEnv === "1" || headlessEnv === "true"
+    ? true
+    : headlessEnv === "0" || headlessEnv === "false"
+      ? false
+      : false;
+
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
@@ -12,7 +20,7 @@ export default defineConfig({
   preserveOutput: "always",
   use: {
     baseURL: "http://localhost:5173",
-    headless: false,
+    headless,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     video: "retain-on-failure",

@@ -83,8 +83,11 @@ export default function InboxItem(props: {
         <Checkbox
           checked={checked}
           data-testid={`manual-item-checkbox-${noteId}`}
-          onClick={(event) => event.stopPropagation()}
-          onChange={(e) => onSelect(noteId, e.target.checked)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect(noteId, !checked);
+          }}
+          onChange={() => {}}
         />
         <div className={isQueueMode ? "fileCardHeader" : "fileRowHeader"}>
           <FileVisual visual={visual} size={isQueueMode ? 56 : 36} showThumb={showThumb} />
