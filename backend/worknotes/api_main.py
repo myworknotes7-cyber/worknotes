@@ -104,6 +104,19 @@ from worknotes.services.autosort_service import (
     quick_apply_autosort,
 )
 from worknotes.services.rule_matcher import match_note
+from worknotes.api.routers import (
+    system as system_router,
+    auth as auth_router,
+    dev as dev_router,
+    docs as docs_router,
+    folders as folders_router,
+    inbox as inbox_router,
+    notes as notes_router,
+    tags as tags_router,
+    rules as rules_router,
+    patterns as patterns_router,
+    billing as billing_router,
+)
 
 
 
@@ -138,6 +151,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(system_router.router)
+app.include_router(auth_router.router)
+app.include_router(dev_router.router)
+app.include_router(docs_router.router)
+app.include_router(folders_router.router)
+app.include_router(inbox_router.router)
+app.include_router(notes_router.router)
+app.include_router(tags_router.router)
+app.include_router(rules_router.router)
+app.include_router(patterns_router.router)
+app.include_router(billing_router.router)
 
 bearer = HTTPBearer(auto_error=False)
 
