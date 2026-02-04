@@ -30,6 +30,7 @@ import useInboxResolve from "./hooks/useInboxResolve";
 import useInboxSelection from "./hooks/useInboxSelection";
 import useInboxState from "./hooks/useInboxState";
 import useInboxBulkActions from "./hooks/useInboxBulkActions";
+import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import {
   FOCUS_PRESS_MS,
   FOCUS_PULSE_MS,
@@ -180,6 +181,39 @@ export default function ProcessInbox(props: { token: string }) {
   const [toastMsg, setToastMsg] = useState("");
   const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
   const [removingIds, setRemovingIds] = useState<Record<number, true>>({});
+  const {
+    openFocusIds,
+    openFocus,
+    closeFocus,
+    openImageModal,
+    closeImageModal,
+    dropFocusIds,
+    animateFocusRemoval,
+    triggerFocusPress,
+    triggerFocusPulse,
+    triggerFocusShake,
+    setPendingFocusAction,
+    clearPendingFocusAction,
+    advanceFocusAfterRemoval,
+  } = useInboxFocusActions({
+    selectedIds,
+    focusIds,
+    focusIndex,
+    focusSelectionMode,
+    setFocusIds,
+    setFocusIndex,
+    setFocusNote,
+    setFocusBusy,
+    setFocusPendingAction: setFocusPendingAction,
+    setFocusPressedAction,
+    setFocusPulseIds,
+    setFocusShakeIds,
+    setRemovingIds,
+    setFocusSelectionMode,
+    setImageModal,
+    setSelected,
+    clearSelection,
+  });
   const listRef = useRef<HTMLDivElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
   const [scrollTop, setScrollTop] = useState<number>(() => (typeof window !== "undefined" ? window.scrollY : 0));
@@ -1130,144 +1164,6 @@ export default function ProcessInbox(props: { token: string }) {
   function openArchiveConfirm(noteIds: number[]) {
     if (!noteIds.length) return;
     setConfirmArchive({ open: true, noteIds });
-  }
-  function openFocusIds(ids: number[], startId?: number, fromSelection = false) {
-    if (!ids.length) return;
-    const index = startId ? Math.max(0, ids.indexOf(startId)) : 0;
-    setFocusIds(ids);
-    setFocusIndex(index >= 0 ? index : 0);
-    setFocusSelectionMode(fromSelection);
-  }
-  function openFocus(item: PreviewItem) {
-    const noteId = item.note_id ?? 0;
-    if (!noteId) return;
-    const useSelection = selectedIds.length > 0 && selectedIds.includes(noteId);
-    const ids = useSelection ? selectedIds : [noteId];
-    openFocusIds(ids, noteId, useSelection);
-  }
-  function closeFocus() {
-    if (focusSelectionMode) {
-      clearSelection();
-    }
-    setFocusIds([]);
-    setFocusIndex(0);
-    setFocusNote(null);
-    setFocusBusy(false);
-    setFocusPendingAction(null);
-    setFocusPressedAction(null);
-    setFocusPulseIds({});
-    setFocusShakeIds({});
-    setRemovingIds({});
-    setFocusSelectionMode(false);
-  }
-  function openImageModal(src: string, title?: string) {
-    if (!src) return;
-    setImageModal({ open: true, src, title: title || "" });
-  }
-  function closeImageModal() {
-    setImageModal({ open: false, src: "", title: "" });
-  }
-  function dropFocusIds(ids: number[]) {
-    if (!ids.length) return;
-    const removeSet = new Set(ids);
-    setFocusIds((prev) => {
-      if (!prev.length) return prev;
-      const currentId = prev[focusIndex];
-      const nextIds = prev.filter((id) => !removeSet.has(id));
-      if (!nextIds.length) {
-        setFocusIndex(0);
-        setFocusNote(null);
-        setFocusBusy(false);
-        return [];
-      }
-      const currentIndex = prev.indexOf(currentId);
-      if (removeSet.has(currentId)) {
-        setFocusIndex(Math.min(currentIndex, nextIds.length - 1));
-      } else {
-        const removedBefore = prev.slice(0, currentIndex).filter((id) => removeSet.has(id)).length;
-        setFocusIndex(Math.max(0, currentIndex - removedBefore));
-      }
-      return nextIds;
-    });
-  }
-  function animateFocusRemoval(ids: number[], onComplete: () => void) {
-    if (!ids.length) return;
-    setRemovingIds((prev) => {
-      const next = { ...prev };
-      for (const id of ids) next[id] = true;
-      return next;
-    });
-    window.setTimeout(() => {
-      onComplete();
-      setRemovingIds((prev) => {
-        const next = { ...prev };
-        for (const id of ids) delete next[id];
-        return next;
-      });
-    }, FOCUS_REMOVE_ANIM_MS);
-  }
-  function triggerFocusPress(action: string) {
-    setFocusPressedAction(action);
-    window.setTimeout(() => {
-      setFocusPressedAction((prev) => (prev === action ? null : prev));
-    }, FOCUS_PRESS_MS);
-  }
-  function triggerFocusPulse(ids: number[]) {
-    if (!ids.length) return;
-    setFocusPulseIds((prev) => {
-      const next = { ...prev };
-      for (const id of ids) next[id] = true;
-      return next;
-    });
-    window.setTimeout(() => {
-      setFocusPulseIds((prev) => {
-        const next = { ...prev };
-        for (const id of ids) delete next[id];
-        return next;
-      });
-    }, FOCUS_PULSE_MS);
-  }
-  function triggerFocusShake(ids: number[]) {
-    if (!ids.length) return;
-    setFocusShakeIds((prev) => {
-      const next = { ...prev };
-      for (const id of ids) next[id] = true;
-      return next;
-    });
-    window.setTimeout(() => {
-      setFocusShakeIds((prev) => {
-        const next = { ...prev };
-        for (const id of ids) delete next[id];
-        return next;
-      });
-    }, FOCUS_SHAKE_MS);
-  }
-  function setPendingFocusAction(type: string, ids: number[]) {
-    if (!focusIds.length) return;
-    setFocusPendingAction({ type, ids });
-  }
-  function clearPendingFocusAction() {
-    setFocusPendingAction(null);
-  }
-  function advanceFocusAfterRemoval(removedId: number) {
-    setFocusIds((prev) => {
-      const currentIndex = prev.indexOf(removedId);
-      if (currentIndex === -1) return prev;
-      const nextIds = prev.filter((id) => id !== removedId);
-      if (!nextIds.length) {
-        setFocusIndex(0);
-        return [];
-      }
-      const nextIndex = Math.min(Math.max(currentIndex, 0), nextIds.length - 1);
-      setFocusIndex(nextIndex);
-      return nextIds;
-    });
-    setSelected((prev) => {
-      if (!prev[removedId]) return prev;
-      const next = { ...prev };
-      delete next[removedId];
-      return next;
-    });
   }
   useEffect(() => {
     if (!focusId || !focusSingle) {
