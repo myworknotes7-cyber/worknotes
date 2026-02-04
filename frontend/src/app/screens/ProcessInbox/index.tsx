@@ -16,11 +16,9 @@ import {
   ignoreObservedPattern,
 } from "../../api/observedPatterns";
 import { FileIcon } from "@radix-ui/react-icons";
-import { Button, Card, Input, Select, Spacer } from "../../../ui/primitives";
-import { EmptyState, ErrorState, LoadingCard } from "../../../ui/feedback";
+import { Button, Input, Select } from "../../../ui/primitives";
 import { getDisplayTitle, DisplayNote } from "../../../shared/lib/noteDisplay";
-import InboxList from "./components/InboxList";
-import InboxToolbar from "./components/InboxToolbar";
+import ProcessInboxQueue from "./components/ProcessInboxQueue";
 import FocusPanel from "./components/FocusPanel";
 import InboxResolveModal from "./components/InboxResolveModal";
 import CreateRuleModal from "./components/CreateRuleModal";
@@ -1667,115 +1665,50 @@ export default function ProcessInbox(props: { token: string }) {
           onDraftShowIgnoredChange={setDraftShowIgnored}
           onDraftSortModeChange={setDraftSortMode}
         />
-        <div className="relative">
-          {!selectionBarHidden ? (
-            <div className="selectionOverlay" data-testid="selection-toolbar">
-              <InboxToolbar
-                hasSelection={hasSelection}
-                selectedCount={selectedIds.length}
-                actionBusy={actionBusy}
-                allVisibleSelected={allVisibleSelected}
-                hasItems={filteredItems.length > 0}
-                focusActionLabel={focusActionLabel}
-                focusEnabled={focusEnabled}
-                onSelectAll={() => selectAllVisible(filteredItems)}
-                onClearSelection={clearSelection}
-                onTag={() => setTagModal({ open: true, noteIds: selectedIds })}
-                onFocus={() => openFocusIds(selectedIds, undefined, true)}
-                onArchive={() => openArchiveConfirm(selectedIds)}
-                onIgnore={() => void applyBulkIgnore(selectedIds)}
-                onDelete={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
-              />
-            </div>
-          ) : null}
-          <div className={hasSelection ? "selectionSpacer" : undefined}>
-            {resolveReport ? (
-              <Card className="p-3 mt-2.5" data-testid="resolve-report">
-                <div className="font-semibold">???????????? ??????????????</div>
-                <details className="mt-2">
-                  <summary className="small">???????????????? ????????????</summary>
-                  <div className="col gap-1 mt-1.5">
-                    {resolveReport.failed.map((entry) => (
-                      <div key={entry.id} className="small">
-                        #{entry.id}: {entry.error}
-                      </div>
-                    ))}
-                  </div>
-                </details>
-                <div className="row mt-2.5">
-                  <Button variant="secondary" onClick={() => setResolveReport(null)}>
-                    ??????????????
-                  </Button>
-                </div>
-              </Card>
-            ) : null}
-            {bulkReport ? (
-              <Card className="p-3 mt-2.5" data-testid="bulk-report">
-                <div className="font-semibold">{bulkReport.title}</div>
-                <details className="mt-2">
-                  <summary className="small">???????????????? ????????????</summary>
-                  <div className="col gap-1 mt-1.5">
-                    {bulkReport.failed.map((entry) => (
-                      <div key={entry.id} className="small">
-                        #{entry.id}: {entry.error}
-                      </div>
-                    ))}
-                  </div>
-                </details>
-                <div className="row mt-2.5">
-                  <Button variant="secondary" onClick={() => setBulkReport(null)}>
-                    ??????????????
-                  </Button>
-                </div>
-              </Card>
-            ) : null}
-            {loading ? <LoadingCard message="???????????????? ???????????? ??????????????..." /> : null}
-            {!loading && error ? (
-              <ErrorState title="???? ?????????????? ??????????????????" message={error} actionLabel="??????????????????" onAction={() => void loadPreview()} />
-            ) : null}
-            {!loading && !error && filteredItems.length === 0 ? (
-              <EmptyState
-                title="???????????? ?????????????? ??????????"
-                hint={search ? "???????????? ???? ?????????????? ???? ?????????? ??????????????." : "?????? ???????????????????? ??????????????????."}
-              />
-            ) : null}
-            <InboxList
-              groups={virtualGroups}
-              listRef={listRef}
-              noteById={noteById}
-              mode={mode}
-              hasSelection={hasSelection}
-              selected={selected}
-              selectedIds={selectedIds}
-              activeId={activeId}
-              ignoreBusyId={ignoreBusyId}
-              onActivate={setActiveId}
-              onSelect={setSelectedFor}
-              onOpenFocus={openFocus}
-              onOpenResolve={openResolve}
-              onOpenImage={openImageModal}
-              onIgnore={onIgnore}
-            />
-            {!loading && !error && (hasMorePreview || previewItems.length) ? (
-              <div className="mt-2" ref={loadMoreRef}>
-                <div className="small muted mb-1.5">
-                  {search
-                    ? `???????????????? ${filteredItems.length}`
-                    : `???????????????? ${previewItems.length}${inboxTotal != null ? ` ???? ${inboxTotal}` : ""}`}
-                </div>
-                <Button
-                  data-testid="manual-load-more"
-                  onClick={() => void loadMorePreview()}
-                  disabled={loadMoreBusy}
-                  variant="secondary"
-                  className="w-full"
-                >
-                  {loadMoreBusy ? "????????????????..." : "???????????????? ??????"}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        </div>
+        <ProcessInboxQueue
+          listRef={listRef}
+          loadMoreRef={loadMoreRef}
+          selectionBarHidden={selectionBarHidden}
+          hasSelection={hasSelection}
+          selectedIds={selectedIds}
+          actionBusy={actionBusy}
+          allVisibleSelected={allVisibleSelected}
+          focusActionLabel={focusActionLabel}
+          focusEnabled={focusEnabled}
+          filteredItems={filteredItems}
+          loading={loading}
+          error={error}
+          search={search}
+          hasMorePreview={hasMorePreview}
+          loadMoreBusy={loadMoreBusy}
+          previewItems={previewItems}
+          inboxTotal={inboxTotal}
+          resolveReport={resolveReport}
+          bulkReport={bulkReport}
+          setResolveReport={setResolveReport}
+          setBulkReport={setBulkReport}
+          onSelectAll={() => selectAllVisible(filteredItems)}
+          onClearSelection={clearSelection}
+          onTag={() => setTagModal({ open: true, noteIds: selectedIds })}
+          onFocus={() => openFocusIds(selectedIds, undefined, true)}
+          onArchive={() => openArchiveConfirm(selectedIds)}
+          onIgnore={() => void applyBulkIgnore(selectedIds)}
+          onDelete={() => setConfirmDelete({ open: true, noteIds: selectedIds })}
+          onReload={() => void loadPreview()}
+          onLoadMore={() => void loadMorePreview()}
+          groups={virtualGroups}
+          noteById={noteById}
+          mode={mode}
+          selected={selected}
+          activeId={activeId}
+          ignoreBusyId={ignoreBusyId}
+          onActivate={setActiveId}
+          onSelect={setSelectedFor}
+          onOpenFocus={openFocus}
+          onOpenResolve={openResolve}
+          onOpenImage={openImageModal}
+          onIgnoreItem={onIgnore}
+        />
       </div>
       <InboxResolveModal
         open={resolveOpen}
