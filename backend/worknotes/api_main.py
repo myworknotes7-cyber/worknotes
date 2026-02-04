@@ -207,64 +207,6 @@ async def _stream_telegram_file(file_id: str):
             async for chunk in stream.aiter_bytes():
                 yield chunk
 
-@app.post("/api/auth/telegram-webapp", response_model=AuthResponse)
-async def auth_telegram_webapp(payload: dict):
-    init_data = payload.get("init_data")
-    if not init_data:
-        raise HTTPException(status_code=400, detail="init_data required")
-
-    try:
-        data = verify_telegram_webapp_init_data(init_data, settings.bot_token)
-    except Exception as e:
-        raise HTTPException(status_code=401, detail=f"auth failed: {e}")
-
-    user_raw = data.get("user")
-    if not user_raw:
-        raise HTTPException(status_code=400, detail="user missing in init_data")
-
-    import json
-    user_obj = json.loads(user_raw)
-    tg_user_id = int(user_obj["id"])
-    locale = user_obj.get("language_code", "ru")
-
-    u = await get_or_create_user_by_tg(tg_user_id, locale)
-    token = issue_jwt(u.id)
-    return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
-
-@app.post("/api/dev/token", response_model=AuthResponse)
-async def dev_token(tg_user_id: int = Query(default=0)):
-    if not settings.dev_mode:
-        raise HTTPException(status_code=404, detail="Not found")
-    tg_id = int(tg_user_id) if tg_user_id else 999000111
-    try:
-        u = await get_or_create_user_by_tg(tg_id, "ru")
-        token = issue_jwt(u.id)
-        return AuthResponse(access_token=token, user={"id": u.id, "locale": u.locale})
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"DEV_TOKEN_FAILED: {e}")
-
-@app.post("/api/dev/seed", response_model=SeedStats)
-async def dev_seed(
-    reset: bool = Query(default=False),
-    dataset: str = Query(default=""),
-    user_id: int = Depends(current_user_id),
-):
-    if not settings.dev_mode:
-        raise HTTPException(status_code=404, detail="Not found")
-    ds = dataset.strip() or None
-    stats = await seed_user(user_id, reset=reset, dataset=ds)
-    return stats
-
-
-@app.post("/api/dev/seed_e2e", response_model=SeedE2EResponse)
-async def dev_seed_e2e(
-    user_id: int = Depends(current_user_id),
-):
-    if not settings.dev_mode:
-        raise HTTPException(status_code=404, detail="Not found")
-    return await seed_e2e(user_id, reset=True)
-
-
 @app.get("/api/files/{note_id}/download")
 async def api_note_file_download(note_id: int, user_id: int = Depends(current_user_id)):
     async with SessionLocal() as s:
