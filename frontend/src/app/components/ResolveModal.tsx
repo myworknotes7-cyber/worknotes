@@ -74,7 +74,6 @@ export default function ResolveModal(props: Props) {
   const shownIds = props.targetIds.slice(0, 5);
   const extraCount = Math.max(0, targetCount - shownIds.length);
   const bulkList = shownIds.map((id) => `#${id}`).join(", ") + (extraCount ? ` и еще ${extraCount}` : "");
-  const domainsReady = props.domains.length > 0;
   const domainsMessage = props.domainsStatus === "ready" && !props.domains.length ? props.domainsMessage : null;
   const applyDisabled = props.busy || !props.domains.length || !props.choice.domain;
   const rulesDisabled = isBulk || props.busy || !props.domains.length;
@@ -169,12 +168,12 @@ export default function ResolveModal(props: Props) {
             {props.error}
           </div>
         ) : null}
-        {props.domainsStatus === "loading" ? (
+        {props.domainsStatus === "loading" && !props.domains.length ? (
           <div className="mt-2.5 text-xs text-[var(--muted)]">
             Загрузка доменов...
           </div>
         ) : null}
-        {props.domainsStatus === "error" ? (
+        {props.domainsStatus === "error" && !props.domains.length ? (
           <div className="mt-2.5 flex items-center gap-2.5">
             <div className="text-xs text-[var(--danger)]">
               {props.domainsError ?? "Не удалось загрузить домены. Повторить?"}
