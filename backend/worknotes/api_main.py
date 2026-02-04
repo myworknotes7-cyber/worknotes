@@ -207,16 +207,6 @@ async def _stream_telegram_file(file_id: str):
             async for chunk in stream.aiter_bytes():
                 yield chunk
 
-@app.post("/api/me/purge_deleted", response_model=dict)
-async def api_purge_deleted(user_id: int = Depends(current_user_id)):
-    cnt = await purge_deleted(user_id)
-    return {"ok": True, "purged": cnt}
-
-@app.post("/api/me/delete_all", response_model=DeleteAllResponse)
-async def api_delete_all(user_id: int = Depends(current_user_id)):
-    deleted = await delete_all_user_data(user_id)
-    return DeleteAllResponse(ok=True, deleted=deleted)
-
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("worknotes.api_main:app", host="0.0.0.0", port=8000, reload=False)
