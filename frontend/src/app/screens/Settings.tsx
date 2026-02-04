@@ -2,20 +2,19 @@ import AppShell from "../components/AppShell";
 import ConfirmSheet from "../components/ConfirmSheet";
 import { deleteAll, purgeDeleted } from "../api/notes";
 import { invalidateSummaryCache } from "../api/boxes";
-import { getRules, setRules, UserRules } from "../api/rules";
+import { setRules, UserRules } from "../api/rules";
 import {
-  listDomainRules,
   createDomainRule,
   deleteDomainRule,
   updateDomainRule,
   DomainRule,
   invalidatePinnedDomainsCache,
 } from "../api/domains";
-import { getSubscription, getTributeLinks, Subscription, TributeLinks } from "../api/subscription";
+import { getSubscription } from "../api/subscription";
 import { HttpError } from "../api/http";
 import { devSeed } from "../api/dev";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import SettingsSubscriptionCard from "./Settings/components/SettingsSubscriptionCard";
 import SettingsAutoProcessCard from "./Settings/components/SettingsAutoProcessCard";
 import SettingsDomainRulesCard from "./Settings/components/SettingsDomainRulesCard";
@@ -23,6 +22,7 @@ import SettingsDataCard from "./Settings/components/SettingsDataCard";
 import SettingsPrivacyCard from "./Settings/components/SettingsPrivacyCard";
 import SettingsDevCard from "./Settings/components/SettingsDevCard";
 import SettingsDangerZone from "./Settings/components/SettingsDangerZone";
+import useSettingsLoader from "./Settings/hooks/useSettingsLoader";
 
 export default function Settings(props: { token: string }) {
 
@@ -37,24 +37,7 @@ export default function Settings(props: { token: string }) {
 
 
   const [confirm, setConfirm] = useState(false);
-
-
-
-
-
-
-
-  const [rules, setRulesState] = useState<UserRules | null>(null);
-
-
-
-  const [domainRules, setDomainRules] = useState<DomainRule[]>([]);
-
-
-
-
-
-
+  const { rules, setRulesState, domainRules, setDomainRules, sub, setSub, links } = useSettingsLoader(props.token);
 
   const [newDomain, setNewDomain] = useState("");
 
@@ -89,22 +72,7 @@ export default function Settings(props: { token: string }) {
 
 
   const [purged, setPurged] = useState("");
-
-
-
-
-
-
-
-  const [sub, setSub] = useState<Subscription | null>(null);
-
-
-
-  const [links, setLinks] = useState<TributeLinks | null>(null);
-
-
-
-  const [subMsg, setSubMsg] = useState("");
+const [subMsg, setSubMsg] = useState("");
 
 
 
@@ -120,59 +88,7 @@ export default function Settings(props: { token: string }) {
 
 
 
-  useEffect(() => {
 
-
-
-    (async () => {
-
-
-
-      const [r, dr, s, l] = await Promise.all([
-
-
-
-        getRules(props.token),
-
-
-
-        listDomainRules(props.token),
-
-
-
-        getSubscription(props.token),
-
-
-
-        getTributeLinks(props.token),
-
-
-
-      ]);
-
-
-
-      setSub(s);
-
-
-
-      setLinks(l);
-
-
-
-      setRulesState(r);
-
-
-
-      setDomainRules(dr);
-
-
-
-    })();
-
-
-
-  }, [props.token]);
 
 
 
