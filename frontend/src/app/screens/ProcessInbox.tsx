@@ -1,1 +1,1 @@
-﻿export { default } from "./ProcessInbox";
+﻿export { default } from "./ProcessInbox/index";
