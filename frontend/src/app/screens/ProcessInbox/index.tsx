@@ -5,11 +5,6 @@ import ToastUndo from "../../components/ToastUndo";
 import ConfirmSheet from "../../components/ConfirmSheet";
 import { resolveAutoSortApply, ignoreAutoSort, undoAutoSort } from "../../api/inbox";
 import { getNote, NoteItem } from "../../api/notes";
-import {
-  acceptObservedPattern,
-  dismissObservedPattern,
-  ignoreObservedPattern,
-} from "../../api/observedPatterns";
 import { Button, Input, Select } from "../../../ui/primitives";
 import { DisplayNote } from "../../../shared/lib/noteDisplay";
 import ProcessInboxQueue from "./components/ProcessInboxQueue";
@@ -30,6 +25,7 @@ import useInboxFocusActions from "./hooks/useInboxFocusActions";
 import useInboxDomains from "./hooks/useInboxDomains";
 import useInboxFocusItemActions from "./hooks/useInboxFocusItemActions";
 import useInboxKeyboardShortcuts from "./hooks/useInboxKeyboardShortcuts";
+import useInboxObservedPatterns from "./hooks/useInboxObservedPatterns";
 import useInboxToastUndo from "./hooks/useInboxToastUndo";
 import { useInboxFocusDerived } from "./hooks/useInboxFocusDerived";
 import useInboxFocusNotes from "./hooks/useInboxFocusNotes";
@@ -201,7 +197,6 @@ export default function ProcessInbox(props: { token: string }) {
   const [viewportHeight, setViewportHeight] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 800));
   const [scrollTop, setScrollTop] = useState<number>(() => (typeof window !== "undefined" ? window.scrollY : 0));
   const [listOffsetTop, setListOffsetTop] = useState(0);
-  const [observedBusy, setObservedBusy] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   function formatErrorMessage(err: any, fallback: string) {
     const detail = err?.detail || err?.message;
@@ -731,6 +726,12 @@ export default function ProcessInbox(props: { token: string }) {
     setScrollTop,
     setListOffsetTop,
   });
+  const { observedBusy, onAcceptObserved, onDismissObserved, onIgnoreObserved } = useInboxObservedPatterns({
+    token: props.token,
+    observedSuggestion,
+    setObservedSuggestion,
+    loadPreview,
+  });
   useInboxKeyboardShortcuts({
     focusOpen,
     focusActionBusy,
@@ -766,37 +767,6 @@ export default function ProcessInbox(props: { token: string }) {
       resolveDisabledReason = "Не удалось загрузить домены. Повторите попытку.";
     } else if (!resolveChoice.domain) {
       resolveDisabledReason = "Выберите домен";
-    }
-  }
-  async function onAcceptObserved() {
-    if (!props.token || !observedSuggestion || observedBusy) return;
-    setObservedBusy(true);
-    try {
-      await acceptObservedPattern(props.token, observedSuggestion.id);
-      setObservedSuggestion(null);
-      await loadPreview();
-    } finally {
-      setObservedBusy(false);
-    }
-  }
-  async function onDismissObserved() {
-    if (!props.token || !observedSuggestion || observedBusy) return;
-    setObservedBusy(true);
-    try {
-      await dismissObservedPattern(props.token, observedSuggestion.id);
-      setObservedSuggestion(null);
-    } finally {
-      setObservedBusy(false);
-    }
-  }
-  async function onIgnoreObserved() {
-    if (!props.token || !observedSuggestion || observedBusy) return;
-    setObservedBusy(true);
-    try {
-      await ignoreObservedPattern(props.token, observedSuggestion.id);
-      setObservedSuggestion(null);
-    } finally {
-      setObservedBusy(false);
     }
   }
   useEffect(() => {
