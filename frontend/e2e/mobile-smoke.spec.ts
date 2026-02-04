@@ -32,7 +32,14 @@ test.describe("@mobile @smoke", () => {
 
     await page.goto("/#/box/photo");
     await expect(page).toHaveURL(/#\/box\/photo/);
-    await expect(page.getByTestId("notes-results")).toBeVisible();
+    await expect(page.getByTestId("notes-results")).toBeAttached();
+    await expect
+      .poll(async () => {
+        const hasCards = await page.getByTestId("notes-results").locator("div[data-testid]").count();
+        const emptyVisible = await page.getByText("Ничего не найдено").isVisible();
+        return hasCards > 0 || emptyVisible;
+      })
+      .toBeTruthy();
 
     await page.getByRole("button", { name: "Назад" }).click();
     await expect(page.getByTestId("tile-inbox")).toBeVisible();
