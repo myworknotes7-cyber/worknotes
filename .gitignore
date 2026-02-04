@@ -92,3 +92,9 @@ node_modules/
 test-results/
 releases/
 .env
+
+# --- analytics / internal docs ---
+analytics/
+# Disable GitHub Actions workflows locally
+.github/workflows/*
+.github/workflows.disabled/
